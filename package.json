@@ -201,7 +201,9 @@
     "test:qr-static": "node test/qr-static.js",
     "test:qr-db": "node test/qr-db-scenarios.js",
     "test:qr-scanner-browser": "python3 -I scripts/dev/verify-qr-scanner-browser.py docs/qr-tests/exemples/etiquette-test-photo.png public",
-    "test:qr-pdf": "python3 -I scripts/dev/verify-qr-pdf.py"
+    "test:qr-pdf": "python3 -I scripts/dev/verify-qr-pdf.py",
+    "demo:seed": "node scripts/demo-seed.js",
+    "test:demo-seed": "node test/demo-seed-static.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
