@@ -21,7 +21,7 @@ const hdr = (t, s) => ({
 const call = async (method, p, body, o = {}) => {
   const r = await fetch(BASE + p, {
     method,
-    headers: hdr(o.token !== undefined ? o.token : token, o.sid ?? sid),
+    headers: hdr(o.token !== undefined ? o.token : token, o.sid !== undefined ? o.sid : sid),
     body: body != null ? JSON.stringify(body) : undefined
   });
   return { s: r.status, j: await r.json().catch(() => null) };
@@ -38,8 +38,12 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   token = r.j.token;
   const me = (await call('GET', '/me', null, { sid: null })).j;
   ok(me && me.is_global, 'admin is_global');
-  sid = me.stations?.[0]?.id;
-  ok(!!sid, 'station disponible');
+  // Le compte de plateforme n'a pas de station : on prépare un client de test ; `token` devient celui de son propriétaire (ADMIN local),
+  // le jeton de plateforme est gardé pour les contrôles d'administration.
+  const adminToken = token;
+  const boot = await require('./_bootstrap-client')(call, { tag: 'sec', hr: false });
+  token = boot.token; sid = boot.sid;
+  ok(!!sid, 'station disponible (client de test)');
 
   // --- Sans token ---
   r = await call('GET', '/me', null, { token: null, sid: null });
@@ -62,13 +66,15 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   // --- Créer un employé limité (CAISSIER) ---
   const cLogin = 'caissier_sec_' + (t % 100000);
   const cPass = 'CaissierSec1!';
+  // Règle actuelle : la fiche employé existe d'abord, puis le compte lui est rattaché (employee_id).
+  const empLim = (await call('POST', '/employees', { matricule: 'S' + (t % 100000), last_name: 'Limite', first_name: 'Test', position: 'caissier' })).j;
   r = await call('POST', '/users', {
-    login: cLogin, password: cPass, role: 'CAISSIER', station_ids: [sid], is_global: false
+    login: cLogin, password: cPass, role: 'CAISSIER', station_ids: [sid], is_global: false, employee_id: empLim?.id
   });
   // Rôle peut s'appeler autrement selon seed
   if (r.s !== 201) {
     r = await call('POST', '/users', {
-      login: cLogin, password: cPass, role: 'EMPLOYE', station_ids: [sid], is_global: false
+      login: cLogin, password: cPass, role: 'EMPLOYE', station_ids: [sid], is_global: false, employee_id: empLim?.id
     });
   }
   ok(r.s === 201, 'utilisateur limité créé (' + (r.j?.role || r.j?.login || r.s) + ')');
@@ -98,8 +104,9 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   // --- Gérant : ne peut pas s'auto-attribuer ADMIN ---
   const gLogin = 'gerant_sec_' + (t % 100000);
   const gPass = 'GerantSec1!';
+  const empGer = (await call('POST', '/employees', { matricule: 'T' + (t % 100000), last_name: 'Gerant', first_name: 'Test', position: 'gerant' })).j;
   r = await call('POST', '/users', {
-    login: gLogin, password: gPass, role: 'GERANT', station_ids: [sid], is_global: false
+    login: gLogin, password: gPass, role: 'GERANT', station_ids: [sid], is_global: false, employee_id: empGer?.id
   });
   ok(r.s === 201, 'gérant créé');
   r = await call('POST', '/auth/login', { login: gLogin, password: gPass }, { token: null, sid: null });
@@ -109,7 +116,8 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   r = await call('POST', '/users', {
     login: 'admin_fake_' + t, password: 'AdminFake1!', role: 'ADMIN', station_ids: [sid], is_global: true
   }, { token: gTok, sid });
-  ok(r.s === 403, 'gérant ne peut pas créer ADMIN is_global');
+  // Le serveur répond 400 (compte de plateforme exigeant le rôle SUPERADMIN) ou 403 : dans les deux cas la création est refusée.
+  ok(r.s === 400 || r.s === 403, 'gérant ne peut pas créer ADMIN is_global (' + r.s + ')');
 
   // Tentative modification de son propre rôle via patch si endpoint existe
   r = await call('PATCH', '/users/' + (me.id), { role: 'ADMIN', is_global: true }, { token: gTok, sid });
@@ -129,7 +137,7 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   ok(r.s === 403 || r.s === 200, 'audit selon permission (' + r.s + ')');
 
   // --- Backup logs (admin) ---
-  r = await call('GET', '/admin/backups/logs?limit=5', null, { sid });
+  r = await call('GET', '/admin/backups/logs?limit=5', null, { token: adminToken, sid: null });
   ok(r.s === 200 && Array.isArray(r.j), 'journal sauvegardes accessible admin');
 
   // --- Health public ---

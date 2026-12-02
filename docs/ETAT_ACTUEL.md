@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-02 : audit lots A à D (lecture seule) ; remise en état des tests d'intégration (fichiers `test/` seuls, **non exécutés** par l'agent ; à lancer par le propriétaire). Détail : `Dossier CHANGELOG/TESTS_INTEGRATION_REMISE_EN_ETAT_2026-12-02.md`. Résultats réels du 2026-12-02 (PC du propriétaire) : migrations 126/126 OK, `test:restore` OK, `test/superadmin.js` OK, `npm test` 1/9 avant correctifs.
+
 Bandeau par défaut personnalisable par client (Super Admin, fiche client → onglet « Bandeau par défaut »). Remplace l'image Manager PRO pour toutes les stations du client tant qu'une station n'a pas sa photo. Image recadrée 3:1, 1600 px max, WebP ≈150 Ko (serveur : refus > 400 Ko). Aucune migration (clé `client_default_banner_<id>` dans `app_settings`, comme la publicité client). Statut : RÉALISÉ, tests statiques OK ; routes non exécutées (pas de base PostgreSQL ici) ; rendu navigateur réel non vu. Précédente tâche : directive d'économie de tokens (`docs/REFERENCE.md`, section 0 ter).
 Fichiers : `src/branding.js`, `public/ext-banner.js` (v=5), `public/ext-detail-pages.js`, `public/index.html`, `public/sw.js` (régénéré), `test/client-default-banner-static.js`, `test/banner-static.js`, `test/banner-pending-static.js`, `package.json` (`test:banner`).
 Prochaine étape : essai réel sur le site (poser une image pour un client, vérifier chez ce client puis chez un autre).

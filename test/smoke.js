@@ -176,7 +176,9 @@ const ok = (cond, msg) => { assert(cond, msg); console.log('  ✔ ' + msg); };
   r = await call('POST', `/purchases/${po.id}/invoice`, { invoice_no: 'F-' + t, due_date: '2030-01-31' });
   ok(r.j.status === 'facture' && r.j.invoice_total === 6000, 'facture enregistrée (6000)');
 
-ok((await call('GET', '/suppliers')).j.find(x => x.id === sup.id).balance_due === null, 'dette fournisseur masquee sans permission');
+// Le compte connecté est le propriétaire (rôle ADMIN, toutes les permissions dont debt.view) : la dette doit lui être VISIBLE.
+// Le masquage sans debt.view (src/catalog.js maskDebt) exige un profil personnalisé : aucun rôle prédéfini listant les fournisseurs ne l'est.
+ok((await call('GET', '/suppliers')).j.find(x => x.id === sup.id).balance_due != null, 'dette fournisseur visible avec debt.view (propriétaire ADMIN)');
 
   ok((await call('POST', `/purchases/${po.id}/pay`, { amount: 7000, method: 'especes' })).s === 400, 'paiement supérieur à la dette refusé');
   const cash0 = (await call('GET', '/cash/registers')).j[0].balance;
@@ -186,7 +188,7 @@ ok((await call('GET', '/suppliers')).j.find(x => x.id === sup.id).balance_due ==
   r = await call('POST', `/purchases/${po.id}/pay`, { amount: 4000, method: 'mobile_money' });
   ok(r.j.status === 'paye', 'achat soldé');
 
-ok((await call('GET', '/suppliers')).j.find(x => x.id === sup.id).balance_due === null, 'dette fournisseur toujours masquee sans permission');
+ok((await call('GET', '/suppliers')).j.find(x => x.id === sup.id).balance_due != null, 'dette fournisseur toujours visible avec debt.view');
 
   ok((await call('POST', `/purchases/${po.id}/archive`)).j.status === 'archive', 'achat archivé');
   console.log('\nTous les tests sont passés.');

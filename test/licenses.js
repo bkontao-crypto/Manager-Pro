@@ -18,7 +18,7 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   token = r.j.token;
   const me = (await call('GET', '/me', null, { sid: null })).j;
   ok(me.is_global, 'is_global');
-  sid = me.stations[0].id;
+  // Compte de plateforme : pas de station (le propriétaire de test a la sienne, voir plus bas).
 
   // Dashboard
   r = await call('GET', '/admin/licenses/dashboard');
@@ -40,7 +40,7 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
     features: { can_access_hr: false, modules: { hr: false, finance: true, sales: true } }
   });
   ok(r.s === 201 && r.j.id, 'client + licence créés');
-  const clientId = r.j.id;
+  const clientId = r.j.id, ownerSid = r.j.station_id;
   ok(r.j.license && (r.j.license.license_status === 'ACTIVE' || r.j.license.license_status === 'EXPIRANT_BIENTOT'), 'statut ACTIVE/EXPIRANT');
   ok(r.j.license && r.j.license.days_remaining != null && r.j.license.days_remaining <= 30, 'jours restants ≤ 30');
 
@@ -81,7 +81,7 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   r = await call('POST', '/auth/login', { login: 'owner' + (t % 100000), password: 'OwnerPass12!' }, { token: null, sid: null });
   if (r.s === 200) {
     const oTok = r.j.token;
-    r = await call('GET', '/admin/licenses/dashboard', null, { token: oTok, sid });
+    r = await call('GET', '/admin/licenses/dashboard', null, { token: oTok, sid: ownerSid });
     ok(r.s === 403, 'gérant bloqué sur dashboard licences');
   } else {
     ok(true, 'owner login soft-skip');

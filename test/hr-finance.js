@@ -22,11 +22,12 @@ const section = t => console.log('\n' + t);
 
 (async () => {
   let r = await call('POST', '/auth/login', { login, password }, { token: null, sid: null }); token = r.j.token;
-  const me = (await call('GET', '/me', null, { sid: null })).j, first = me.stations[0].id;
+  // Le compte de plateforme n'a pas de station : on prépare un client de test et on travaille avec son propriétaire.
+  const boot = await require('./_bootstrap-client')(call, { tag: 'rh' }); token = boot.token; sid = boot.sid;
   const t = Date.now(), month = new Date().toISOString().slice(0, 7), today = new Date().toISOString().slice(0, 10);
 
   section('Station, produits, pompe, comptes');
-  r = await call('POST', '/stations', { name: 'Station RH ' + t, currency: 'FCFA' }, { sid: first }); sid = r.j.id; ok(r.s === 201, 'station créée');
+  ok(!!sid, 'station du client de test créée');
   const mk = async (name, category, pa, pv, stock) => (await call('POST', '/products', { category, name, buy_price: pa, sell_price: pv, initial_stock: stock, min_stock: 10, unit: category === 'CARBURANT' ? 'L' : 'pce' })).j;
   const es = await mk('Essence', 'CARBURANT', 700, 800, 5000), eau = await mk('Eau', 'BOUTIQUE', 300, 500, 100);
   await call('POST', '/pumps', { number: 1, name: 'Pompe 1', counters: [{ counter_number: 1, product_id: es.id, current_index: 1000 }] });
@@ -37,8 +38,9 @@ const section = t => console.log('\n' + t);
   const emp = (await call('POST', '/employees', { matricule: 'E' + t % 1000, last_name: 'Diallo', first_name: 'Awa', position: 'pompiste' })).j;
   r = await call('PATCH', `/hr/employees/${emp.id}`, { base_salary: 100000, contract_type: 'CDI', status: 'actif' }); ok(r.s === 200, 'salaire de base configuré (hr.manage)');
   const cashierPass = 'Passw0rd!x1';
-  const cu = (await call('POST', '/users', { login: 'caissier' + t, password: cashierPass, role: 'CAISSIER', station_ids: [sid] })).j;
-  const emp2 = (await call('POST', '/employees', { matricule: 'F' + t % 1000, last_name: 'Keita', first_name: 'Fanta', position: 'caissier', user_id: cu.id })).j;
+  // Règle actuelle : la fiche employé existe d'abord, puis le compte lui est rattaché (employee_id).
+  const emp2 = (await call('POST', '/employees', { matricule: 'F' + t % 1000, last_name: 'Keita', first_name: 'Fanta', position: 'caissier' })).j;
+  const cu = (await call('POST', '/users', { login: 'caissier' + t, password: cashierPass, role: 'CAISSIER', station_ids: [sid], employee_id: emp2.id })).j;
   const ctok = (await call('POST', '/auth/login', { login: cu.login, password: cashierPass }, { token: null, sid: null })).j.token, C = { token: ctok };
   const reg = (await call('GET', '/cash/registers')).j[0];
 
@@ -186,7 +188,8 @@ const section = t => console.log('\n' + t);
   ok((await call('POST', '/hr/payroll/preview', { employee_id: emp.id, month, debt_mode: 'none' }, C)).s === 403, 'caissier : paie interdite');
   ok((await call('GET', '/finance/situation', null, C)).s === 403 && (await call('GET', '/finance/report?kind=consolide', null, C)).s === 403, 'caissier : rapports financiers interdits');
   ok((await call('GET', '/employees', null, C)).s === 403, 'caissier : liste des employés non accessible');
-  const sup = (await call('POST', '/users', { login: 'superviseur' + t, password: cashierPass, role: 'SUPERVISEUR', station_ids: [sid] })).j;
+  const empSup = (await call('POST', '/employees', { matricule: 'G' + t % 1000, last_name: 'Sow', first_name: 'Moussa', position: 'superviseur' })).j;
+  const sup = (await call('POST', '/users', { login: 'superviseur' + t, password: cashierPass, role: 'SUPERVISEUR', station_ids: [sid], employee_id: empSup.id })).j;
   const stok = (await call('POST', '/auth/login', { login: sup.login, password: cashierPass }, { token: null, sid: null })).j.token;
   const list = (await call('GET', '/employees', null, { token: stok })).j; ok(Array.isArray(list) && list.length >= 2 && list.every(e => !('base_salary' in e) && !('contract_type' in e)), 'superviseur : liste des employés sans salaires ni contrats');
   ok((await call('GET', `/hr/employees/${emp.id}/finance`, null, { token: stok })).s === 403, 'superviseur : situation financière des employés refusée');
