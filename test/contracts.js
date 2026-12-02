@@ -186,7 +186,8 @@ const ok = (condition, message) => {
     { token: gTok, sid }
   );
 
-  ok(r.s === 403, 'élévation ADMIN refusée');
+  // Le serveur répond 400 (un compte de plateforme exige le rôle SUPERADMIN) ou 403 : dans les deux cas l'élévation est refusée.
+  ok(r.s === 400 || r.s === 403, 'élévation ADMIN refusée (' + r.s + ')');
 
   console.log(fails ? `\n✖ ${fails} échec(s)` : '\n✔ Contrats OK');
   process.exit(fails ? 1 : 0);

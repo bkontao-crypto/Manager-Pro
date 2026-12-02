@@ -39,11 +39,9 @@ const section = t => console.log('\n' + t);
   let r = await call('POST', '/auth/login', { login, password }, { token: null, sid: null });
   ok(r.s === 200 && r.j?.token, 'login admin');
   token = r.j.token;
-  const me = (await call('GET', '/me', null, { sid: null })).j;
-  const first = me.stations[0].id;
-  r = await call('POST', '/stations', { name: 'Station Tests Paie ' + t, currency: 'FCFA' }, { sid: first });
-  sid = r.j.id;
-  ok(r.s === 201, 'station tests créée');
+  // Le compte de plateforme n'a pas de station : on prépare un client de test et on travaille avec son propriétaire.
+  const boot = await require('./_bootstrap-client')(call, { tag: 'paie' }); token = boot.token; sid = boot.sid;
+  ok(!!sid, 'station tests créée (client de test)');
 
   // Feature flags OFF par défaut
   r = await call('GET', '/settings/payroll_rules');

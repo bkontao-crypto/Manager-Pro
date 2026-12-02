@@ -15,10 +15,9 @@ const section = t => console.log('\n' + t);
   const t = Date.now();
   let r = await call('POST', '/auth/login', { login, password }, { token: null, sid: null });
   ok(r.s === 200, 'login'); token = r.j.token;
-  const me = (await call('GET', '/me', null, { sid: null })).j;
-  const first = me.stations[0].id;
-  r = await call('POST', '/stations', { name: 'Station RHV2 ' + t, currency: 'FCFA' }, { sid: first });
-  sid = r.j.id; ok(r.s === 201, 'station');
+  // Le compte de plateforme n'a pas de station : on prépare un client de test et on travaille avec son propriétaire.
+  const boot = await require('./_bootstrap-client')(call, { tag: 'rhv2' }); token = boot.token; sid = boot.sid;
+  ok(!!sid, 'station du client de test');
 
   section('Modules & dashboard');
   r = await call('GET', '/hr/v2/modules');
