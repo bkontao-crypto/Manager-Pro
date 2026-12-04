@@ -54,7 +54,7 @@ Prochaine étape : essai réel sur le site (poser une image pour un client, vér
 ## 6. Décisions de l'utilisateur (2026-11-20)
 - Registre npm : autorisation demandée, mais toujours bloqué par la politique réseau de la session. Action à faire côté paramètres réseau.
 - Règle de comptoir côté serveur : appliquée (`src/catalog.js`, commit `6eaaa9b`).
-- Dépôt de travail : `bkontao-crypto/Manager-Pro` (décision de l'utilisateur, 2026-12-03). L'ancien `stationmanagerpro-cmd/Manager-Pro` redirige vers ce dépôt ; ne plus l'utiliser comme cible de push.
+- URL du dépôt distant local : mise à jour vers `stationmanagerpro-cmd/Manager-Pro` (fetch vérifié).
 - Anciens documents de `docs/` : pas de suppression pour l'instant. Une liste fichier par fichier sera proposée plus tard.
 
 ## 7. Prochaine tâche précise (mise à jour 2026-11-24)
@@ -135,11 +135,3 @@ repo-hygiene 7/7 ; sw-coherence 8/8 ; banner-static 15 contrôles OK ; migration
 - Version actuelle (`main`) : en-tête masqué, puis une seule apparition à 92 px (522 ms). Plus d'état intermédiaire, aucune erreur de page.
 - Statut : **RÉALISÉ ET VÉRIFIÉ EN SIMULATION**. Reste **NON VÉRIFIÉ sur appareil réel** (cache à vider avant le test).
 - Sonde : `/tmp/claude-0/client-probe-final.js` (hors dépôt, non versionnée).
-- Dépôt : désormais `bkontao-crypto/Manager-Pro` (`origin` reconfiguré le 2026-12-03). Le commit `ada303e` s'y trouve, ainsi que `127c0a8` et `d3b5a42`.
-
-## 11. Accueil pompiste sur téléphone (2026-12-04)
-- Dernière tâche : accueil pompiste pour les comptes sans permission de gestion, sur écran ≤ 720 px (`public/ext-pompiste-home.js`, `defaultView()` et démarrage dans `public/app.js`). Sur ordinateur, écran web inchangé.
-- Vérifications : navigateur simulé (pompiste 390 px et 1280 px, gestionnaire 390 px), sans erreur ; suite de tests 226 réussis, aucun nouvel échec.
-- Non vérifié : appareil réel avec un vrai compte pompiste.
-- Livraison : fichiers à remplacer listés dans `Dossier CHANGELOG/ACCUEIL_POMPISTE_TELEPHONE_2026-12-04.md`.
-- Prochaine tâche : test sur téléphone ; vérifier le recouvrement du bouton « ⚡ » sur la tuile Profil.

@@ -31,7 +31,6 @@ const resetInMemoryState = () => {
 const accessError = e => !!e && (e.status === 401 || e.status === 403 || /permission|accès.*refus|non authent|interdit|non inclus|licence.*expir/i.test(String(e.message || '')));
 const defaultView = () => {
   if (ME?.is_global && typeof VM.admin === 'function') return 'admin';
-  if (typeof window.isPompisteMobile === 'function' && window.isPompisteMobile() && typeof VM.pompiste === 'function') return 'pompiste';
   return Object.keys(V || {}).find(k => canView(k) && typeof VM[k] === 'function') || 'dash';
 };
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), jsArg = s => esc(JSON.stringify(String(s ?? '')).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')), fl = n => Math.round((+n || 0) * 100) / 100;
@@ -1118,7 +1117,7 @@ async function chSt(v) {
     if (window.applyAppearance) await applyAppearance();
     if (window.loadPersonalTheme) await loadPersonalTheme();
     if (window.loadPersonalMotion) await loadPersonalMotion();
-    await go(window.isPompisteMobile && window.isPompisteMobile() && typeof VM.pompiste === 'function' ? 'pompiste' : (cur || defaultView()));
+    await go(cur || defaultView());
   } catch (e) {
     // Si la station a encore changé entre-temps, l'erreur appartient à une transition périmée.
     if (e?.stale || e?.code === 'STALE_STATION_RESPONSE') return;
