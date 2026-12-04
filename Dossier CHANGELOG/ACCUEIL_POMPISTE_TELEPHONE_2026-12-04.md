@@ -32,3 +32,9 @@ Un compte sans permission de gestion, ouvert sur un écran de 720 px de large ou
 - Les chiffres viennent de `GET /shifts/current` ; sans quart ouvert, ils valent 0.
 - Le bouton « ⚡ » existant peut recouvrir la tuile Profil tant que la page n'est pas défilée.
 - Pas de barre de navigation propre au pompiste : la barre existante (Quarts, Ventes, Employés) reste.
+
+## Ajustements (2026-12-04, soir)
+- `public/app.js` : l'accueil pompiste mobile passe avant l'écran « Premiers pas ».
+- `public/ext-pompiste-home.js` : bouton flottant ⚡ masqué tant que l'accueil pompiste est affiché.
+- `public/index.html`, `public/sw.js` : version du script `?v=2`, cache régénéré.
+- Vérifié en simulation seulement ; non testé sur téléphone réel.

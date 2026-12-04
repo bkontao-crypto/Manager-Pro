@@ -139,7 +139,8 @@ repo-hygiene 7/7 ; sw-coherence 8/8 ; banner-static 15 contrôles OK ; migration
 
 ## 11. Accueil pompiste sur téléphone (2026-12-04)
 - Dernière tâche : accueil pompiste pour les comptes sans permission de gestion, sur écran ≤ 720 px (`public/ext-pompiste-home.js`, `defaultView()` et démarrage dans `public/app.js`). Sur ordinateur, écran web inchangé.
-- Vérifications : navigateur simulé (pompiste 390 px et 1280 px, gestionnaire 390 px), sans erreur ; suite de tests 226 réussis, aucun nouvel échec.
+- Vérifications : navigateur simulé (pompiste 390 px et 1280 px, gestionnaire 390 px), sans erreur ; tests statiques réussis (sw-coherence, repo-hygiene, homepage-mobile, banner, home-header-responsive, focus-mode, links-audit, ui-shell). Suite complète `npm test` sur PostgreSQL 16 local : 16 lignes d'échec, identiques avec et sans ce changement ; le chiffre « 226 réussis » n'a pas pu être reproduit (environnement différent de la production).
 - Non vérifié : appareil réel avec un vrai compte pompiste.
 - Livraison : fichiers à remplacer listés dans `Dossier CHANGELOG/ACCUEIL_POMPISTE_TELEPHONE_2026-12-04.md`.
-- Prochaine tâche : test sur téléphone ; vérifier le recouvrement du bouton « ⚡ » sur la tuile Profil.
+- Ajustements du 2026-12-04 (soir) : l'accueil pompiste passe avant « Premiers pas » sur téléphone (`app.js`) ; le bouton « ⚡ » est masqué tant que l'accueil pompiste est affiché (`body:has(.pp)`), la calculatrice reste disponible sur les autres écrans. Simulation : pompiste 390 px → accueil, bouton masqué ; pompiste 1280 px → « Premiers pas », bouton visible. Non vérifié sur appareil réel.
+- Prochaine tâche : test sur téléphone réel (cache vidé) ; décider si le raccourci « ⚡ » doit rester accessible aux pompistes depuis l'accueil.

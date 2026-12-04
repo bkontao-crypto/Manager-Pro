@@ -1180,7 +1180,7 @@ async function boot() {
   // Raccourcis clavier
   setupKeyboardShortcuts();
   if (ME.is_global && typeof VM.admin === 'function') go('admin');
-  else if (ME.successful_login_count <= 3 && typeof VM.onboard === 'function' && !localStorage.getItem('smp-onboard-done-' + ME.id)) go('onboard');
+  else if (ME.successful_login_count <= 3 && typeof VM.onboard === 'function' && !localStorage.getItem('smp-onboard-done-' + ME.id) && !(window.isPompisteMobile && window.isPompisteMobile())) go('onboard');
   else if (!ME.is_global && typeof VM.direction === 'function' && (can('report.view') || can('finance.view') || can('user.manage'))) go(typeof canView === 'function' && canView('dash') && typeof VM.dash === 'function' ? 'dash' : 'direction');
   else go(defaultView());
   // Vue de démarrage choisie : le bandeau peut être posé (il dépend de la vue affichée).

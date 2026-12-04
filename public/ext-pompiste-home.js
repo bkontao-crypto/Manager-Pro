@@ -40,6 +40,8 @@
 .pp-t:active{transform:translateY(1px)}
 .pp-t.vente{background:#1d4fd7}.pp-t.scan{background:#0f7f78}.pp-t.client{background:#2e7d32}
 .pp-t.dette{background:#b85a0a}.pp-t.anom{background:#c62828}.pp-t.profil{background:#6d3fb8}
+/* Le raccourci flottant ⚡ ne recouvre plus les tuiles tant que l'accueil pompiste est affiché. */
+body:has(.pp) #smp-calc-btn{display:none!important}
 @media (max-width:360px){.pp-kpis{gap:6px}.pp-tiles{gap:8px}.pp-t{min-height:92px;font-size:14px}}
 `;
 
