@@ -39,6 +39,7 @@
 .pp-t svg{width:36px;height:36px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pp-t:active{transform:translateY(1px)}
 .pp-t.vente{background:#1d4fd7}.pp-t.scan{background:#0f7f78}.pp-t.client{background:#2e7d32}
+.pp-t.calc{grid-column:1/-1;min-height:64px;flex-direction:row;background:#475569}.pp-t.calc svg{width:28px;height:28px}
 .pp-t.dette{background:#b85a0a}.pp-t.anom{background:#c62828}.pp-t.profil{background:#6d3fb8}
 /* Le raccourci flottant ⚡ ne recouvre plus les tuiles tant que l'accueil pompiste est affiché. */
 body:has(.pp) #smp-calc-btn{display:none!important}
@@ -56,6 +57,7 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     client: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6"/></svg>',
     dette: '<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></svg>',
     anom: '<svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+    calc: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg>',
     profil: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.2a7 7 0 0 1 11.6 0"/></svg>'
   };
 
@@ -109,6 +111,7 @@ body:has(.pp) #smp-calc-btn{display:none!important}
         <button class="pp-t dette" onclick="go('cli')">${ICON.dette}Dette</button>
         <button class="pp-t anom" onclick="pompisteAnomalie()">${ICON.anom}Anomalie</button>
         <button class="pp-t profil" onclick="go('moi')">${ICON.profil}Profil</button>
+        <button class="pp-t calc" onclick="window.smpOpenCalc&&window.smpOpenCalc()">${ICON.calc}Calculatrice</button>
       </div>
     </div>`;
   }

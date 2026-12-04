@@ -143,4 +143,5 @@ repo-hygiene 7/7 ; sw-coherence 8/8 ; banner-static 15 contrôles OK ; migration
 - Non vérifié : appareil réel avec un vrai compte pompiste.
 - Livraison : fichiers à remplacer listés dans `Dossier CHANGELOG/ACCUEIL_POMPISTE_TELEPHONE_2026-12-04.md`.
 - Ajustements du 2026-12-04 (soir) : l'accueil pompiste passe avant « Premiers pas » sur téléphone (`app.js`) ; le bouton « ⚡ » est masqué tant que l'accueil pompiste est affiché (`body:has(.pp)`), la calculatrice reste disponible sur les autres écrans. Simulation : pompiste 390 px → accueil, bouton masqué ; pompiste 1280 px → « Premiers pas », bouton visible. Non vérifié sur appareil réel.
-- Prochaine tâche : test sur téléphone réel (cache vidé) ; décider si le raccourci « ⚡ » doit rester accessible aux pompistes depuis l'accueil.
+- Calculatrice : tuile « Calculatrice » pleine largeur sous les six tuiles de l'accueil pompiste (`window.smpOpenCalc` exposé par `ext-calc.js`). Simulation : ouverture et saisie OK, aucune erreur JS. Non vérifié sur appareil réel.
+- Prochaine tâche : test sur téléphone réel (cache vidé), avec un compte pompiste et un quart ouvert.

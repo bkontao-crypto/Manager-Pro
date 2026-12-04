@@ -38,3 +38,4 @@ Un compte sans permission de gestion, ouvert sur un écran de 720 px de large ou
 - `public/ext-pompiste-home.js` : bouton flottant ⚡ masqué tant que l'accueil pompiste est affiché.
 - `public/index.html`, `public/sw.js` : version du script `?v=2`, cache régénéré.
 - Vérifié en simulation seulement ; non testé sur téléphone réel.
+- Calculatrice : tuile pleine largeur sur l'accueil pompiste ; `public/ext-calc.js` expose `window.smpOpenCalc` ; script en `?v=3`.

@@ -267,6 +267,8 @@
       if (h >= SHIFT_MAX_H) { warned.add(cu.id); typeof toast === 'function' && toast('⏰ Le quart N° ' + (cu.number || cu.id) + ' est ouvert depuis ' + Math.floor(h) + ' h : pensez à le clôturer.'); }
     } catch (_) { /* rappel facultatif */ }
   }
+  // Accès direct à la calculatrice (utilisé par l'accueil pompiste, où le bouton flottant ⚡ est masqué).
+  window.smpOpenCalc = () => { try { if (box) open(); } catch (_) { /* calculatrice indisponible */ } };
   setTimeout(shiftReminder, 20000); setInterval(shiftReminder, 15 * 60 * 1000);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
