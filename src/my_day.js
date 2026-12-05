@@ -53,7 +53,7 @@ r.get('/my-day', needManager, wrap(async (req, res) => {
   });
 }));
 
-r.put('/my-day/target', need('report.view', 'shift.close'), body(z.object({
+r.put('/my-day/target', needManager, body(z.object({
   type: z.enum(['amount', 'liters']), value: z.number().min(0).max(1e12)
 })), wrap(async (req, res) => {
   const { type, value } = req.body;

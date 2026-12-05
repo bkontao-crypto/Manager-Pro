@@ -12,7 +12,7 @@ Non vérifié : 3 tests de quart (module zod absent), tests avec base de donnée
 
 ## Complément 2026-12-05 (option 1 choisie par le propriétaire)
 Écrans fermés à qui peut seulement ouvrir/clôturer (serveur + menus) :
-- Ma journée (`/my-day`, lecture) : gestionnaires seulement (`needManager`, src/core.js). L'enregistrement de l'objectif (`PUT /my-day/target`) n'a pas été changé.
+- Ma journée (`/my-day`, lecture) : gestionnaires seulement (`needManager`, src/core.js). L'enregistrement de l'objectif (`PUT /my-day/target`) aussi (décision du propriétaire).
 - Fin de journée (`/reports/eod.pdf`, `/reports/eod-period`), rapprochement (`/reports/reconciliation`), risque des quarts (`/risk/shifts`), lancement de réconciliation (`/reconcile/run`) : `shift.close` retiré.
 - Historiques pompes (`/pumps/history`) et compteurs (`/pumps/counter-history`) : `shift.open` retiré.
 - Export « Quarts » : report.view / finance.view seulement. Exports « Ventes » et « Ventes par produit » : un vendeur sans droit de gestion n'exporte que ses propres ventes (avant : toutes les ventes de la station).

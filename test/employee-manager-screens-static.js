@@ -6,6 +6,7 @@ let n = 0; const ok = (label, cond) => { assert(cond, label); n++; console.log('
 const route = (f, verb, p) => { const l = read(f).split('\n').find(x => x.includes(`r.${verb}('${p}'`)); assert(l, 'route absente : ' + p); return l; };
 const noShift = l => !/'shift\.(open|close)'/.test(l);
 ok('Ma journée réservée aux gestionnaires', /needManager/.test(route('src/my_day.js', 'get', '/my-day')));
+ok('Objectif de Ma journée réservé aux gestionnaires', /needManager/.test(route('src/my_day.js', 'put', '/my-day/target')));
 for (const p of ['/reports/eod.pdf', '/reports/reconciliation', '/reports/eod-period']) ok(`${p} sans accès « quart »`, noShift(route('src/ops_plus.js', 'get', p)));
 ok('Risque des quarts sans accès « quart »', noShift(route('src/market.js', 'get', '/risk/shifts')));
 ok('Réconciliation (lancement) sans accès « quart »', noShift(route('src/premium.js', 'post', '/reconcile/run')));
@@ -19,4 +20,4 @@ const fin = read('src/finance.js');
 ok('Rapport individuel de l\'employé (écran + PDF)', /'\/shifts\/:id\/my-report'/.test(fin) && /'\/shifts\/:id\/my-report\.pdf'/.test(fin));
 ok('Menus : Ma journée, Risque, Fin de journée sans accès « quart »', !/canDo\('shift\.close'\)\) items\.push\(\['myday'/.test(read('public/ext-calc.js'))
   && !/risque = \[[^\]]*shift\.close/.test(read('public/ext-market.js')) && !/eod: \[[^\]]*shift\.close/.test(read('public/ext-modern-pack.js')));
-console.log(`\n${n}/13 contrôles réussis.`);
+console.log(`\n${n}/14 contrôles réussis.`);
