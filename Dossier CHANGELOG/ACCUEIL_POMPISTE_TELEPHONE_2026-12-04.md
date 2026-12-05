@@ -39,3 +39,10 @@ Un compte sans permission de gestion, ouvert sur un écran de 720 px de large ou
 - `public/index.html`, `public/sw.js` : version du script `?v=2`, cache régénéré.
 - Vérifié en simulation seulement ; non testé sur téléphone réel.
 - Calculatrice : tuile pleine largeur sur l'accueil pompiste ; `public/ext-calc.js` expose `window.smpOpenCalc` ; script en `?v=3`.
+
+## Mise à jour d'après la maquette (2026-12-05)
+- `public/ext-pompiste-home.js` (`?v=4`) : nouvelle présentation (carte du quart, onglets de pompe, compteurs, tuiles, journal des ventes), alimentée par `GET /shifts/current` et `GET /sales`.
+- `public/app.js` : onglet « Accueil » dans la barre du bas pour le pompiste sur téléphone.
+- `public/index.html`, `public/sw.js` : version du script et cache régénérés.
+- Non repris, faute de donnée ou de droit : écart de caisse en cours de quart, modification d'index depuis l'accueil, mode nuit, pastille de synchronisation, onglet Rapports.
+- Vérifié en simulation seulement ; non testé sur téléphone réel.
