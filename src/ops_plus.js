@@ -565,7 +565,7 @@ r.post('/alerts/center/:source/:id/ack', wrap(async (req, res) => {
 
 
 /** PDF fin de journée — synthèse station (serveur). */
-r.get('/reports/eod.pdf', need('report.view', 'finance.view', 'shift.close'), wrap(async (req, res) => {
+r.get('/reports/eod.pdf', need('report.view', 'finance.view'), wrap(async (req, res) => {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || ''))
     ? String(req.query.date)
     : new Date().toISOString().slice(0, 10);
@@ -654,7 +654,7 @@ const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
 
 /** Rapprochement pompes / ventes / caisse (lecture seule, gratuit) pour un jour (?date=) ou une période (?from=&to=, jours inclus).
  *  Mode « jour » inchangé (les quarts encore ouverts sont toujours listés) ; mode « période » strict : uniquement les quarts ouverts ou fermés dans la période. */
-r.get('/reports/reconciliation', need('report.view', 'finance.view', 'shift.close'), wrap(async (req, res) => {
+r.get('/reports/reconciliation', need('report.view', 'finance.view'), wrap(async (req, res) => {
   const range = parseRange(req.query);
   const day = DAY_RE.test(String(req.query.date || '')) ? String(req.query.date) : new Date().toISOString().slice(0, 10);
   const from = range ? range.from : day, to = range ? range.to : day;
@@ -735,7 +735,7 @@ r.get('/reports/reconciliation', need('report.view', 'finance.view', 'shift.clos
 
 /** Fin de journée sur une période (?from=&to=, jours inclus ; 1 jour = même résultat que /dashboard/jour). Mêmes périmètres que /dashboard/jour :
  *  ventes produits (kind='produits', valides, sold_at::date), carburant des quarts FERMÉS (closed_at::date), dépenses (spent_on). Stock bas = état actuel. */
-r.get('/reports/eod-period', need('report.view', 'finance.view', 'shift.close'), wrap(async (req, res) => {
+r.get('/reports/eod-period', need('report.view', 'finance.view'), wrap(async (req, res) => {
   const range = parseRange(req.query) || { from: new Date().toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10) };
   const { from, to } = range, sid = req.sid;
   const days = eachDay(from, to);

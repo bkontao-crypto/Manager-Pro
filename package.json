@@ -181,6 +181,7 @@
     "test:employee-actions": "node test/employee-actions-unit.js && node test/employee-actions-static.js",
     "test:my-profile": "node test/my-profile-unit.js && node test/my-profile-static.js",
     "test:employee-access": "node test/employee-access-unit.js && node test/employee-access-static.js",
+    "test:employee-own-figures": "node test/shift-own-scope-unit.js && node test/employee-manager-screens-static.js",
     "test:shift-attribution": "node test/shift-attribution-unit.js && node test/shift-close-attribution-unit.js && node test/shift-attribution-share-unit.js && node test/shift-attribution-static.js",
     "test:home-header-responsive": "node test/home-header-responsive-static.js",
     "test:home-contrast": "node test/home-contrast-static.js",

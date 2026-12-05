@@ -11,6 +11,7 @@ const core = {
   pool, HttpError, tx: async fn => fn(pool), fl: x => Math.round((+x || 0) * 100) / 100,
   wrap: fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next),
   body: schema => (req, res, next) => { const r = schema.safeParse(req.body); if (!r.success) return next(new HttpError(400, 'Données invalides')); req.body = r.data; next(); },
+  hasManagerView: req => ['report.view', 'finance.view', 'cash.manage'].some(p => req.user.perms.has(p)),
   need: (...codes) => (req, res, next) => codes.some(c => req.user.perms.has(c)) ? next() : next(new HttpError(403, 'Permission refusée : ' + codes.join(' ou '))),
   audit: (c, req, module, action, table, recId, oldV, newV) => c.query('INSERT INTO audit_logs(station_id, user_id, module, action, table_name, record_id, old_value, new_value, ip_address)', [req.sid, req.user.id, module, action, table, recId, oldV, newV, req.ip]),
   cashMove() {}, defaultReg() {}, recordFinancialEvent() {}, settle() {}
@@ -60,6 +61,7 @@ pool.query = async (sql, params) => {
   if (/FROM shifts sh JOIN users u/.test(sql)) return { rows: [{ id: 5, number: 12, kind: 'jour', opened_at: new Date('2026-11-01T06:00:00Z'), closed_at: new Date('2026-11-01T14:00:00Z'), closed_by: DB.closer ? 8 : null, gap_justification: 'Erreur de rendu de monnaie', observations: 'RAS', manager: 'gerant', closer_login: 'gerant', closer: 'gerant' }] };
   if (/FROM reports WHERE shift_id/.test(sql)) return { rows: [{ content: REPORT }] };
   if (/AS n FROM shift_employees se JOIN employees e/.test(sql)) return { rows: REPORT.employees.map(e => ({ n: e.name })) };
+  if (/SELECT id FROM employees WHERE user_id = \$1 AND station_id = \$2/.test(sql)) return { rows: DB.me != null ? [{ id: DB.me }] : [] };
   if (/FROM stations WHERE id/.test(sql)) return { rows: [DB.station] };
   if (/FROM employees e\s+WHERE e\.station_id/.test(sql)) return { rows: DB.emps };
   if (/WHERE e\.user_id = \$1/.test(sql)) return { rows: DB.closer ? [DB.closer] : [] };
@@ -72,7 +74,7 @@ const sent = [];
 mailer.sendMail = async m => { sent.push(m); return {}; };
 const finance = require(path.join(__dirname, '..', 'src', 'finance.js'));
 const find = (method, p) => { const l = finance.stack.find(x => x.route && x.route.path === p && x.route.methods[method]); assert(l, 'route absente : ' + p); return l.route.stack; };
-async function call(method, p, { params = { id: '5' }, body = {}, perms = ['shift.close'] } = {}) {
+async function call(method, p, { params = { id: '5' }, body = {}, perms = ['shift.close', 'report.view'] } = {}) {
   const req = { params, body, sid: 77, ip: '127.0.0.1', user: { id: 1, perms: new Set(perms) }, headers: {}, query: {} };
   let out = { status: 200, json: null }, err = null;
   const res = { status(c) { out.status = c; return this; }, json(j) { out.json = j; return this; } };
@@ -138,5 +140,24 @@ const dump = o => JSON.stringify(o);
     assert(!m.split('\n').some(l => /Écart de stock/.test(l) && /FCFA|XOF|CFA/.test(l)), 'aucune devise sur une ligne d\'écart de stock');
     const sec = m.split('Anomalies commerciales :')[1].split('💵')[0]; assert(!/Écart de (caisse|stock)/.test(sec), 'les écarts physiques ne sont pas répétés dans les anomalies commerciales (pas de double comptage)');
   });
-  console.log(`\n${n}/6 contrôles réussis.`); process.exit(0);
+  await check('rapport individuel de l\'employé connecté : seulement sa situation, jamais les collègues ni la caisse globale', async () => {
+    reset(); DB.me = 2;
+    const { out, err } = await call('get', '/shifts/:id/my-report', { perms: ['shift.close'] });
+    assert(!err, err && err.message); assert.strictEqual(out.json.available, true);
+    assert(/Moussa Keita/.test(out.json.text) && !/Awa|Fanta|187500|190000/.test(out.json.text), 'Moussa ne voit que sa situation');
+    assert.strictEqual(out.json.mine.employee_id, 2);
+    built.length = 0; const pdf = await call('get', '/shifts/:id/my-report.pdf', { perms: ['sale.create'] });
+    assert(!pdf.err, pdf.err && pdf.err.message); assert.strictEqual(built.length, 1);
+    const sec = dump(built[0].sections); assert(sec.includes('Moussa Keita') && !/Awa|Fanta/.test(sec), 'PDF individuel de Moussa uniquement');
+  });
+  await check('rapport individuel : refusé sans fiche employé ou pour un quart où l\'employé ne figure pas', async () => {
+    reset(); DB.me = null; let r = await call('get', '/shifts/:id/my-report', { perms: ['shift.close'] }); assert.strictEqual(r.err && r.err.status, 404);
+    reset(); DB.me = 42; r = await call('get', '/shifts/:id/my-report', { perms: ['shift.close'] }); assert.strictEqual(r.err && r.err.status, 404);
+    reset(); DB.me = 2; r = await call('get', '/shifts/:id/my-report', { perms: [] }); assert.strictEqual(r.err && r.err.status, 403);
+  });
+  await check('rapport global (PDF, contacts, e-mail) refusé à qui peut seulement clôturer', async () => {
+    reset(); let r = await call('get', '/shifts/:id/report-contacts', { perms: ['shift.close'] }); assert.strictEqual(r.err && r.err.status, 403);
+    reset(); r = await call('post', '/shifts/:id/report-email', { body: { mode: 'closer' }, perms: ['shift.close'] }); assert.strictEqual(r.err && r.err.status, 403);
+  });
+  console.log(`\n${n}/9 contrôles réussis.`); process.exit(0);
 })().catch(e => { console.error('✘', e); process.exit(1); });

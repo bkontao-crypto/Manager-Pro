@@ -3,7 +3,7 @@
  * - /api/** → network-only (jamais de cache : auth JWT, données métier)
  * - Navigation HTML → network-first, fallback cache index si offline total
  */
-const CACHE = 'smp-static-ba252581de6';
+const CACHE = 'smp-static-b08dfc2d036';
 
 /* PRECACHE:BEGIN (généré par scripts/build-sw.js — ne pas modifier à la main) */
 const PRECACHE = [
@@ -87,7 +87,7 @@ const PRECACHE = [
   '/ext-platform-insights.js',
   '/ext-platform.js',
   '/ext-polish.css?v=2',
-  '/ext-pompiste-home.js?v=7',
+  '/ext-pompiste-home.js?v=9',
   '/ext-premium.js',
   '/ext-product-catalog.css?v=1',
   '/ext-product-catalog.js?v=1',

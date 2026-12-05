@@ -1,7 +1,10 @@
 // Priorité 9 — Hub d'exports PDF / Excel (données stabilisées P3–P8)
 const express = require('express');
 const { swallow } = require('./safe');
-const { pool, wrap, need, HttpError, fl, audit } = require('./core');
+const { pool, wrap, need, HttpError, fl, audit, hasManagerView } = require('./core');
+const { myEmployeeId } = require('./shift_own_scope');
+// Vendeur sans droit de gestion : seulement ses propres ventes (décision 2026-12-05). -1 = aucune fiche employé, donc aucune ligne.
+const ownSeller = async req => (hasManagerView(req) || req.user.is_global) ? null : ((await myEmployeeId(pool, req)) ?? -1);
 const docs = require('./docs');
 
 const r = express.Router();
@@ -19,7 +22,7 @@ const KINDS = {
   expenses: { label: 'Dépenses', perms: ['expense.create', 'finance.view', 'report.view'] },
   cash: { label: 'Caisse', perms: ['cash.manage', 'finance.view'] },
   pumps: { label: 'Pompes et compteurs', perms: ['settings.edit', 'shift.open', 'report.view'] },
-  shifts: { label: 'Quarts', perms: ['shift.open', 'shift.close', 'report.view'] },
+  shifts: { label: 'Quarts', perms: ['report.view', 'finance.view'] },
   financial_events: { label: 'Journal financier', perms: ['finance.view', 'cash.manage', 'money.manage'] },
   payments: { label: 'Paiements (compta)', perms: ['finance.view', 'report.view', 'cash.manage'] },
   eod_lines: { label: 'Fin de journée (lignes)', perms: ['report.view', 'finance.view'] }
@@ -158,7 +161,8 @@ async function loadDataset(kind, sid, from, to, req) {
         `SELECT s.id, s.invoice_no, s.sold_at, s.kind, s.total, s.status, COALESCE(c.name,'') AS customer
          FROM sales s LEFT JOIN customers c ON c.id=s.customer_id
          WHERE s.station_id=$1 AND s.sold_at >= $2::date AND s.sold_at < $3::date + 1
-         ORDER BY s.id`, [sid, from, to]);
+           AND ($4::bigint IS NULL OR s.employee_id = $4)
+         ORDER BY s.id`, [sid, from, to, await ownSeller(req)]);
       return {
         head: ['ID', 'Facture', 'Date', 'Type', 'Client', 'Total', 'Statut'],
         rows: rows.map(x => [x.id, x.invoice_no, docs.fmtDate(x.sold_at), x.kind, x.customer, +x.total, x.status]),
@@ -178,8 +182,8 @@ async function loadDataset(kind, sid, from, to, req) {
          LEFT JOIN categories cat ON cat.id = p.category_id
          LEFT JOIN customers c ON c.id = s.customer_id
          WHERE s.station_id = $1 AND s.sold_at >= $2::date AND s.sold_at < $3::date + 1
-           AND s.status = 'valide'
-         ORDER BY s.sold_at, s.id, d.id`, [sid, from, to]);
+           AND s.status = 'valide' AND ($4::bigint IS NULL OR s.employee_id = $4)
+         ORDER BY s.sold_at, s.id, d.id`, [sid, from, to, await ownSeller(req)]);
       return {
         head: ['Facture', 'Date', 'Type', 'Client', 'Produit', 'Qté', 'Prix unit.', 'Montant'],
         rows: rows.map(x => [

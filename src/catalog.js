@@ -225,7 +225,7 @@ r.patch('/pumps/:pumpId', need('settings.edit'), body(z.object({
   res.json(out);
 }));
 // Historique des modifications des pompes (création, modification, correction d'index, changement de produit)
-r.get('/pumps/history', need('settings.edit', 'shift.open', 'report.view'), wrap(async (req, res) => {
+r.get('/pumps/history', need('settings.edit', 'report.view'), wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT a.id, a.created_at, a.action, a.table_name, a.record_id, a.old_value, a.new_value, u.login
        FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id

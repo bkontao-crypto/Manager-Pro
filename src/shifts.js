@@ -2,7 +2,8 @@
 const express = require('express');
 const { swallow } = require('./safe');
 const { z } = require('zod');
-const { pool, tx, fl, f3, HttpError, Preview, wrap, body, need, audit, cashMove, stockMove, setting, accountMove, assertLinkedMethod, ledger } = require('./core');
+const { pool, tx, fl, f3, HttpError, Preview, wrap, body, need, audit, cashMove, stockMove, setting, accountMove, assertLinkedMethod, ledger, hasManagerView } = require('./core');
+const { myEmployeeId, ownCurrent, mine } = require('./shift_own_scope');
 const { sendSystemAlert } = require('./messaging');
 const { notifyQuartEvent, notifyAnomalie } = require('../services/emailService');
 const attr = require('./shift_attribution'); // rattachement des ventes, écarts et anomalies à chaque employé du quart
@@ -17,15 +18,18 @@ async function safeEmailAlert(fn, ...args) {
   try { await fn(...args); } catch (e) { console.warn('[alertes-email] Envoi impossible:', e.message); }
 }
 const r = express.Router();
-const broadShiftRead = req => ['shift.open', 'shift.close', 'report.view'].some(code => req.user?.perms?.has(code));
+// Vue de tout le quart : réservée aux gestionnaires. Ouvrir ou clôturer un quart ne suffit pas (décision 2026-12-05).
+const broadShiftRead = req => hasManagerView(req);
+const canOperateShift = req => ['shift.open', 'shift.close'].some(code => req.user?.perms?.has(code));
 const canReadOwnShiftReport = (req, res, next) => {
-  if (broadShiftRead(req) || req.user?.perms?.has('shift.report.own')) return next();
+  if (broadShiftRead(req) || canOperateShift(req) || req.user?.perms?.has('shift.report.own')) return next();
   return next(new HttpError(403, 'Permission de consultation des rapports de quart requise.'));
 };
 async function isAssignedToShift(userId, shiftId, stationId) {
   const { rowCount } = await pool.query(
-    `SELECT 1 FROM shift_employees se JOIN employees e ON e.id=se.employee_id
-      WHERE se.shift_id=$1 AND e.user_id=$2 AND e.station_id=$3 AND e.deleted_at IS NULL LIMIT 1`,
+    `SELECT 1 FROM shifts sh WHERE sh.id=$1 AND sh.station_id=$3 AND (sh.manager_id=$2 OR sh.closed_by=$2 OR EXISTS (
+        SELECT 1 FROM shift_employees se JOIN employees e ON e.id=se.employee_id
+         WHERE se.shift_id=sh.id AND e.user_id=$2 AND e.station_id=$3 AND e.deleted_at IS NULL)) LIMIT 1`,
     [shiftId, userId, stationId]);
   return rowCount > 0;
 }
@@ -282,10 +286,11 @@ r.get('/', wrap(async (req, res) => {
   const lim = hasRange ? 1000 : null;
   if (broadShiftRead(req)) {
     ({ rows } = await pool.query('SELECT id, number, kind, status, opened_at, closed_at, opening_cash, cash_gap FROM shifts WHERE station_id = $1' + rg('opened_at', 2) + ' ORDER BY opened_at DESC NULLS LAST, id DESC LIMIT ' + (lim || 60), [req.sid, ...rp]));
-  } else if (req.user?.perms?.has('sale.create') || req.user?.perms?.has('shift.report.own')) {
-    ({ rows } = await pool.query(`SELECT DISTINCT sh.id, sh.number, sh.kind, sh.status, sh.opened_at, sh.closed_at, sh.opening_cash, sh.cash_gap
-      FROM shifts sh JOIN shift_employees se ON se.shift_id=sh.id JOIN employees e ON e.id=se.employee_id
-      WHERE sh.station_id=$1 AND e.user_id=$2 AND e.deleted_at IS NULL${rg('sh.opened_at', 3)} ORDER BY sh.opened_at DESC NULLS LAST, sh.id DESC LIMIT ${lim || 100}`, [req.sid, req.user.id, ...rp]));
+  } else if (canOperateShift(req) || req.user?.perms?.has('sale.create') || req.user?.perms?.has('shift.report.own')) {
+    ({ rows } = await pool.query(`SELECT sh.id, sh.number, sh.kind, sh.status, sh.opened_at, sh.closed_at
+      FROM shifts sh
+      WHERE sh.station_id=$1 AND (sh.manager_id=$2 OR sh.closed_by=$2 OR EXISTS (SELECT 1 FROM shift_employees se JOIN employees e ON e.id=se.employee_id
+             WHERE se.shift_id=sh.id AND e.user_id=$2 AND e.deleted_at IS NULL))${rg('sh.opened_at', 3)} ORDER BY sh.opened_at DESC NULLS LAST, sh.id DESC LIMIT ${lim || 100}`, [req.sid, req.user.id, ...rp]));
   } else {
     throw new HttpError(403, 'Permission de consultation des quarts requise.');
   }
@@ -294,7 +299,7 @@ r.get('/', wrap(async (req, res) => {
 
 // Quart ouvert avec ses compteurs et ses totaux en cours
 r.get('/current', wrap(async (req, res) => {
-  const { rows: [s] } = broadShiftRead(req)
+  const { rows: [s] } = broadShiftRead(req) || canOperateShift(req)
     ? await pool.query("SELECT * FROM shifts WHERE station_id = $1 AND status = 'ouvert'", [req.sid])
     : await pool.query(`SELECT sh.* FROM shifts sh JOIN shift_employees se ON se.shift_id=sh.id JOIN employees e ON e.id=se.employee_id
         WHERE sh.station_id=$1 AND sh.status='ouvert' AND e.user_id=$2 AND e.deleted_at IS NULL LIMIT 1`, [req.sid, req.user.id]);
@@ -353,8 +358,9 @@ r.get('/current', wrap(async (req, res) => {
         .map(t => ({ id: t.id, name: t.name, role: t.role })),
     };
   });
-  res.json({ ...s, counters: rd.rows, sales: sales.rows[0], fuel_declared: fd.rows[0], anomalies: an.rows,
-    expenses: ex.rows[0], credit: cr.rows[0], chief: ch.rows[0]?.name || null, team: teamRows, pumps });
+  const data = { ...s, counters: rd.rows, sales: sales.rows[0], fuel_declared: fd.rows[0], anomalies: an.rows,
+    expenses: ex.rows[0], credit: cr.rows[0], chief: ch.rows[0]?.name || null, team: teamRows, pumps };
+  res.json(broadShiftRead(req) ? data : await ownCurrent(pool, req, data));
 }));
 
 // Rapports en lecture seule des quarts auxquels l'employé connecté a été affecté.
@@ -369,7 +375,7 @@ r.get('/my-reports', need('shift.report.own'), wrap(async (req, res) => {
        LEFT JOIN LATERAL (SELECT content, generated_at FROM reports WHERE shift_id=sh.id AND kind='quart' ORDER BY id DESC LIMIT 1) rp ON true
       WHERE e.user_id=$2
       ORDER BY sh.opened_at DESC NULLS LAST, sh.id DESC LIMIT 100`, [req.sid, req.user.id]);
-  res.json(rows);
+  res.json(broadShiftRead(req) ? rows : rows.map(x => ({ ...x, report: null })));
 }));
 
 r.get('/:id', canReadOwnShiftReport, wrap(async (req, res) => {
@@ -380,7 +386,9 @@ r.get('/:id', canReadOwnShiftReport, wrap(async (req, res) => {
     pool.query("SELECT sa.*, NULLIF(TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')), '') AS employee, COALESCE(NULLIF(TRIM(cu.full_name), ''), cu.login) AS reported_by, (e.user_id IS NOT NULL AND e.user_id = sa.created_by) AS reported_self FROM shift_anomalies sa LEFT JOIN employees e ON e.id = sa.employee_id LEFT JOIN users cu ON cu.id = sa.created_by WHERE sa.shift_id = $1 ORDER BY sa.id", [s.id]),
     pool.query("SELECT content FROM reports WHERE shift_id = $1 AND kind = 'quart' ORDER BY id DESC LIMIT 1", [s.id]),
   ]);
-  res.json({ ...s, readings: rd.rows, anomalies: an.rows, report: rep.rows[0]?.content || null });
+  if (broadShiftRead(req)) return res.json({ ...s, readings: rd.rows, anomalies: an.rows, report: rep.rows[0]?.content || null });
+  const empId = await myEmployeeId(pool, req);
+  res.json({ own_scope: true, id: s.id, number: s.number, kind: s.kind, status: s.status, opened_at: s.opened_at, closed_at: s.closed_at, readings: [], anomalies: mine(an.rows, empId, req.user.id), report: null });
 }));
 
 r.post('/:id/anomalies', need('shift.open', 'shift.close', 'sale.create'), body(z.object({ kind: z.string().default('autre'), description: z.string().min(3), amount: z.number().optional(), employee_id: z.number().int().optional() })), wrap(async (req, res) => {
@@ -789,9 +797,10 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       safeEmailAlert(notifyQuartEvent, 'fermeture', station, { number: report.shift?.number, user: req.user.login, date: report.shift?.closed_at || new Date().toISOString(), cashGap: report.cash?.gap, details: `${report.anomalies?.length || 0} anomalie(s)` }).catch(() => {});
       if (Math.abs(Number(report.cash?.gap) || 0) > 0) safeEmailAlert(notifyAnomalie, station, `Écart de caisse à la fermeture du quart ${report.shift?.number ?? ''} : ${report.cash.gap} FCFA.`).catch(() => {});
     }
+    if (!broadShiftRead(req)) return res.json({ preview: false, restricted: true });
     res.json({ preview: false, report });
   } catch (e) {
-    if (e instanceof Preview) return res.json({ preview: true, report: e.data });
+    if (e instanceof Preview) return res.json(broadShiftRead(req) ? { preview: true, report: e.data } : { preview: true, restricted: true });
     throw e;
   }
 }));
@@ -812,8 +821,7 @@ r.get('/:id/full', canReadOwnShiftReport, wrap(async (req, res) => {
   if (!s) throw new HttpError(404, 'Quart introuvable');
   if (!broadShiftRead(req)) {
     if (!(await isAssignedToShift(req.user.id, s.id, req.sid))) throw new HttpError(404, 'Quart introuvable.');
-    const { rows: [rp] } = await pool.query("SELECT content, generated_at FROM reports WHERE shift_id=$1 AND kind='quart' ORDER BY id DESC LIMIT 1", [s.id]);
-    return res.json({ own_report: true, shift: { id: s.id, number: s.number, kind: s.kind, status: s.status, opened_at: s.opened_at, closed_at: s.closed_at }, report: rp?.content || null, generated_at: rp?.generated_at || null });
+    return res.json({ own_report: true, own_scope: true, shift: { id: s.id, number: s.number, kind: s.kind, status: s.status, opened_at: s.opened_at, closed_at: s.closed_at }, report: null, generated_at: null });
   }
 
   const [emps, meters, sales, payments, expenses, cashMoves, anomalies, gaps, advances, snapshot, declaredFuel] = await Promise.all([
@@ -922,6 +930,7 @@ r.get('/:id/sales', canReadOwnShiftReport, wrap(async (req, res) => {
   const { rows: [s] } = await pool.query('SELECT id, number, kind, status, opened_at, closed_at FROM shifts WHERE id = $1 AND station_id = $2', [id, req.sid]);
   if (!s) throw new HttpError(404, 'Quart introuvable');
   if (!broadShiftRead(req) && !(await isAssignedToShift(req.user.id, s.id, req.sid))) throw new HttpError(404, 'Quart introuvable.');
+  const ownId = broadShiftRead(req) ? null : await myEmployeeId(pool, req);
   const { rows } = await pool.query(
     `SELECT sa.id, sa.invoice_no, sa.sold_at, sa.kind, sa.status, sa.total,
             COALESCE(c.name, '') AS customer,
@@ -932,8 +941,8 @@ r.get('/:id/sales', canReadOwnShiftReport, wrap(async (req, res) => {
        FROM sales sa
        LEFT JOIN customers c ON c.id = sa.customer_id
        LEFT JOIN employees e ON e.id = sa.employee_id
-      WHERE sa.shift_id = $1 AND sa.station_id = $2
-      ORDER BY sa.sold_at, sa.id`, [id, req.sid]);
+      WHERE sa.shift_id = $1 AND sa.station_id = $2 AND ($3::boolean OR sa.employee_id = $4::bigint)
+      ORDER BY sa.sold_at, sa.id`, [id, req.sid, broadShiftRead(req), ownId]);
   const valid = rows.filter(x => x.status === 'valide');
   res.json({
     shift: s,

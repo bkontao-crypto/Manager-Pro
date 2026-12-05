@@ -507,7 +507,7 @@
   Object.assign(V, {
     onboard: ['Premiers pas', '*'],
     direction: ['Pilotage direction', 'report.view|finance.view|user.manage'],
-    eod: ['Fin de journée', 'report.view|finance.view|shift.close'],
+    eod: ['Fin de journée', 'report.view|finance.view'],
     offlineq: ['File hors-ligne', '*']
   });
   Object.assign(VM, {

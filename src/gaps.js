@@ -79,7 +79,7 @@ r.post('/stock/transfers/:id/cancel', need('transfer.manage'), wrap(async (req, 
 
 // ───────────────────────── Historique des compteurs ─────────────────────────
 // Fusionne : changements de produit d'un compteur (pump_counter_history) et corrections d'index (counter_events).
-r.get('/pumps/counter-history', need('settings.edit', 'shift.open', 'report.view'), wrap(async (req, res) => {
+r.get('/pumps/counter-history', need('settings.edit', 'report.view'), wrap(async (req, res) => {
   const rows = await q(`
     SELECT * FROM (
       SELECT 'produit' AS kind, h.valid_from AS at, pu.name AS pump, pc.counter_number, pr.name AS detail, NULL::float8 AS index_before, NULL::float8 AS index_after, NULL AS reason, u.login

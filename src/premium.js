@@ -216,7 +216,7 @@ r.post('/products/:id/price', need('price.edit'), requireModule('price_history')
 }));
 
 // ---------- Réconciliation pompes / ventes / stock ----------
-r.post('/reconcile/run', need('report.view', 'shift.close'), requireModule('reconcile'), body(z.object({
+r.post('/reconcile/run', need('report.view'), requireModule('reconcile'), body(z.object({
   shift_id: z.number().int().optional().nullable(),
   from: z.string().optional(),
   to: z.string().optional()

@@ -240,5 +240,7 @@ const hasManagerView = req => !!(req.user && req.user.perms && MANAGER_PERMS.som
 const SENSITIVE_NOTIF_KINDS = ['ecart_caisse', 'paie', 'rh', 'contrat'];
 const isSensitiveNotif = kind => SENSITIVE_NOTIF_KINDS.includes(kind);
 const canSeeSensitiveNotif = req => hasManagerView(req);
+// Écrans aux chiffres de toute la station : réservés aux gestionnaires. Ouvrir ou clôturer un quart ne suffit pas (décision 2026-12-05).
+const needManager = (req, res, next) => hasManagerView(req) ? next() : next(new HttpError(403, 'Réservé aux gestionnaires.'));
 
-module.exports = { hasManagerView, isSensitiveNotif, canSeeSensitiveNotif, canCost, maskCost, assertLinkedMethod, payMethod, accountMove, settle, ledger, recordFinancialEvent, pool, tx, fl, f3, HttpError, Preview, wrap, body, auth, need, station, audit, cashMove, stockMove, setting, defaultReg, errorHandler };
+module.exports = { hasManagerView, needManager, isSensitiveNotif, canSeeSensitiveNotif, canCost, maskCost, assertLinkedMethod, payMethod, accountMove, settle, ledger, recordFinancialEvent, pool, tx, fl, f3, HttpError, Preview, wrap, body, auth, need, station, audit, cashMove, stockMove, setting, defaultReg, errorHandler };
