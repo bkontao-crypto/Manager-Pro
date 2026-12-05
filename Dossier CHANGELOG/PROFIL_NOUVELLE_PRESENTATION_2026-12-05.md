@@ -11,3 +11,4 @@ Livraison : commit local ; push refusé (accès GitHub absent). Non déployé.
 ## Reprise sur le dépôt officiel (2026-12-05)
 Patch appliqué sans conflit sur `30c6836`. Ajout : marge sous la synthèse. Rendu 390 px clair et sombre avec les feuilles de style réelles et API simulée : sans erreur ni débordement.
 Non vérifié : npm test (dépendances absentes). Retour arrière : annuler les commits postérieurs à `30c6836`.
+Livraison : fusionné dans `main` (`02f275d`), déployé sur Render le 2026-12-05 (live). Page « Mon profil » connectée non contrôlée sur le site.
