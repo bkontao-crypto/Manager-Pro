@@ -33,7 +33,12 @@
 .pp .pp-acts .pp-mini.danger{border-color:rgba(220,38,38,.35);color:#dc2626;background:rgba(220,38,38,.06)}
 :root[data-theme="dark"] .pp .pp-acts .pp-mini,body.dark .pp .pp-acts .pp-mini{border-color:#24324d;background:#090e1a;color:#f1f5f9}
 :root[data-theme="dark"] .pp .pp-acts .pp-mini.danger,body.dark .pp .pp-acts .pp-mini.danger{border-color:rgba(220,38,38,.35);background:rgba(220,38,38,.15);color:#fca5a5}
-.pp-sec{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pp .pp-find{display:flex;flex-direction:row;width:auto;align-items:center;gap:6px;margin-left:auto}
+.pp-find input{width:auto;max-width:160px;margin:0;padding:6px 8px;min-height:36px;border-radius:10px;border:1px solid rgba(100,116,139,.3);background:var(--c,#fff);color:inherit;font-size:13px;font-weight:700}
+:root[data-theme="dark"] .pp-find input,body.dark .pp-find input{color-scheme:dark}
+#pp-hist:empty{display:none}
+.pp-it button{width:auto;margin:0;padding:6px 10px;font-size:12px;border-radius:9px;white-space:nowrap}
+.pp-sec{flex-wrap:wrap;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pp-date{font-size:14px;color:inherit;font-weight:700}
 #pp-tabs[hidden]{display:none}
 #pp-tabs{display:flex;gap:4px;overflow-x:auto;max-width:62%;padding:2px;border:1px solid rgba(100,116,139,.3);border-radius:10px}
@@ -217,7 +222,8 @@ body:has(.pp) #smp-calc-btn{display:none!important}
         </div>
         ${actions}
       </div>
-      <div class="pp-sec"><span class="pp-date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</span><div class="pp-tabs" id="pp-tabs"${ouvert && (cu.pumps || []).length > 1 ? '' : ' hidden'}>${ouvert ? tabsHtml(cu) : ''}</div></div>
+      <div class="pp-sec"><span class="pp-date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</span><label class="pp-find" title="Chercher un quart passé"><span aria-hidden="true">🔎</span><input type="date" id="pp-day" aria-label="Chercher un quart par date" max="${new Date().toLocaleDateString('sv-SE')}" onchange="pompisteChercheQuart(this.value)"></label><div class="pp-tabs" id="pp-tabs"${ouvert && (cu.pumps || []).length > 1 ? '' : ' hidden'}>${ouvert ? tabsHtml(cu) : ''}</div></div>
+      <div id="pp-hist" aria-live="polite"></div>
       <div class="pp-kpis">
         <div class="pp-k rec"><div class="lbl">Recette</div><b>${esc(nfr(recette(cu || {})))}</b><small>FCFA</small></div>
         <div class="pp-k det"><div class="lbl">Dettes</div><b>${esc(nfr(dettes(cu || {})))}</b><small>FCFA</small></div>
@@ -250,6 +256,29 @@ body:has(.pp) #smp-calc-btn{display:none!important}
         .sort((a, b) => new Date(b.sold_at) - new Date(a.sold_at)).slice(0, 5);
     } catch (e) { return null; }
   }
+
+  // Recherche d'un quart passé par date : GET /shifts?from&to (le serveur limite la liste aux droits du compte).
+  let HREQ = 0;
+  function histHtml(jour, rows) {
+    const titre = new Date(jour + 'T12:00:00').toLocaleDateString('fr-FR');
+    const heure = v => (v ? new Date(v).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—');
+    const corps = rows.length
+      ? rows.map(q => `<div class="pp-it"><div>Quart N° ${esc(q.number)} · ${esc(q.kind || '')}<small>${esc(heure(q.opened_at))} → ${esc(heure(q.closed_at))} · ${esc(({ ferme: 'Fermé', ouvert: 'Ouvert', annule: 'Annulé' })[q.status] || q.status || '')}</small></div>${q.status === 'ferme' ? `<button type="button" class="b2" onclick="go('rapq',${Number(q.id)})">Rapport</button>` : ''}</div>`).join('')
+      : '<div class="pp-empty">Aucun quart trouvé à cette date.</div>';
+    return `<div class="pp-card"><div class="pp-feed-h"><span>Quarts du ${esc(titre)}</span><button type="button" class="b2" style="width:auto;margin:0;padding:4px 10px" onclick="pompisteChercheQuart('')" aria-label="Fermer la recherche">✕</button></div>${corps}</div>`;
+  }
+  window.pompisteChercheQuart = async function (jour) {
+    const box = document.getElementById('pp-hist'); if (!box) return;
+    const n = ++HREQ;
+    if (!jour) { box.innerHTML = ''; const i = document.getElementById('pp-day'); if (i) i.value = ''; return; }
+    box.innerHTML = '<div class="pp-card"><div class="pp-empty">Recherche…</div></div>';
+    try {
+      const rows = await G(`/shifts?from=${encodeURIComponent(jour)}&to=${encodeURIComponent(jour)}`);
+      if (n === HREQ) box.innerHTML = histHtml(jour, rows || []);
+    } catch (e) {
+      if (n === HREQ) box.innerHTML = `<div class="pp-card"><div class="pp-empty">${esc((e && e.message) || 'Recherche impossible')}</div></div>`;
+    }
+  };
 
   // Vue « Accueil » : appelée par go('pompiste') ; le quart est rechargé pour que les chiffres soient à jour.
   if (typeof VM === 'object' && VM) {
