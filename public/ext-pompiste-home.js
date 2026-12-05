@@ -33,7 +33,8 @@
 .pp-mini.danger{border-color:rgba(220,38,38,.4);color:#dc2626;background:rgba(220,38,38,.06)}
 .pp-sec{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pp-date{font-size:14px;color:inherit;font-weight:700}
-.pp-tabs{display:flex;gap:4px;overflow-x:auto;max-width:62%;padding:2px;border:1px solid rgba(100,116,139,.3);border-radius:10px}
+#pp-tabs[hidden]{display:none}
+#pp-tabs{display:flex;gap:4px;overflow-x:auto;max-width:62%;padding:2px;border:1px solid rgba(100,116,139,.3);border-radius:10px}
 .pp-tab{border:0;background:transparent;color:var(--m,#64748b);font-size:12px;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
 .pp-tab.on{background:#1d4ed8;color:#fff}
 .pp-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
