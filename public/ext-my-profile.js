@@ -76,17 +76,17 @@
     ].join(' ');
     const meta = [i.job_title, emp && emp.department, emp && emp.team, emp && emp.manager_name ? 'Responsable : ' + emp.manager_name : null, emp && emp.hired_on ? 'Depuis le ' + day(emp.hired_on) : null].filter(Boolean).map(E).join(' · ');
     const st = (i.stations || []).find(s => s.id === i.station_id);
-    return `<div class="sad-card mp-head">
+    const duty = i.is_global ? '' : `<div class="mp-crumb">Profil &amp; aide › <strong>Mon profil</strong></div>`;
+    return `${duty}<div class="sad-card mp-head">
       <span class="avatar big mp-av-click" id="mp-av" role="button" tabindex="0" title="Cliquer pour changer ma photo" aria-label="Changer ma photo" onclick="pickMyPhoto()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pickMyPhoto()}">${E(init)}</span>
       <div class="mp-id"><h2 style="margin:0">${E(i.name)}</h2>
         <div style="margin:4px 0">${chips}</div>
         <div style="color:var(--m);font-size:13px">${meta || '&nbsp;'}</div>
         <div style="color:var(--m);font-size:12px;margin-top:2px">Identifiant : ${E(i.login)}${st ? ' · Station : ' + E(st.name) : ''} · Dernière connexion : ${dt(i.last_login_at)}</div>
       </div>
-      <div class="bar mp-actions">
+      <div class="mp-actions">
         <button class="b2" onclick="pickMyPhoto()">📷 Photo</button>
         <button class="b2" onclick="chgPwd()">🔑 Mot de passe</button>${isLocalAdmin()?'<button class="b2" onclick="chgLogin()">🆔 Identifiant</button>':''}
-        ${P.identity.station_id ? `<button class="b2" onclick="mpExport('pdf')">PDF</button><button class="b2" onclick="mpExport('xlsx')">Excel</button>` : ''}
       </div></div>`;
   }
   function tabsBar() {
@@ -96,7 +96,20 @@
   }
 
   // ---------- Vue d'ensemble ----------
-  const periodBar = () => `<div class="bar" style="margin:0 0 10px">${PERIODS.map(p => `<button type="button" class="${DAYS === p[0] ? '' : 'b2'}" onclick="mpPeriod('${p[0]}')">${p[1]}</button>`).join('')}</div>`;
+  const periodBar = () => `<div class="sad-card mp-filter"><div class="mp-filter-top"><span>Période d’analyse</span>${P.identity.station_id ? `<div><button type="button" class="b2 mp-pdf" onclick="mpExport('pdf')" title="Exporter mon journal en PDF">📄 PDF</button><button type="button" class="b2 mp-xls" onclick="mpExport('xlsx')" title="Exporter mon journal en Excel">📊 Excel</button></div>` : ''}</div>
+    <div class="mp-seg">${PERIODS.map(p => `<button type="button" class="${DAYS === p[0] ? 'on' : ''}" aria-pressed="${DAYS === p[0]}" onclick="mpPeriod('${p[0]}')">${p[1]}</button>`).join('')}</div></div>`;
+  // Synthèse : uniquement des chiffres renvoyés par le serveur ; une case sans donnée n'est pas affichée.
+  function synthesis(s) {
+    const box = (l, v, sub) => `<div class="mp-stat"><small>${l}</small><b>${v}</b><em>${sub}</em></div>`;
+    const q = s.shifts, x = s.sales, g = s.gaps;
+    const html = [
+      q && q.worked != null ? box('Quarts travaillés', nf.format(q.worked), nf.format(q.closed) + ' clôturé(s) par moi') : '',
+      x ? box('Ventes valides', nf.format(x.count), nf.format(x.cancelled) + ' annulée(s)') : '',
+      x ? box('Montant vendu', money(x.total), 'Ticket moyen : ' + money(x.average)) : '',
+      g ? box('Écarts à traiter', nf.format(g.open), nf.format(g.anomalies) + ' anomalie(s)') : ''
+    ].join('');
+    return html ? card('Synthèse d’activité', `<div class="mp-stats">${html}</div>`) : '';
+  }
   async function ensureSummary() { if (!SUM || SUM.days !== (DAYS === 'all' ? 0 : +DAYS)) SUM = await G('/me/profile/summary?days=' + DAYS); return SUM; }
 
   async function paneOver() {
@@ -114,7 +127,7 @@
       charts([['mp-c1', donut(a.by_module.map(x => x.module), a.by_module.map(x => x.n))], ['mp-c2', bars(a.by_day.map(x => x.d.slice(5)), a.by_day.map(x => x.n), 'Actions')]]);
     }
     const since = a && a.since ? `<small style="color:var(--m)">Le journal des écritures est actif depuis le ${day(a.since)}. Avant cette date, seules les actions déjà couvertes par l’audit détaillé apparaissent dans « Mon journal ».</small>` : '';
-    return `${periodBar()}<div class="mp-kpis">${k}</div>
+    return `${periodBar()}${synthesis(s)}<div class="mp-kpis">${k}</div>
       <div class="mp-grid">${card('Ce que mon poste implique', help)}${card('Transparence', `<p style="margin:0 0 6px">${E(P.traceability)}</p>${since}`)}</div>${ch || card('Activité', empty('Aucune action enregistrée sur cette période.'))}`;
   }
 
