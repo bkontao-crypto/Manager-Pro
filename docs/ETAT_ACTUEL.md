@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-05 : présentation commune des fiches (`Dossier CHANGELOG/FICHES_PRESENTATION_COMMUNE_2026-12-05.md`) ; contrôle sur site à faire.
+
 > Ajout 2026-12-05 : onglets coupés corrigés (`Dossier CHANGELOG/PROFIL_ONGLETS_COUPES_2026-12-05.md`) ; contrôle sur téléphone à faire.
 
 > Ajout 2026-12-05 : nouvelle présentation de « Mon profil » (`Dossier CHANGELOG/PROFIL_NOUVELLE_PRESENTATION_2026-12-05.md`). Appliqué sur le dépôt officiel et fusionné dans `main` ; retour arrière : revenir à `30c6836` (git revert des commits suivants). Tests ciblés et rendu 390 px clair/sombre (API simulée) vérifiés ; Déployé sur Render le 2026-12-05 01:02 UTC (`02f275d`, statut live, journaux de démarrage sans erreur) ; affichage de « Mon profil » connecté à contrôler par le propriétaire. Dépôt officiel confirmé : `bkontao-crypto/Manager-Pro` (2026-12-05).

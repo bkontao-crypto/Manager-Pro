@@ -27,7 +27,6 @@
 @media (hover: none) { .mp-head .avatar.big.mp-av-click::after { opacity: 1; transform: none; } }
 
 /* Présentation « profil avancé » (maquette du 2026-12-05) */
-.mp-crumb { font-size: 12px; font-weight: 600; color: var(--m); margin: 0 0 8px; }
 .mp-head { border-radius: 20px; box-shadow: 0 8px 24px rgba(15, 23, 42, .08); }
 .mp-head .tag { border-radius: 999px; font-weight: 700; }
 .mp-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; width: 100%; padding-top: 12px; border-top: 1px solid var(--bd); }
