@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-05 : accueil pompiste, boutons du quart et tuile Messagerie (`Dossier CHANGELOG/ACCUEIL_POMPISTE_CLOTURE_MESSAGERIE_2026-12-05.md`).
+
 > Ajout 2026-12-05 : présentation commune des fiches (`Dossier CHANGELOG/FICHES_PRESENTATION_COMMUNE_2026-12-05.md`) ; contrôle sur site à faire.
 
 > Ajout 2026-12-05 : onglets coupés corrigés (`Dossier CHANGELOG/PROFIL_ONGLETS_COUPES_2026-12-05.md`) ; contrôle sur téléphone à faire.
