@@ -1,0 +1,29 @@
+/* Présentation commune des fiches (client, fournisseur, employé, produit, compte client),
+   alignée sur « Mon profil » (2026-12-05). Présentation seule : aucun contenu ni droit modifié. */
+.pid, .detail-page > .detail-head, .card.split:has(+ .emp-tabs) { border-radius: 20px; box-shadow: 0 8px 24px rgba(15, 23, 42, .08); }
+.detail-page > .detail-head { background: var(--c); border: 1px solid var(--bd); padding: 16px 18px; }
+.pid-sub .tag, .detail-head .tag, .card.split:has(+ .emp-tabs) .tag { border-radius: 999px; font-weight: 700; }
+.pid-actions, .detail-head > .detail-actions, .card.split:has(+ .emp-tabs) > div:last-child { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; flex: 1 1 100%; width: 100%; padding-top: 12px; border-top: 1px solid var(--bd); }
+.pid-actions button, .detail-head > .detail-actions button, .card.split:has(+ .emp-tabs) > div:last-child button { margin: 0; width: 100%; border-radius: 11px; justify-content: center; }
+
+/* Onglets en pastilles, tous visibles */
+.detail-tabs.pp-tabs, .pp-tabs.emp-tabs, .pp-tabs[aria-label="Sections de la fiche produit"] { display: flex; flex-wrap: wrap; gap: 8px; overflow: visible; border: 0; padding: 2px 0 6px; margin-bottom: 8px; }
+.detail-tabs.pp-tabs button, .pp-tabs.emp-tabs button, .pp-tabs[aria-label="Sections de la fiche produit"] button { flex: 1 1 auto; min-width: 0; margin: 0; justify-content: center; border: 1px solid var(--bd); border-radius: 999px; padding: 9px 14px; font-weight: 700; background: var(--c); color: var(--m); }
+.detail-tabs.pp-tabs button.on, .pp-tabs.emp-tabs button.on, .pp-tabs[aria-label="Sections de la fiche produit"] button.on { background: var(--p) !important; border-color: var(--p); color: #fff !important; }
+.detail-tabs.pp-tabs button.on span, .pp-tabs.emp-tabs button.on span, .pp-tabs[aria-label="Sections de la fiche produit"] button.on span { color: #fff !important; }
+
+/* Période et chiffres */
+.ps-seg { border-radius: 10px; padding: 3px; gap: 3px; }
+.ps-seg button { border-radius: 8px; font-weight: 700; }
+.ps-seg button + button { border-left: 0; }
+.detail-page .detail-stat { border-radius: 12px; min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .pid { padding: 16px; gap: 12px; align-items: flex-start; }
+  .pid-main { flex: 1 1 0; }
+  .pid-main h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
+  .pid .pid-fields { flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .pid-fields > div { border: 1px solid var(--bd); border-radius: 12px; padding: 8px 10px; min-width: 0; }
+  .card.split:has(+ .emp-tabs) .grow { min-width: 0; flex: 1 1 0; }
+  .detail-page .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+}

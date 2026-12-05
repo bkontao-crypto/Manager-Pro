@@ -76,8 +76,7 @@
     ].join(' ');
     const meta = [i.job_title, emp && emp.department, emp && emp.team, emp && emp.manager_name ? 'Responsable : ' + emp.manager_name : null, emp && emp.hired_on ? 'Depuis le ' + day(emp.hired_on) : null].filter(Boolean).map(E).join(' · ');
     const st = (i.stations || []).find(s => s.id === i.station_id);
-    const duty = i.is_global ? '' : `<div class="mp-crumb">Profil &amp; aide › <strong>Mon profil</strong></div>`;
-    return `${duty}<div class="sad-card mp-head">
+    return `<div class="sad-card mp-head">
       <span class="avatar big mp-av-click" id="mp-av" role="button" tabindex="0" title="Cliquer pour changer ma photo" aria-label="Changer ma photo" onclick="pickMyPhoto()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pickMyPhoto()}">${E(init)}</span>
       <div class="mp-id"><h2 style="margin:0">${E(i.name)}</h2>
         <div style="margin:4px 0">${chips}</div>
