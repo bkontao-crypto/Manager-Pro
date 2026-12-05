@@ -49,3 +49,4 @@
 .mp-stat small, .mp-stat em { display: block; font-size: 11px; font-weight: 600; color: var(--m); font-style: normal; }
 .mp-stat b { display: block; font-size: 17px; margin: 3px 0 2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .mp-head .mp-id { flex-basis: 0; } }
+.sad-card:has(> .mp-stats) { margin-bottom: 12px; }

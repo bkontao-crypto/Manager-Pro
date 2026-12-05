@@ -7,3 +7,7 @@ Fichiers : public/ext-my-profile.js, public/ext-my-profile.css, public/index.htm
 Tests : my-profile-static 8/8, my-profile-unit 11/11, sw-coherence 8/8 ; rendu 390 px avec API simulée et sans la feuille de style globale.
 Non vérifié : rendu réel sur le site, mode sombre, npm test (dépendances absentes).
 Livraison : commit local ; push refusé (accès GitHub absent). Non déployé.
+
+## Reprise sur le dépôt officiel (2026-12-05)
+Patch appliqué sans conflit sur `30c6836`. Ajout : marge sous la synthèse. Rendu 390 px clair et sombre avec les feuilles de style réelles et API simulée : sans erreur ni débordement.
+Non vérifié : npm test (dépendances absentes). Retour arrière : annuler les commits postérieurs à `30c6836`.

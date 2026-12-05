@@ -9,7 +9,7 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-05 : nouvelle présentation de « Mon profil » (`Dossier CHANGELOG/PROFIL_NOUVELLE_PRESENTATION_2026-12-05.md`). Commit local non poussé, non déployé. Dépôt officiel confirmé : `bkontao-crypto/Manager-Pro` (2026-12-05).
+> Ajout 2026-12-05 : nouvelle présentation de « Mon profil » (`Dossier CHANGELOG/PROFIL_NOUVELLE_PRESENTATION_2026-12-05.md`). Appliqué sur le dépôt officiel et fusionné dans `main` ; retour arrière : revenir à `30c6836` (git revert des commits suivants). Tests ciblés et rendu 390 px clair/sombre (API simulée) vérifiés ; site réel à contrôler. Dépôt officiel confirmé : `bkontao-crypto/Manager-Pro` (2026-12-05).
 
 > Ajout 2026-12-02 : audit lots A à D (lecture seule) ; remise en état des tests d'intégration (fichiers `test/` seuls, **non exécutés** par l'agent ; à lancer par le propriétaire). Détail : `Dossier CHANGELOG/TESTS_INTEGRATION_REMISE_EN_ETAT_2026-12-02.md`. Résultats réels du 2026-12-02 (PC du propriétaire) : migrations 126/126 OK, `test:restore` OK, `test/superadmin.js` OK, `npm test` 1/9 avant correctifs.
 
