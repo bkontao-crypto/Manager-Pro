@@ -279,7 +279,7 @@
         if (typeof go === 'function') go(typeof cur !== 'undefined' ? cur : 'quart');
       } catch (e) {
         if (e && e.status === 409 && Array.isArray(e.details || e.warnings || e.body?.warnings)) {   // le serveur renvoie les avertissements dans « details »
-          if (confirm('Attention :\n' + (e.details || e.warnings || e.body.warnings).join('\n') + '\n\nConfirmer ?')) {
+          if (window.confirm('Attention :\n' + (e.details || e.warnings || e.body.warnings).join('\n') + '\n\nConfirmer ?')) {
             body.confirm = true;
             try {
               const sent2 = await smpFuelSale(body);

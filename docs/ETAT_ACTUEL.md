@@ -9,7 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-05 (en attente) : branche `feat/employe-chiffres-personnels` (employé = ses seuls chiffres), complétée (écrans globaux fermés, rapport individuel détaillé). Non fusionnée. Prochaine étape : essai connecté pompiste / pompiste clôturant / gérant, dont clôture hors ligne — voir `Dossier CHANGELOG/EMPLOYE_CHIFFRES_PERSONNELS_2026-12-05.md`.
+> Ajout 2026-12-05 : « employé = ses seuls chiffres » fusionné dans `main` et mis en ligne (décision du propriétaire, sans essai connecté préalable) — voir `Dossier CHANGELOG/EMPLOYE_CHIFFRES_PERSONNELS_2026-12-05.md`. Reste à vérifier avec de vrais comptes : pompiste, pompiste clôturant, gérant, clôture hors ligne.
+> Ajout 2026-12-05 (après-midi), branche `fix/vente-confirmation-tests`, NON fusionnée : vente carburant avec avertissement du serveur (le bouton « Confirmer » plantait : `confirm` masqué, ext-sale-shift.js) ; ouverture de quart sans « (0) » ni 0 prérempli quand le solde de caisse est masqué. Tests avec base remis à jour (`npm test` : 6/9 fichiers OK, PostgreSQL 16 local). 4 contrôles restent en échec, en attente d'une décision du propriétaire : caissier qui voit la liste des employés et un menu large (RH, finances) ; superviseur qui voit la situation financière des employés ; licence de 30 jours affichant 31 jours restants.
 
 > Ajout 2026-12-05 : accueil pompiste, recherche d’un quart par date (`Dossier CHANGELOG/ACCUEIL_RECHERCHE_QUART_PAR_DATE_2026-12-05.md`).
 

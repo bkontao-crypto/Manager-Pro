@@ -216,7 +216,7 @@ async function openQ() {
   const _now = new Date(), _pad = n => String(n).padStart(2, '0');
   const _today = _now.getFullYear() + '-' + _pad(_now.getMonth() + 1) + '-' + _pad(_now.getDate());
   const _hhmm = _pad(_now.getHours()) + ':' + _pad(_now.getMinutes());
-  form('Ouverture de quart', [['kind', 'Quart', 's', ['Matin', 'Après-midi', 'Nuit', 'Personnalisé']], ['odate', 'Date d’ouverture', 'date'], ['otime', 'Heure d’ouverture', 'time'], ['reg', 'Caisse', 's', rg.map(x => [x.id, x.name + ' (' + fl(x.balance) + ')'])], ['ci', 'Caisse initiale (' + CUR + ')', 'number'],
+  form('Ouverture de quart', [['kind', 'Quart', 's', ['Matin', 'Après-midi', 'Nuit', 'Personnalisé']], ['odate', 'Date d’ouverture', 'date'], ['otime', 'Heure d’ouverture', 'time'], ['reg', 'Caisse', 's', rg.map(x => [x.id, x.name + (x.balance != null ? ' (' + fl(x.balance) + ')' : '')])], ['ci', 'Caisse initiale (' + CUR + ')', 'number'],
     ...cs.map((c, i) => ['i' + i, `${c.pn}, compteur ${c.counter_number} (${c.product}) : index initial`, 'number'])],
     { odate: _today, otime: _hhmm, ci: rg[0]?.balance, ...Object.fromEntries(cs.map((c, i) => ['i' + i, c.current_index])) },
     async d => {

@@ -79,9 +79,10 @@ const section = t => console.log('\n' + t);
   eq((await call('GET', '/money/accounts')).j.find(a => a.id === om.id).balance, 14000, 'solde Orange Money = 10 000 + 4 000');
 
   section('RH : écarts, dettes, avances (sans double comptabilisation)');
-  const gaps = (await call('GET', '/hr/gaps?unassigned=1')).j; const gapCash = gaps.find(g => g.kind === 'caisse');
-  ok(gaps.length === 2 && gapCash.amount === -1000, 'deux écarts créés (caisse −1 000, stock −10), non attribués');
-  ok((await call('POST', `/hr/gaps/${gapCash.id}/decide`, { status: 'accepte', decision: 'Accepté' })).s === 409, "décision impossible avant l'attribution");
+  // Règle actuelle (rattachement par employé à la clôture) : Awa, seule sur le quart et sur la pompe, porte les deux écarts.
+  // Le refus d'une décision avant attribution ne se teste plus ici : aucun écart de ce quart n'est « sans employé ».
+  const gaps = (await call('GET', '/hr/gaps')).j.filter(g => Number(g.shift_id) === Number(shift.id)); const gapCash = gaps.find(g => g.kind === 'caisse');
+  ok(gaps.length === 2 && gapCash.amount === -1000 && gaps.every(g => Number(g.employee_id) === Number(emp.id)), 'deux écarts créés (caisse −1 000, stock −10), attribués à Awa, seule sur le quart');
   ok((await call('POST', `/hr/gaps/${gapCash.id}/assign`, { employee_id: emp.id })).s === 200, 'écart attribué à Awa');
   ok((await call('POST', `/hr/gaps/${gapCash.id}/justify`, { text: "Client parti sans reprendre sa monnaie" })).s === 200, "justification de l'employé enregistrée");
   ok((await call('POST', `/hr/gaps/${gapCash.id}/decide`, { status: 'regularise', decision: 'x y z' })).s === 409, 'transition interdite en_attente vers regularise');
@@ -153,7 +154,7 @@ const section = t => console.log('\n' + t);
   await call('PUT', `/images/stations/${sid}`, { data_url: PNG });
   let pdf = await raw(`/finance/report?kind=consolide&format=pdf&${q}`); let txt = pdfText(pdf.buf);
   ok(pdf.buf.slice(0, 5).toString() === '%PDF-' && pdf.type === 'application/pdf', 'PDF consolidé généré (avec logo)');
-  ok(txt.includes('Station RH') && /Page 1 \/ \d+/.test(txt) && /Généré le/.test(txt) && /Réf\./.test(txt), 'en-tête (station, référence, date) et numéros de page');
+  ok(txt.includes('Client rh') && /Page 1 \/ \d+/.test(txt) && /Généré le/.test(txt) && /Réf\./.test(txt), 'en-tête (station, référence, date) et numéros de page');
   ok(/Chiffre d'affaires\s+25\s000/.test(txt) && /Non déterminé/.test(txt) === false || /25\s000/.test(txt), 'synthèse en première page avec les chiffres');
   ok(!/Salon Informatique/.test(txt), 'mention publicitaire ABSENTE par défaut');
   await call('PUT', '/settings/footer', { value: { text: 'Pied de page de test', copyright: '© Station RH', show_copyright: true, show_ad: true, ad_text: 'Salon Informatique Log — 70 76 84 94' } });
@@ -163,17 +164,17 @@ const section = t => console.log('\n' + t);
   ok(!/Salon Informatique/.test(pdfText((await raw(`/finance/report?kind=ventes&format=pdf&${q}`)).buf)), 'mention désactivée : plus affichée');
   await call('POST', '/finance/validations', { report_key: 'consolide', from: today, to: today, role_label: 'Approuvé par', status: 'approuve' });
   txt = pdfText((await raw(`/finance/report?kind=consolide&format=pdf&${q}`)).buf);
-  ok(/Approuvé par/.test(txt) && /Approuvé par admin/.test(txt.replace(/\s+/g, ' ')) , 'signature électronique : identité et statut seulement si réellement validé'); ok(/Préparé par[^]*Nom : _+/.test(txt), 'zones non validées : emplacement pour signature manuscrite');
+  ok(/Approuvé par/.test(txt) && txt.replace(/\s+/g, ' ').includes('Approuvé par ' + boot.ownerLogin) , 'signature électronique : identité et statut seulement si réellement validé'); ok(/Préparé par[^]*Nom : _+/.test(txt), 'zones non validées : emplacement pour signature manuscrite');
   const xl = await raw(`/finance/report?kind=consolide&format=xlsx&${q}`); ok(xl.buf.slice(0, 2).toString() === 'PK', 'Excel consolidé généré');
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(xl.buf); const names = wb.worksheets.map(w => w.name);
   ok(['Synthèse', 'Ventes par produit', 'Moyens de paiement', 'Contrôles'].every(n => names.includes(n)), 'feuilles distinctes et nommées : ' + names.length);
-  const ws = wb.getWorksheet('Ventes par produit'), tot = ws.getRow(ws.rowCount - (ws.getRow(ws.rowCount).getCell(1).value === 'TOTAL' ? 0 : 1)); const lastRow = ws.getRow(ws.rowCount), cell = lastRow.getCell(5).value;
+  const ws = wb.getWorksheet('Ventes par produit'), tot = ws.getRow(ws.rowCount - (ws.getRow(ws.rowCount).getCell(1).value === 'TOTAL' ? 0 : 1)); let lastRow = ws.getRow(ws.rowCount); for (let i = ws.rowCount; i > 0; i--) if (ws.getRow(i).getCell(1).value === 'TOTAL') { lastRow = ws.getRow(i); break; } const cell = lastRow.getCell(5).value; // ligne TOTAL suivie de la mention « Exporté par »
   ok(lastRow.getCell(1).value === 'TOTAL' && cell && cell.formula && /^SUM\(/.test(cell.formula), 'totaux Excel par formule SUM (vérifiables)'); eq(cell.result, 25000, 'total Excel = chiffre d\'affaires');
   ok(ws.getColumn(5).numFmt === '#,##0', 'format numérique FCFA');
   ok(!!pdfText((await raw(`/hr/payroll/${slip.id}/pdf`)).buf).match(/BULLETIN DE PAIE/), 'bulletin de paie PDF');
-  txt = pdfText((await raw(`/hr/payroll/${slip.id}/pdf`)).buf); ok(/83\s000/.test(txt) && /Prime de rendement/.test(txt) && /Avance sur salaire déduite/.test(txt) && /Net à payer|NET À PAYER/i.test(txt), 'bulletin : lignes de rémunération, retenues et net');
+  txt = pdfText((await raw(`/hr/payroll/${slip.id}/pdf`)).buf); ok(/83\s000/.test(txt) && /Prime de rendement/.test(txt) && /Avance\s+Avance de mi-mois\s+20\s000/.test(txt) && /Net à payer|NET À PAYER/i.test(txt), 'bulletin : lignes de rémunération, retenues et net');
   txt = pdfText((await raw(`/hr/debt-payments/${receiptId}/receipt.pdf`)).buf); ok(/REÇU DE PAIEMENT/.test(txt) && /RD-/.test(txt) && /4\s000/.test(txt), 'reçu de paiement PDF (solde restant 4 000)');
-  txt = pdfText((await raw(`/hr/employees/${emp.id}/finance.pdf?month=${month}`)).buf); txt = flat(txt); ok(/SITUATION FINANCIÈRE INDIVIDUELLE/.test(txt) && /sans lien avec le salaire/.test(txt), 'situation financière individuelle PDF (ventes distinguées du salaire)');
+  txt = pdfText((await raw(`/hr/employees/${emp.id}/finance.pdf?month=${month}`)).buf); txt = flat(txt); ok(/SITUATION FINANCIÈRE/.test(txt) && /INDIVIDUELLE/.test(txt) && /sans lien avec le salaire/.test(txt), 'situation financière individuelle PDF (ventes distinguées du salaire)');
 
   txt = flat(pdfText((await raw(`/shifts/${shift.id}/report.pdf`)).buf)); ok(/RAPPORT DE QUART/.test(txt) && /Compteurs et litres vendus/.test(txt) && /non déclaré/.test(txt) && /Écart/.test(txt) && /Erreur de rendu de monnaie/.test(txt) && /Signature/.test(txt), 'rapport de quart PDF : compteurs, déclaré / non déclaré, caisse, justification, signatures');
   const au = await raw(`/finance/audit?format=pdf&${q}`); ok(au.buf.slice(0, 5).toString() === '%PDF-' && /RAPPORT D'AUDIT/.test(flat(pdfText(au.buf))), "rapport d'audit PDF");

@@ -527,7 +527,7 @@ async function openQ() {
   const roleOpts = ['Pompiste', 'Caissier', 'Responsable', 'Aide', 'Autre'].map(r => `<option value="${r}">${r}</option>`).join('');
   const pumpOpts = '<option value="">Aucune pompe</option>' + pumps.map(p =>
     `<option value="${Number(p.id)}">${esc(p.name)}</option>`).join('');
-  const regOpts = (rg || []).map(x => `<option value="${Number(x.id)}">${esc(x.name)} (${fl(x.balance)})</option>`).join('');
+  const regOpts = (rg || []).map(x => `<option value="${Number(x.id)}">${esc(x.name)}${x.balance != null ? ` (${fl(x.balance)})` : ''}</option>`).join('');
   const counterRows = cs.map((c, i) =>
     `<label>${esc(c.pn)}, compteur ${esc(String(c.counter_number))} (${esc(c.product)}) : index initial
       <input type="number" class="oq-idx" data-cid="${Number(c.id)}" value="${c.current_index != null ? c.current_index : ''}" step="0.001" ${c.current_index != null ? 'readonly style="background:var(--bg,#f1f1f1);cursor:not-allowed" title="Index initial repris du dernier index connu"' : ''}></label>`).join('');
@@ -548,7 +548,7 @@ async function openQ() {
     <div class="g">
       <label>Quart<select id="oq_kind"><option>Matin</option><option>Après-midi</option><option>Nuit</option><option>Personnalisé</option></select></label>
       <label>Caisse<select id="oq_reg">${regOpts}</select></label>
-      <label>Caisse initiale (${CUR})<input type="number" id="oq_ci" value="${rg[0] && rg[0].balance != null ? rg[0].balance : 0}" step="0.01"></label>
+      <label>Caisse initiale (${CUR})<input type="number" id="oq_ci" value="${rg[0] && rg[0].balance != null ? rg[0].balance : ''}" step="0.01"></label>
       <label>Date d'ouverture<input type="date" id="oq_date" value="${_oqDate}" max="${_oqDate}" title="Permet d'enregistrer un quart passé"></label>
       <label>Heure d'ouverture<input type="time" id="oq_time" value="${_oqTime}" title="Heure réelle d'ouverture du quart"></label>
     </div>

@@ -16,7 +16,7 @@ module.exports = async function bootstrapClient(call, { tag = 'test', hr = true 
     name: 'Client ' + tag + ' ' + t, owner_login: ownerLogin, owner_password: ownerPass
   }, { sid: null });
   if (r.s !== 201 || !r.j?.id || !r.j?.station_id) fail('création du client', r);
-  const clientId = r.j.id, stationId = String(r.j.station_id);
+  const clientId = r.j.id, stationId = Number(r.j.station_id);
 
   r = await call('PUT', `/admin/clients/${clientId}/contract`, {
     can_create_station: true, max_stations: 5, can_manage_users: true, max_users: 30,
