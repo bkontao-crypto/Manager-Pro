@@ -335,7 +335,8 @@ r.get('/expenses/responsables', need('expense.create'), wrap(async (req, res) =>
 // CAISSE
 r.get('/cash/registers', need('cash.manage', 'finance.view', 'shift.open'), wrap(async (req, res) => {
   const { rows } = await pool.query('SELECT id, name, balance FROM cash_registers WHERE station_id = $1 AND active ORDER BY id', [req.sid]);
-  res.json(rows);
+  // Solde de caisse : chiffre de la station, masqué à qui peut seulement ouvrir un quart (décision 2026-12-05).
+  res.json(hasManagerView(req) ? rows : rows.map(({ balance, ...x }) => x));
 }));
 r.get('/cash/movements', need('cash.manage', 'finance.view'), wrap(async (req, res) => {
   const { rows } = await pool.query(

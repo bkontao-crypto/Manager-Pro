@@ -2,7 +2,7 @@
 /** « Ma journée » : synthèse du jour pour le gérant, objectif de ventes du mois, classement des employés. */
 const express = require('express');
 const { z } = require('zod');
-const { pool, wrap, body, need, audit, setting } = require('./core');
+const { pool, wrap, body, need, needManager, audit, setting } = require('./core');
 const { swallow } = require('./safe');
 const extra = require('./alerts_extra');
 
@@ -18,7 +18,7 @@ function progress(done, target, day, daysInMonth) {
   return { pct, expected_pct: expectedPct, status, remaining: Math.max(0, target - done) };
 }
 
-r.get('/my-day', need('report.view', 'shift.close'), wrap(async (req, res) => {
+r.get('/my-day', needManager, wrap(async (req, res) => {
   const sid = req.sid, now = new Date();
   const today = now.toISOString().slice(0, 10);
   const day = now.getUTCDate(), dim = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();

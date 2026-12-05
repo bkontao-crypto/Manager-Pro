@@ -6,6 +6,7 @@ const { pool, tx, fl, f3, HttpError, wrap, body, need, audit, cashMove, defaultR
 const { getSetting } = require('./admin');
 const docs = require('./docs');
 const { individualMessage, closerMessage } = require('./shift_message');
+const { myEmployeeId } = require('./shift_own_scope');
 const r = express.Router();
 const VIEW = ['finance.report', 'money.manage', 'finance.view'];
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -671,6 +672,33 @@ function shareMessage(ctx, currency, employeeId = null) {
   // Rapport complet du clôturant : gabarit unique (src/shift_message.js) ; signature = compte qui a réellement clôturé, jamais le responsable du quart
   return closerMessage({ stationName: st.name, currency, shift: s, report: c, managerName: ctx.managerName, closerName: ctx.closer && ctx.closer.name, generatedBy: ctx.generatedBy, justification: s.gap_justification, observations: s.observations, tz: SHARE_TZ() });
 }
+
+// ---------- Rapport individuel de l'employé connecté (décision 2026-12-05) ----------
+// Uniquement SA situation (ventes, litres, caisse, écart, anomalies) : jamais les collègues ni la caisse globale.
+const OWN_REPORT_PERMS = ['shift.report.own', 'sale.create', 'shift.open', 'shift.close', 'report.view', 'finance.view', 'cash.manage'];
+async function ownReportContext(req) {
+  const empId = await myEmployeeId(pool, req);
+  if (empId == null) throw new HttpError(404, 'Aucune fiche employé liée à ce compte.');
+  const ctx = await shareContext(req.sid, req.params.id);
+  if (!ctx.emps.some(e => Number(e.id) === empId)) throw new HttpError(404, 'Quart introuvable.');
+  const shared = Array.isArray(ctx.c.employees) && ctx.c.employees.length > 0;
+  const mine = shared ? ctx.c.employees.find(x => Number(x.employee_id) === empId) : null;
+  return { ctx, empId, mine, alone: !shared && ctx.emps.length <= 1 };
+}
+r.get('/shifts/:id/my-report', need(...OWN_REPORT_PERMS), wrap(async (req, res) => {
+  const { ctx, empId, mine, alone } = await ownReportContext(req);
+  ctx.generatedBy = generatedByUser(req);
+  const b = await docs.branding(req.sid);
+  const s = ctx.s;
+  res.json({ shift: { id: s.id, number: s.number, kind: s.kind, opened_at: s.opened_at, closed_at: s.closed_at },
+    available: !!(mine || alone), mine: mine || null, text: shareMessage(ctx, b.currency, empId) });
+}));
+r.get('/shifts/:id/my-report.pdf', need(...OWN_REPORT_PERMS), wrap(async (req, res) => {
+  const { empId, mine, alone } = await ownReportContext(req);
+  if (!mine && !alone) throw new HttpError(409, "Votre rapport individuel n'est pas disponible pour ce quart (rapport enregistré avant la séparation par employé).");
+  const { buf, s } = await shiftReport(req.sid, req.params.id, mine ? { employeeId: empId } : {});
+  docs.send(res, 'pdf', buf, `quart-${s.number}-individuel`);
+}));
 
 /** Coordonnées des personnes concernées + message prêt à envoyer (aucune limite de 200 ventes côté navigateur). */
 r.get('/shifts/:id/report-contacts', need(...SHARE_PERMS), wrap(async (req, res) => {

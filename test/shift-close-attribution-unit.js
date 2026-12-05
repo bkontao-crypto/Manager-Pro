@@ -13,6 +13,7 @@ const core = {
   pool, HttpError, Preview, tx: async fn => fn(pool), fl: x => Math.round((+x || 0) * 100) / 100, f3,
   wrap: fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next),
   body: schema => (req, res, next) => { const r = schema.safeParse(req.body); if (!r.success) return next(new HttpError(400, 'Données invalides')); req.body = r.data; next(); },
+  hasManagerView: req => ['report.view', 'finance.view', 'cash.manage'].some(p => req.user.perms.has(p)),
   need: (...codes) => (req, res, next) => codes.some(c => req.user.perms.has(c)) ? next() : next(new HttpError(403, 'Permission refusée')),
   audit: async () => {}, cashMove: async () => {}, stockMove: async () => {}, setting: async (c, s, k, d) => d, accountMove: async () => 1, assertLinkedMethod: async () => {}, ledger: async () => {},
 };
@@ -91,7 +92,7 @@ pool.query = async (sql, params) => {
 const shifts = require(path.join(__dirname, '..', 'src', 'shifts.js'));
 const route = shifts.stack.find(x => x.route && x.route.path === '/:id/close' && x.route.methods.post).route.stack;
 async function close(body, query = {}) {
-  const req = { params: { id: '5' }, body, sid: 77, ip: '127.0.0.1', query, user: { id: 1, login: 'gerant', perms: new Set(['shift.close']) }, headers: {} };
+  const req = { params: { id: '5' }, body, sid: 77, ip: '127.0.0.1', query, user: { id: 1, login: 'gerant', perms: new Set(['shift.close', 'report.view']) }, headers: {} };
   const out = { json: null }; let err = null;
   const res = { status() { return this; }, json(j) { out.json = j; return this; } };
   for (const h of route) {
@@ -202,7 +203,7 @@ const CLOSINGS = [
   });
   const fixRoute = shifts.stack.find(x => x.route && x.route.path === '/:id/sales/:saleId/reassign-to-pump-owner' && x.route.methods.post).route.stack;
   async function fix(saleId) {
-    const req = { params: { id: '5', saleId: String(saleId) }, body: {}, sid: 77, ip: '127.0.0.1', query: {}, user: { id: 1, login: 'gerant', perms: new Set(['shift.close']) }, headers: {} };
+    const req = { params: { id: '5', saleId: String(saleId) }, body: {}, sid: 77, ip: '127.0.0.1', query: {}, user: { id: 1, login: 'gerant', perms: new Set(['shift.close', 'report.view']) }, headers: {} };
     const out = { json: null }; let err = null; const res = { status() { return this; }, json(j) { out.json = j; return this; } };
     for (const h of fixRoute) { await new Promise(resolve => { let d = false; const next = e => { if (e) err = e; if (!d) { d = true; resolve(); } }; try { const r = h.handle(req, res, next); if (r && r.then) r.then(() => { if (!d) { d = true; resolve(); } }, next); } catch (e) { err = e; resolve(); } }); if (err || out.json) break; }
     return { out, err };

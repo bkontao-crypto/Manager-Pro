@@ -11,6 +11,7 @@ const core = {
   pool, HttpError, tx: async fn => fn(pool), fl: x => Math.round((+x || 0) * 100) / 100,
   wrap: fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next),
   body: schema => (req, res, next) => { const r = schema.safeParse(req.body); if (!r.success) return next(new HttpError(400, 'Données invalides')); req.body = r.data; next(); },
+  hasManagerView: req => ['report.view', 'finance.view', 'cash.manage'].some(p => req.user.perms.has(p)),
   need: (...codes) => (req, res, next) => codes.some(c => req.user.perms.has(c)) ? next() : next(new HttpError(403, 'Permission refusée : ' + codes.join(' ou '))),
   audit: (c, req, module, action, table, recId, oldV, newV) => c.query('INSERT INTO audit_logs(station_id, user_id, module, action, table_name, record_id, old_value, new_value, ip_address)', [req.sid, req.user.id, module, action, table, recId, oldV, newV, req.ip]),
   cashMove() {}, defaultReg() {}, recordFinancialEvent() {}, settle() {}

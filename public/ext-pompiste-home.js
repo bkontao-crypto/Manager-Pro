@@ -272,7 +272,7 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     box.textContent = 'Chargement…';
     try {
       const j = await G(`/shifts/${Number(id)}/sales`), m = j.summary || {};
-      box.textContent = `${Number(m.count || 0)} vente(s) · ${nfr(Number(m.total || 0))} FCFA`;
+      box.innerHTML = `${esc(Number(m.count || 0) + ' vente(s) · ' + nfr(Number(m.total || 0)) + ' FCFA')} <button type="button" class="b2" style="width:auto;margin:0 0 0 6px;padding:2px 8px" onclick="go('rapq',${Number(id)})">Mon rapport</button>`;
     } catch (e) { box.textContent = (e && e.message) || 'Chargement impossible'; }
   };
   window.pompisteChercheQuart = async function (jour) {

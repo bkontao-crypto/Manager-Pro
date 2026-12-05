@@ -218,7 +218,7 @@ r.post('/loyalty/accounts/:id/notify', need(...LOY_VIEW), wrap(async (req, res) 
 }));
 
 // ───────────────────────── 4. Score de risque des quarts ─────────────────────────
-r.get('/risk/shifts', need('report.view', 'shift.close'), wrap(async (req, res) => {
+r.get('/risk/shifts', need('report.view'), wrap(async (req, res) => {
   const { from, to } = range({ query: { from: req.query.from, to: req.query.to || today() } });
   const rows = await q(`SELECT sh.id, sh.number, sh.kind, to_char(sh.shift_date,'YYYY-MM-DD') AS shift_date, sh.manager_id, u.login AS manager,
       sh.theoretical_cash::float8 AS theoretical_cash, sh.cash_gap::float8 AS cash_gap,

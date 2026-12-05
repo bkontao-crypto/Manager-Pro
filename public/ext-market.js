@@ -199,7 +199,7 @@
 
   V.prixjour = ['Prix du jour', 'price.edit|report.view|sale.create'];
   V.previsions = ['Prévision de rupture', 'report.view|stock.adjust'];
-  V.risque = ['Risque des quarts', 'report.view|shift.close'];
+  V.risque = ['Risque des quarts', 'report.view'];
   V.fidelite = ['Fidélité', 'customer.view|sale.create'];
   V.espaceclient = ['Espace client', 'customer.view|customer.edit'];
   if (typeof NAV_ICONS !== 'undefined') Object.assign(NAV_ICONS, { prixjour: '⛽', previsions: '📉', risque: '🛡️', fidelite: '🎁', espaceclient: '🔗' });
