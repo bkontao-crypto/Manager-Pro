@@ -2,7 +2,7 @@
 const express = require('express');
 const { swallow } = require('./safe');
 const { z } = require('zod');
-const { pool, tx, fl, f3, HttpError, wrap, body, need, audit, cashMove, defaultReg, recordFinancialEvent, settle } = require('./core');
+const { pool, tx, fl, f3, HttpError, wrap, body, need, audit, cashMove, defaultReg, recordFinancialEvent, settle, hasManagerView } = require('./core');
 const { getSetting } = require('./admin');
 const docs = require('./docs');
 const { individualMessage, closerMessage } = require('./shift_message');
@@ -600,6 +600,7 @@ async function shiftReport(sid, shiftId, opts = {}) {
   return { buf, s, c, b, emps };
 }
 r.get('/shifts/:id/report.pdf', wrap(async (req, res) => {
+  assertWholeShift(req);
   const { buf, s } = await shiftReport(req.sid, req.params.id);
   docs.send(res, 'pdf', buf, `quart-${s.number}`);
 }));
@@ -607,6 +608,8 @@ r.get('/shifts/:id/report.pdf', wrap(async (req, res) => {
 
 // ---------- Partage du rapport de quart clôturé : e-mail (PDF joint) et message WhatsApp préparé ----------
 const SHARE_PERMS = ['shift.close', 'report.view'];
+// Le rapport global (PDF, e-mail, WhatsApp) est réservé aux gestionnaires (décision 2026-12-05).
+function assertWholeShift(req) { if (!hasManagerView(req)) throw new HttpError(403, 'Rapport du quart réservé aux gestionnaires.'); }
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
 const cleanEmail = v => { const e = String(v || '').trim().toLowerCase(); return EMAIL_RE.test(e) && e.length <= 254 ? e : null; };
 /** Numéro WhatsApp : chiffres uniquement, indicatif pays obligatoire (au moins 10 chiffres), « 00 » ou « + » initial retiré. */
@@ -671,6 +674,7 @@ function shareMessage(ctx, currency, employeeId = null) {
 
 /** Coordonnées des personnes concernées + message prêt à envoyer (aucune limite de 200 ventes côté navigateur). */
 r.get('/shifts/:id/report-contacts', need(...SHARE_PERMS), wrap(async (req, res) => {
+  assertWholeShift(req);
   const ctx = await shareContext(req.sid, req.params.id);
   ctx.generatedBy = generatedByUser(req);   // « Généré par : identifiant » en bas de chaque message
   const b = await docs.branding(req.sid);
@@ -686,6 +690,7 @@ r.get('/shifts/:id/report-contacts', need(...SHARE_PERMS), wrap(async (req, res)
 
 /** Envoi du rapport PDF par e-mail : « employees » (employés concernés) ou « closer » (personne qui a clôturé). */
 r.post('/shifts/:id/report-email', need(...SHARE_PERMS), body(z.object({ mode: z.enum(['employees', 'closer', 'employee']), employee_id: z.number().int().optional() })), wrap(async (req, res) => {
+  assertWholeShift(req);
   const ctx = await shareContext(req.sid, req.params.id);
   const { buf, s } = await shiftReport(req.sid, req.params.id);
   const companyEmail = cleanEmail(ctx.st.email);

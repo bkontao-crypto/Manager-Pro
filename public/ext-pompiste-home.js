@@ -263,10 +263,18 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     const titre = new Date(jour + 'T12:00:00').toLocaleDateString('fr-FR');
     const heure = v => (v ? new Date(v).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—');
     const corps = rows.length
-      ? rows.map(q => `<div class="pp-it"><div>Quart N° ${esc(q.number)} · ${esc(q.kind || '')}<small>${esc(heure(q.opened_at))} → ${esc(heure(q.closed_at))} · ${esc(({ ferme: 'Fermé', ouvert: 'Ouvert', annule: 'Annulé' })[q.status] || q.status || '')}</small></div>${q.status === 'ferme' ? `<button type="button" class="b2" onclick="go('rapq',${Number(q.id)})">Rapport</button>` : ''}</div>`).join('')
+      ? rows.map(q => `<div class="pp-it"><div>Quart N° ${esc(q.number)} · ${esc(q.kind || '')}<small>${esc(heure(q.opened_at))} → ${esc(heure(q.closed_at))} · ${esc(({ ferme: 'Fermé', ouvert: 'Ouvert', annule: 'Annulé' })[q.status] || q.status || '')}</small></div>${q.status === 'ferme' ? `<button type="button" class="b2" onclick="pompisteMesVentes(${Number(q.id)})">Mes ventes</button>` : ''}</div><div id="pp-mv-${Number(q.id)}" class="pp-empty"></div>`).join('')
       : '<div class="pp-empty">Aucun quart trouvé à cette date.</div>';
     return `<div class="pp-card"><div class="pp-feed-h"><span>Quarts du ${esc(titre)}</span><button type="button" class="b2" style="width:auto;margin:0;padding:4px 10px" onclick="pompisteChercheQuart('')" aria-label="Fermer la recherche">✕</button></div>${corps}</div>`;
   }
+  window.pompisteMesVentes = async function (id) {
+    const box = document.getElementById('pp-mv-' + Number(id)); if (!box) return;
+    box.textContent = 'Chargement…';
+    try {
+      const j = await G(`/shifts/${Number(id)}/sales`), m = j.summary || {};
+      box.textContent = `${Number(m.count || 0)} vente(s) · ${nfr(Number(m.total || 0))} FCFA`;
+    } catch (e) { box.textContent = (e && e.message) || 'Chargement impossible'; }
+  };
   window.pompisteChercheQuart = async function (jour) {
     const box = document.getElementById('pp-hist'); if (!box) return;
     const n = ++HREQ;

@@ -690,7 +690,7 @@ function cbody() {
   return b;
 }
 const pvd = () => { clearTimeout(PT); PT = setTimeout(pv, 500); if (window.smpCloseDraft) smpCloseDraft.save(); };
-async function pv() { if (!$('#pvbox')) return; try { const j = await Po(`/shifts/${SH.id}/close?preview=1`, cbody()); $('#pvbox').innerHTML = repHtml(j.report); } catch (e) {
+async function pv() { if (!$('#pvbox')) return; try { const j = await Po(`/shifts/${SH.id}/close?preview=1`, cbody()); $('#pvbox').innerHTML = j.restricted ? '<p>Saisie contrôlée. Le rapport global du quart est réservé aux gestionnaires.</p>' : repHtml(j.report); } catch (e) {
   const fix = Array.isArray(e.details) ? e.details.filter(d => d && typeof d === 'object' && d.sale_id != null) : [];
   $('#pvbox').innerHTML = fix.length
     ? `<p style="color:var(--r)">${esc(e.message)}.</p>` + fix.map(d => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><span style="color:var(--r);font-size:13px">${esc(d.description)}</span><button type="button" class="b2" onclick="fixSaleOwner(${Number(d.sale_id)})">Remettre au responsable de la pompe</button></div>`).join('')
@@ -743,7 +743,7 @@ async function shiftShareWa(id, mode) {
 window.shiftShareEmail = shiftShareEmail; window.shiftShareWa = shiftShareWa;
 
 async function vRapq() {
-  const s = await G('/shifts/' + arg); if (!s.report) return '<p>Aucun rapport : le quart n\'est pas clôturé.</p>';
+  const s = await G('/shifts/' + arg); if (s.own_scope) return `<div class="card"><b>Quart N° ${esc(s.number)}</b><p>${s.status === 'ferme' ? 'Quart clôturé.' : 'Quart en cours.'} Le rapport global est réservé aux gestionnaires.</p></div>`; if (!s.report) return '<p>Aucun rapport : le quart n\'est pas clôturé.</p>';
   return `<div class="bar"><button onclick="window.print()">Imprimer</button><button onclick="dlFile('/shifts/${s.id}/report.pdf','quart-${s.number}')">Exporter en PDF</button><button class="b2" onclick="go('quart')">Retour</button></div><div class="bar" id="share-bar"><button class="b2" onclick="shiftShareEmail(${Number(s.id)},'employees',this)">✉ PDF individuel à chaque employé</button><button class="b2" onclick="shiftShareEmail(${Number(s.id)},'closer',this)">✉ Rapport complet au clôturant</button><button class="b2" onclick="shiftShareWa(${Number(s.id)},'employees')">WhatsApp individuel</button><button class="b2" onclick="shiftShareWa(${Number(s.id)},'closer')">WhatsApp clôturant</button></div>` + repHtml(s.report) + `<div class="card"><b>Justification</b><p>${esc(s.gap_justification) || '-'}</p><b>Observations</b><p>${esc(s.observations) || '-'}</p></div><p style="margin-top:40px">Responsable : ____________ &nbsp; Employé : ____________ &nbsp; Gérant : ____________</p>`;
 }
 /* ---------- ventes ---------- */

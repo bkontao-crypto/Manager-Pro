@@ -72,7 +72,7 @@ const sent = [];
 mailer.sendMail = async m => { sent.push(m); return {}; };
 const finance = require(path.join(__dirname, '..', 'src', 'finance.js'));
 const find = (method, p) => { const l = finance.stack.find(x => x.route && x.route.path === p && x.route.methods[method]); assert(l, 'route absente : ' + p); return l.route.stack; };
-async function call(method, p, { params = { id: '5' }, body = {}, perms = ['shift.close'] } = {}) {
+async function call(method, p, { params = { id: '5' }, body = {}, perms = ['shift.close', 'report.view'] } = {}) {
   const req = { params, body, sid: 77, ip: '127.0.0.1', user: { id: 1, perms: new Set(perms) }, headers: {}, query: {} };
   let out = { status: 200, json: null }, err = null;
   const res = { status(c) { out.status = c; return this; }, json(j) { out.json = j; return this; } };
