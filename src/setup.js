@@ -33,7 +33,7 @@ const MATRIX = {
   ],
   CAISSIER: [
     'sale.create','cash.manage','customer.view','customer.edit','receivable.view',
-    'shift.open','shift.close','shift.report.own','report.view','appearance.self'
+    'shift.open','shift.close','shift.report.own','appearance.self'   // report.view retiré (2026-12-05), attribuable au cas par cas
   ],
   POMPISTE: ['sale.create','shift.report.own','appearance.self'],
   MAGASINIER: [

@@ -178,7 +178,10 @@ async function loadContractForUser(userId, isGlobal) {
 }
 
 /** Calcule expires_at à partir d'un début + durée. */
-function computeExpiry(startsAt, durationValue, durationUnit) {
+// Décision du propriétaire (2026-12-05) : une licence de N jours dure exactement N jours, le jour de début compté
+// (30 jours à partir du 5 décembre : jusqu'au 3 janvier 23:59:59). Pour une prolongation à partir de l'échéance
+// actuelle (startDayCounted = false), la période commence le lendemain de cette échéance : aucun jour retiré.
+function computeExpiry(startsAt, durationValue, durationUnit, { startDayCounted = true } = {}) {
   if (!durationUnit || durationUnit === 'indefinite') return null;
   const d = new Date(startsAt);
   if (Number.isNaN(d.getTime())) throw new HttpError(400, 'Date de début invalide');
@@ -188,7 +191,7 @@ function computeExpiry(startsAt, durationValue, durationUnit) {
   else if (durationUnit === 'year') d.setUTCFullYear(d.getUTCFullYear() + v);
   else if (durationUnit === 'custom') d.setUTCDate(d.getUTCDate() + v); // custom = N jours
   else throw new HttpError(400, 'Unité de durée invalide');
-  // Fin de journée UTC - 1s pour clarté « jour J inclus »
+  if (startDayCounted) d.setUTCDate(d.getUTCDate() - 1);   // jour de début inclus
   d.setUTCHours(23, 59, 59, 999);
   return d;
 }
@@ -1042,11 +1045,10 @@ r.post('/admin/clients/:id/license/extend', needPrincipal, body(durationBody), w
       [clientId]
     );
     if (!old) throw new HttpError(404, 'Contrat introuvable');
-    const base = old.expires_at && new Date(old.expires_at) > new Date()
-      ? new Date(old.expires_at)
-      : new Date();
-    // computeExpiry adds a full period ending 23:59:59 — for extension we add relative days/months from base
-    const expiresAt = computeExpiry(base, value, unit);
+    const extending = !!(old.expires_at && new Date(old.expires_at) > new Date());
+    const base = extending ? new Date(old.expires_at) : new Date();
+    // Prolongation : la nouvelle période suit l'échéance actuelle ; renouvellement après expiration : aujourd'hui compte.
+    const expiresAt = computeExpiry(base, value, unit, { startDayCounted: !extending });
     const { rows: [n] } = await c.query(
       `UPDATE client_contracts SET
          status = 'actif', is_indefinite = FALSE,

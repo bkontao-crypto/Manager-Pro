@@ -42,7 +42,7 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   ok(r.s === 201 && r.j.id, 'client + licence créés');
   const clientId = r.j.id, ownerSid = r.j.station_id;
   ok(r.j.license && (r.j.license.license_status === 'ACTIVE' || r.j.license.license_status === 'EXPIRANT_BIENTOT'), 'statut ACTIVE/EXPIRANT');
-  ok(r.j.license && r.j.license.days_remaining != null && r.j.license.days_remaining <= 30, 'jours restants ≤ 30');
+  ok(r.j.license && r.j.license.days_remaining != null && r.j.license.days_remaining <= 30 && r.j.license.days_remaining >= 29 && String(r.j.license.end_date).slice(0, 10) === new Date(Date.parse(new Date().toISOString().slice(0, 10)) + 29 * 864e5).toISOString().slice(0, 10), 'licence de 30 jours : fin le 30e jour, jour de début compté');
 
   // Historique
   r = await call('GET', `/admin/clients/${clientId}/license/history`);

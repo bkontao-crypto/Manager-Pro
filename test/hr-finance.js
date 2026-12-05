@@ -188,7 +188,8 @@ const section = t => console.log('\n' + t);
   ok((await call('GET', `/hr/payroll/${slip.id}`, null, C)).s === 403 && (await call('GET', `/hr/payroll/${slip.id}/pdf`, null, C)).s === 403, "caissier : bulletin d'un autre refusé"); eq((await call('GET', '/hr/payroll', null, C)).j.length, 0, 'caissier : liste des bulletins limitée aux siens');
   ok((await call('POST', '/hr/payroll/preview', { employee_id: emp.id, month, debt_mode: 'none' }, C)).s === 403, 'caissier : paie interdite');
   ok((await call('GET', '/finance/situation', null, C)).s === 403 && (await call('GET', '/finance/report?kind=consolide', null, C)).s === 403, 'caissier : rapports financiers interdits');
-  ok((await call('GET', '/employees', null, C)).s === 403, 'caissier : liste des employés non accessible');
+  { const l = await call('GET', '/employees', null, C); ok(l.s === 200 && l.j.every(e => !('base_salary' in e) && !('contract_type' in e)), 'caissier : liste des employés (choix des participants du quart) sans salaires ni contrats'); }
+  ok((await call('GET', '/me', null, C)).j.permissions.includes('report.view') === false, 'caissier : pas de droit « rapports » dans le rôle commun (décision 2026-12-05)');
   const empSup = (await call('POST', '/employees', { matricule: 'G' + t % 1000, last_name: 'Sow', first_name: 'Moussa', position: 'superviseur' })).j;
   const sup = (await call('POST', '/users', { login: 'superviseur' + t, password: cashierPass, role: 'SUPERVISEUR', station_ids: [sid], employee_id: empSup.id })).j;
   const stok = (await call('POST', '/auth/login', { login: sup.login, password: cashierPass }, { token: null, sid: null })).j.token;

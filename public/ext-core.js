@@ -1079,7 +1079,7 @@ window.audRhExp = safe(async fmt => {
   await dlFile(`/hr/audit/export?from=${AUD_FROM}&to=${AUD_TO}&format=${fmt}`, `audit-rh-${AUD_TO}`);
 });
 
-Object.assign(V, { emp: ['Employés', 'settings.edit|shift.open|hr.view|hr.manage'], rh: ['Gestion RH', 'hr.view|hr.payroll|hr.debts|hr.gaps'], rhr: ['Rapports RH', 'hr.view|hr.payroll|hr.manage'], act: ['Activation paie', 'hr.manage'], audrh: ['Audit RH', 'hr.view|hr.manage|hr.payroll'], moi: ['Mon profil', '*'] });
+Object.assign(V, { emp: ['Employés', 'settings.edit|hr.view|hr.manage|hr.employee.view'], rh: ['Gestion RH', 'hr.view|hr.payroll|hr.debts|hr.gaps'], rhr: ['Rapports RH', 'hr.view|hr.payroll|hr.manage'], act: ['Activation paie', 'hr.manage'], audrh: ['Audit RH', 'hr.view|hr.manage|hr.payroll'], moi: ['Mon profil', '*'] });
 
 /** Actions accès compte / statut employé */
 window.empToggleStatus = async function (id, nextStatus) {

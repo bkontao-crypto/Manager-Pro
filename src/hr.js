@@ -1884,9 +1884,15 @@ async function finance(req, e, month) {
     advances: { received_this_month: adv[0].received, deducted_this_month: main ? main.advances_deducted : 0, outstanding: advDed[0].outstanding },
     debts: { initial_to_date: dbt[0].initial, repaid_this_month: inMonth[0].repaid, repaid_to_date: dbtRep[0].repaid, deducted_from_salary_to_date: dbtRep[0].via_salary, balance: fl(dbt[0].initial - dbtRep[0].repaid) } };
 }
-r.get('/hr/employees/:id/finance', wrap(async (req, res) => { const e = await emp(req, req.params.id); res.json(await finance(req, e, req.query.month || today().slice(0, 7))); }));
+// Situation financière (salaire, avances, dettes) : paie, administration RH ou l'employé lui-même (décision 2026-12-05).
+async function financeEmp(req) {
+  const e = await emp(req, req.params.id), P = req.user.perms;
+  if (!(e.user_id === req.user.id || P.has('hr.manage') || P.has('hr.payroll'))) throw new HttpError(403, "La situation financière d'un employé est réservée à la paie et à l'administration.");
+  return e;
+}
+r.get('/hr/employees/:id/finance', wrap(async (req, res) => { const e = await financeEmp(req); res.json(await finance(req, e, req.query.month || today().slice(0, 7))); }));
 r.get('/hr/employees/:id/finance.pdf', wrap(async (req, res) => {
-  const e = await emp(req, req.params.id), f = await finance(req, e, req.query.month || today().slice(0, 7)), b = await docs.branding(req.sid), cur = b.currency, m = v => `${docs.cellText(fl(v))} ${cur}`, pl = f.remuneration.payslip;
+  const e = await financeEmp(req), f = await finance(req, e, req.query.month || today().slice(0, 7)), b = await docs.branding(req.sid), cur = b.currency, m = v => `${docs.cellText(fl(v))} ${cur}`, pl = f.remuneration.payslip;
   const buf = await docs.buildPdf({ b, title: 'SITUATION FINANCIÈRE INDIVIDUELLE', subtitle: `${fullName(e)} - ${f.month}`, ref: `SFI-${e.matricule}-${f.month}`, landscape: false, sections: [
     { type: 'kv', title: 'Employé', rows: [['Nom', fullName(e)], ['Matricule', e.matricule], ['Fonction', e.position]] },
     { type: 'kv', title: 'Activité de vente (données opérationnelles, sans lien avec le salaire)', rows: [["Chiffre d'affaires réalisé", m(f.operational.revenue)], ['Litres de carburant vendus', f.operational.liters], ['Opérations enregistrées', f.operational.operations]] },

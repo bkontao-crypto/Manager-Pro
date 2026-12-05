@@ -108,7 +108,7 @@ const sl = ms => new Promise(r => setTimeout(r, ms));
   const u = 'cais' + (Date.now() % 100000); const ce = await w.api('POST', '/employees', { matricule: 'C' + (Date.now() % 1000), last_name: 'Caisse', first_name: 'Test', position: 'caissier' });   // un compte se crée désormais depuis une fiche employé
   await w.api('POST', '/users', { login: u, password: 'Passw0rd!x1', role: 'CAISSIER', station_ids: [+st.id], employee_id: ce.id });
   await w.logout(); await sl(500); if (!$('#lu')) { w.homeLogin(); await sl(300); } $('#lu').value = u; $('#lp').value = 'Passw0rd!x1'; await w.doLogin(); ok(await wait(() => $('#app').style.display == 'flex'), 'connexion du caissier'); await sl(1200);   // laisse la page d'accueil se charger
-  ok(!nav().some(n => /^(Gestion RH|Rapports financiers|Paramètres|Employés|Journal)/.test(n)) && nav().some(n => n.startsWith('Ventes')), 'menu du caissier : pas de RH, finances ni paramètres : ' + nav().join(' | '));
+  ok(!nav().some(n => /^(Gestion RH|Rapports financiers|Paramètres|Employés|Journal d'audit|Pilotage direction|Vue consolidée)/.test(n)) && nav().some(n => n.startsWith('Ventes')), 'menu du caissier : pas de RH, finances ni paramètres : ' + nav().join(' | '));
   await go('rh'); ok(/Accès refusé/.test(text()) || (ev('cur') !== 'rh' && !/Bulletins/.test(text())), 'accès direct à la Gestion RH refusé : « ' + text().slice(0, 50) + ' »');
   await go('param'); ok(/Accès refusé/.test(text()) || (ev('cur') !== 'param' && !/Apparence/.test(text())), 'accès direct aux paramètres refusé');
   ok(ev("typeof ME.permissions.includes == 'function' && !ME.permissions.includes('hr.payroll')"), 'permissions du caissier sans paie');

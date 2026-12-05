@@ -373,7 +373,7 @@ priv.post('/users/:id/unlock', need('user.manage'), wrap(async (req, res) => {
 /** Descriptifs des rôles métier prédéfinis (pour l’UI de création de compte). */
 const ROLE_PRESETS = {
   POMPISTE: { label: 'Pompiste', summary: 'Saisie des ventes carburant / produits et consultation de ses rapports de quart.', icon: '⛽' },
-  CAISSIER: { label: 'Caissier', summary: 'Ventes, caisse, clients, ouverture/clôture de quart, rapports.', icon: '💰' },
+  CAISSIER: { label: 'Caissier', summary: 'Ventes, caisse, clients, ouverture/clôture de quart (rapports : à attribuer au cas par cas).', icon: '💰' },
   GERANT: { label: 'Gérant', summary: 'Pilotage complet de la station (ops, stock, RH, utilisateurs, paramètres).', icon: '📋' },
   COMPTABLE: { label: 'Comptable', summary: 'Finance, rapports, audit, créances/dettes, paie en lecture/gestion.', icon: '📊' },
   SUPERVISEUR: { label: 'Superviseur', summary: 'Supervision ops, stocks, caisse et rapports — sans gestion des comptes.', icon: '👁️' },
