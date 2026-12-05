@@ -19,7 +19,7 @@
 
   const CSS = `
 .pp{padding:12px 14px 40px;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.pp-card{background:var(--card,#fff);border-radius:18px;padding:15px 16px;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+.pp-card{background:var(--c,#fff);border-radius:18px;padding:15px 16px;box-shadow:0 8px 24px rgba(15,23,42,.08)}
 .pp-top{display:flex;gap:13px;align-items:center}
 .pp-av{width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex-shrink:0}
 .pp-name{font-weight:800;font-size:clamp(16px,4.6vw,19px);line-height:1.2;overflow-wrap:anywhere}
@@ -29,8 +29,10 @@
 .pp-timer{background:rgba(5,150,105,.12);color:#059669;padding:2px 8px;border-radius:6px;font-variant-numeric:tabular-nums;font-size:12px}
 .pp-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid rgba(100,116,139,.25)}
 .pp-acts.one{grid-template-columns:1fr}
-.pp-mini{padding:9px 10px;border-radius:10px;border:1px solid rgba(100,116,139,.3);background:transparent;color:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.pp-mini.danger{border-color:rgba(220,38,38,.4);color:#dc2626;background:rgba(220,38,38,.06)}
+.pp .pp-acts .pp-mini{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 10px;border-radius:10px;border:1px solid #e2e8f0;background:#eef2f7;color:#0f172a;box-shadow:none;font-size:12px;font-weight:700;cursor:pointer}
+.pp .pp-acts .pp-mini.danger{border-color:rgba(220,38,38,.35);color:#dc2626;background:rgba(220,38,38,.06)}
+:root[data-theme="dark"] .pp .pp-acts .pp-mini,body.dark .pp .pp-acts .pp-mini{border-color:#24324d;background:#090e1a;color:#f1f5f9}
+:root[data-theme="dark"] .pp .pp-acts .pp-mini.danger,body.dark .pp .pp-acts .pp-mini.danger{border-color:rgba(220,38,38,.35);background:rgba(220,38,38,.15);color:#fca5a5}
 .pp-sec{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pp-date{font-size:14px;color:inherit;font-weight:700}
 #pp-tabs[hidden]{display:none}
@@ -62,12 +64,12 @@
 .pp-t{border:0;border-radius:16px;padding:15px 8px;min-height:96px;color:#fff;font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 6px 14px rgba(15,23,42,.12)}
 .pp-t svg{width:28px;height:28px;stroke:#fff;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .pp-t:active{transform:scale(.95)}
-.pp-t.wide{grid-column:span 2}
+.pp-t.wide{grid-column:span 2}.pp-t.full{grid-column:1/-1}.pp-t.msg{background:linear-gradient(145deg,#0369a1,#075985)}
 .pp-t.vente{background:linear-gradient(145deg,#1d4ed8,#1e40af)}.pp-t.scan{background:linear-gradient(145deg,#0d9488,#0f766e)}.pp-t.client{background:linear-gradient(145deg,#15803d,#166534)}
 .pp-t.dette{background:linear-gradient(145deg,#b45309,#92400e)}.pp-t.anom{background:linear-gradient(145deg,#dc2626,#b91c1c)}.pp-t.stock{background:linear-gradient(145deg,#6d28d9,#5b21b6)}
 .pp-util{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
 .pp-u{border:0;border-radius:14px;padding:12px 14px;background:#475569;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
-.pp-u.sec{background:var(--card,#fff);color:inherit;border:1px solid rgba(100,116,139,.3)}
+.pp-u.sec{background:var(--c,#fff);color:inherit;border:1px solid rgba(100,116,139,.3)}
 .pp-feed-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px;font-weight:800}
 .pp-it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(100,116,139,.2);font-size:13px}
 .pp-it:first-of-type{border-top:0}
@@ -92,6 +94,7 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     anom: '<svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
     calc: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg>',
     stock: '<svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg>',
+    msg: '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     profil: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.2a7 7 0 0 1 11.6 0"/></svg>'
   };
 
@@ -200,6 +203,8 @@ body:has(.pp) #smp-calc-btn{display:none!important}
       ? `<div class="pp-acts${peutClore ? '' : ' one'}"><button type="button" class="pp-mini" onclick="pompistePointCaisse()">📊 Point de caisse</button>${peutClore ? '<button type="button" class="pp-mini danger" onclick="go(\'clot\')">🔒 Clôturer le quart</button>' : ''}</div>`
       : (peutOuvrir ? '<div class="pp-acts one"><button type="button" class="pp-mini" onclick="openQ()">🕘 Ouvrir un quart</button></div>' : '');
     const pasCuves = !(typeof canView === 'function' && canView('cuves'));
+    const msg = !!VM.msg || (typeof V === 'object' && !!V.msg);
+    const messagerie = msg && (typeof canView !== 'function' || canView('msg'));
     return `<div class="pp">
       <div class="pp-card">
         <div class="pp-top">
@@ -224,8 +229,9 @@ body:has(.pp) #smp-calc-btn{display:none!important}
         <button class="pp-t scan" onclick="openScanSale()">${ICON.scan}Scan</button>
         <button class="pp-t client" onclick="go('cli')">${ICON.client}Client</button>
         <button class="pp-t dette" onclick="go('cli')">${ICON.dette}Dette</button>
-        <button class="pp-t anom${pasCuves ? ' wide' : ''}" onclick="pompisteAnomalie()">${ICON.anom}Anomalie</button>
+        <button class="pp-t anom${pasCuves && !messagerie ? ' wide' : ''}" onclick="pompisteAnomalie()">${ICON.anom}Anomalie</button>
         ${pasCuves ? '' : `<button class="pp-t stock" onclick="go('cuves')">${ICON.stock}Cuves / Stock</button>`}
+        ${messagerie ? `<button class="pp-t msg${pasCuves ? '' : ' full'}" onclick="go('msg')">${ICON.msg}Messagerie</button>` : ''}
       </div>
       <div class="pp-util">
         <button class="pp-u" onclick="window.smpOpenCalc&&window.smpOpenCalc()">🧮 Calculatrice</button>
