@@ -1,0 +1,137 @@
+From 4eb9de3cd58a700710462ab1740a2ec816a22d68 Mon Sep 17 00:00:00 2001
+From: dev <dev@local>
+Date: Sun, 6 Dec 2026 20:48:57 +0000
+Subject: [PATCH 2/9] P-02: empreintes de contenu (?v=hash) et cache long
+ immutable sur les URL versionnees
+
+---
+ scripts/build-assets.js | 61 +++++++++++++++++++++++++++++++++++++++++
+ src/server.js           |  5 +++-
+ src/static_gzip.js      | 16 +++++++++--
+ 3 files changed, 79 insertions(+), 3 deletions(-)
+ create mode 100644 scripts/build-assets.js
+
+diff --git a/scripts/build-assets.js b/scripts/build-assets.js
+new file mode 100644
+index 0000000..dc35880
+--- /dev/null
++++ b/scripts/build-assets.js
+@@ -0,0 +1,61 @@
++#!/usr/bin/env node
++// P-02 (phase 1) : empreintes de contenu pour les fichiers statiques de l'interface.
++//
++// Problème corrigé : les versions étaient écrites à la main (`?v=5`, `?v=2`…) et oubliées lors
++// d'un correctif — le navigateur servait alors l'ancien fichier depuis son cache, ou l'inverse
++// (une version incrémentée sans que le contenu change cassait le cache pour rien).
++//
++// Ici l'empreinte est calculée sur le CONTENU du fichier (SHA-1 tronqué à 10 caractères) :
++//  - contenu identique  -> même URL  -> cache navigateur réutilisé ;
++//  - contenu modifié    -> URL neuve -> aucun risque de servir l'ancienne version.
++// Le serveur (src/static_gzip.js) applique alors un cache long et immuable aux URL versionnées.
++//
++// Usage : node scripts/build-assets.js          (réécrit public/index.html)
++//         node scripts/build-assets.js --check  (échoue si index.html n'est pas à jour)
++const fs = require('fs');
++const path = require('path');
++const crypto = require('crypto');
++
++const pub = path.resolve(__dirname, '..', 'public');
++const htmlPath = path.join(pub, 'index.html');
++
++// Attribut porteur d'une URL locale : src="…" des <script>, href="…" des <link rel=stylesheet>.
++const ATTR = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")(\/[^"?#]+)(?:\?[^"]*)?(")/g;
++
++function hashOf(file) {
++  return crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 10);
++}
++
++// Réécrit chaque URL locale en /fichier?v=<empreinte>. Les URL externes, l'API et les
++// fichiers absents sont laissés tels quels (signalés, jamais inventés).
++function rewrite(html) {
++  const missing = [];
++  const out = html.replace(ATTR, (all, pre, url, post) => {
++    if (url.startsWith('//') || url.startsWith('/api/')) return all;
++    const file = path.join(pub, url.replace(/^\//, ''));
++    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { missing.push(url); return all; }
++    return pre + url + '?v=' + hashOf(file) + post;
++  });
++  return { out, missing };
++}
++
++function main() {
++  const src = fs.readFileSync(htmlPath, 'utf8');
++  const { out, missing } = rewrite(src);
++  const check = process.argv.includes('--check');
++  if (check) {
++    if (out !== src) {
++      console.error('public/index.html n\'est pas à jour (empreintes de contenu). Lancez : npm run build:assets');
++      process.exit(1);
++    }
++    console.log('index.html à jour (empreintes de contenu)');
++  } else {
++    if (out !== src) fs.writeFileSync(htmlPath, out);
++    console.log('index.html ' + (out === src ? 'déjà à jour' : 'mis à jour') + ' (empreintes de contenu)');
++  }
++  if (missing.length) console.warn('Fichiers référencés mais absents (non versionnés) : ' + missing.join(', '));
++}
++
++module.exports = { rewrite, hashOf, htmlPath };
++
++if (require.main === module) main();
+diff --git a/src/server.js b/src/server.js
+index a47af7d..540ecfe 100644
+--- a/src/server.js
++++ b/src/server.js
+@@ -63,7 +63,10 @@ const staticGzip = require('./static_gzip');
+ app.use(staticGzip.varyHeader());
+ app.use(staticGzip.staticGzip(path.join(__dirname, '..', 'public')));
+ app.use(express.static(path.join(__dirname, '..', 'public'), {
+-  setHeaders(res, filePath) {
++  setHeaders(res, filePath, stat) {
++    // P-02 (phase 1) : même politique de cache que la voie gzip (URL versionnée = cache long).
++    // express.static ne connaît pas l'URL : on la relit sur la requête.
++    try { res.setHeader('Cache-Control', staticGzip.cacheControlFor(res.req)); } catch (_) { console.warn('[catch]', _ && _.message); }
+     if (filePath.endsWith('.apk')) {   // application Android téléchargeable (page « A propos »)
+       res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+       res.setHeader('Content-Disposition', 'attachment; filename="' + path.basename(filePath) + '"');
+diff --git a/src/static_gzip.js b/src/static_gzip.js
+index ca9f2b0..39d24db 100644
+--- a/src/static_gzip.js
++++ b/src/static_gzip.js
+@@ -73,7 +73,7 @@ function staticGzip(root) {
+ 
+     const etag = 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
+     res.setHeader('ETag', etag);
+-    res.setHeader('Cache-Control', 'public, max-age=0');
++    res.setHeader('Cache-Control', cacheControlFor(req));
+     res.setHeader('Vary', 'Accept-Encoding');
+     if (req.headers['if-none-match'] === etag) { res.statusCode = 304; return res.end(); }
+ 
+@@ -88,6 +88,18 @@ function staticGzip(root) {
+   };
+ }
+ 
++// P-02 (phase 1) : cache long pour les URL portant une empreinte de contenu (?v=<hash>).
++// L'URL change dès que le fichier change (scripts/build-assets.js), donc « immutable » est sûr :
++// le navigateur ne revalide plus, la visite suivante est servie depuis son cache.
++// Sans empreinte (index.html, sw.js, fichiers appelés à la main), on garde « max-age=0 » :
++// une revalidation conditionnelle (ETag) reste nécessaire.
++const VERSIONED = /[?&]v=[0-9a-f]{6,}/i;
++function cacheControlFor(req) {
++  let search = '';
++  try { search = new URL(req.url, 'http://x').search; } catch (_) { search = ''; }
++  return VERSIONED.test(search) ? 'public, max-age=31536000, immutable' : 'public, max-age=0';
++}
++
+ // Type MIME texte (charset UTF-8) pour les extensions gérées ici.
+ function contentTypeOf(file) {
+   const ext = path.extname(file).toLowerCase();
+@@ -100,4 +112,4 @@ function contentTypeOf(file) {
+   return map[ext] || 'application/octet-stream';
+ }
+ 
+-module.exports = { varyHeader, staticGzip, COMPRESSIBLE };
++module.exports = { varyHeader, staticGzip, COMPRESSIBLE, cacheControlFor };
+-- 
+2.39.5
+

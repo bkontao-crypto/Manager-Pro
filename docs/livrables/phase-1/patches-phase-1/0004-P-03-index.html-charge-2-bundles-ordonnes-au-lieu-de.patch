@@ -1,0 +1,426 @@
+From 3a81bc1b6045cb410b76c5608430ce80a8b1cf95 Mon Sep 17 00:00:00 2001
+From: dev <dev@local>
+Date: Sun, 6 Dec 2026 20:49:01 +0000
+Subject: [PATCH 4/9] P-03: index.html charge 2 bundles ordonnes au lieu de 102
+ scripts (111 -> 12 balises)
+
+---
+ package.json      |   4 ++
+ public/index.html | 173 ++++++++++------------------------------------
+ public/sw.js      | 170 ++++++++++-----------------------------------
+ 3 files changed, 77 insertions(+), 270 deletions(-)
+
+diff --git a/package.json b/package.json
+index 0e07f70..0bbda64 100644
+--- a/package.json
++++ b/package.json
+@@ -47,6 +47,10 @@
+     "bench:auth": "node scripts/bench-auth.js",
+     "test:repo-hygiene": "node test/repo-hygiene-static.js",
+     "build:sw": "node scripts/build-sw.js",
++    "build:assets": "node scripts/build-assets.js",
++    "build:bundle": "node scripts/build-bundle.js",
++    "build": "node scripts/build-bundle.js && node scripts/build-assets.js && node scripts/build-sw.js",
++    "test:assets": "node scripts/build-assets.js --check && node scripts/build-bundle.js --check && node scripts/build-sw.js --check",
+     "test:sw-coherence": "node test/sw-coherence-static.js",
+     "test:about": "node test/about-page-static.js",
+     "test:about-http": "node test/about-page-http.js",
+diff --git a/public/index.html b/public/index.html
+index 96a77e6..d8093d0 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -2,7 +2,7 @@
+ <html lang="fr">
+ <head>
+   <style id="nav-boot">#nav:not(.nav2){display:none!important}#nav.nav2{transition:none!important}</style>
+-  <script src="/boot-1.js"></script>
++  <script src="/boot-1.js?v=c61952ca10"></script>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+   <meta name="theme-color" content="#0a2a6b">
+@@ -10,32 +10,32 @@
+   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+   <meta name="description" content="Station Manager PRO – Gestion de station-service">
+   <title>Station Manager PRO</title>
+-  <link rel="icon" type="image/png" href="/icons/favicon-32.png">
++  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=accec17b39">
+   <link rel="manifest" href="/api/branding/manifest.json">
+-  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+-  <link rel="stylesheet" href="/app.css">
+-  <link rel="stylesheet" href="/ext-shell.css">
+-  <link rel="stylesheet" href="/ext-about.css">
+-  <link rel="stylesheet" href="/design-v2.css">
+-  <link rel="stylesheet" href="/performance-motion.css">
+-  <link rel="stylesheet" href="/responsive-v3.css">
+-  <link rel="stylesheet" href="/ext-polish.css?v=2">
+-  <link rel="stylesheet" href="/ext-calc.css">
+-  <link rel="stylesheet" href="/ext-quart-view.css?v=2">
+-  <link rel="stylesheet" href="/ext-sa-dash.css">
+-  <link rel="stylesheet" href="/ext-product-profile.css?v=2">
+-  <link rel="stylesheet" href="/ext-my-profile.css?v=5">
+-  <link rel="stylesheet" href="/ext-product-catalog.css?v=1">
+-  <link rel="stylesheet" href="/ext-parties.css?v=1">
+-  <link rel="stylesheet" href="/ext-treasury.css?v=1">
+-  <link rel="stylesheet" href="/ext-accounting.css?v=2">
+-  <link rel="stylesheet" href="/home-editor.css">
+-  <link rel="stylesheet" href="/responsive-phone.css?v=2">
+-  <link rel="stylesheet" href="/ext-banner.css?v=1">
+-  <link rel="stylesheet" href="/ext-license-ticker.css?v=1">
+-  <link rel="stylesheet" href="/ext-skin-pro.css?v=5">
+-  <link rel="stylesheet" href="/ext-tabs-motion.css?v=1">
+-  <link rel="stylesheet" href="/ext-profiles.css?v=1">
++  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=c38bfc8a3a">
++  <link rel="stylesheet" href="/app.css?v=f89f67f1e3">
++  <link rel="stylesheet" href="/ext-shell.css?v=78caef8ed2">
++  <link rel="stylesheet" href="/ext-about.css?v=06b6de1cc2">
++  <link rel="stylesheet" href="/design-v2.css?v=24e3ad5531">
++  <link rel="stylesheet" href="/performance-motion.css?v=7987b26988">
++  <link rel="stylesheet" href="/responsive-v3.css?v=f8026e69c5">
++  <link rel="stylesheet" href="/ext-polish.css?v=9dbe45e3ea">
++  <link rel="stylesheet" href="/ext-calc.css?v=322e5cea2a">
++  <link rel="stylesheet" href="/ext-quart-view.css?v=b3bb68a774">
++  <link rel="stylesheet" href="/ext-sa-dash.css?v=4cddaae2e4">
++  <link rel="stylesheet" href="/ext-product-profile.css?v=ee73aee128">
++  <link rel="stylesheet" href="/ext-my-profile.css?v=7c8601d754">
++  <link rel="stylesheet" href="/ext-product-catalog.css?v=10bc38ad95">
++  <link rel="stylesheet" href="/ext-parties.css?v=6509ccc082">
++  <link rel="stylesheet" href="/ext-treasury.css?v=ec6892f4bd">
++  <link rel="stylesheet" href="/ext-accounting.css?v=9699af2628">
++  <link rel="stylesheet" href="/home-editor.css?v=901618e097">
++  <link rel="stylesheet" href="/responsive-phone.css?v=f4e87fd64a">
++  <link rel="stylesheet" href="/ext-banner.css?v=ecafc3e25e">
++  <link rel="stylesheet" href="/ext-license-ticker.css?v=0d25f677ee">
++  <link rel="stylesheet" href="/ext-skin-pro.css?v=3b6eb8c371">
++  <link rel="stylesheet" href="/ext-tabs-motion.css?v=d838fbb67f">
++  <link rel="stylesheet" href="/ext-profiles.css?v=26eb7ea81d">
+ </head>
+ <body>
+   <div id="login"></div>
+@@ -44,7 +44,7 @@
+     <nav id="nav"></nav>
+     <main>
+       <div id="hero-slot" aria-hidden="true"></div>
+-      <script src="/boot-2.js"></script>
++      <script src="/boot-2.js?v=277386e0ee"></script>
+       <header id="app-header">
+       <div class="tenant-brand" id="tenant-brand" aria-label="Identité du compte">
+         <span class="tenant-brand-mark">S</span><span class="tenant-brand-copy"><b>Station Manager PRO</b><small></small></span>
+@@ -79,114 +79,15 @@
+   <div id="m"></div>
+   <div id="toast" role="status" aria-live="polite"></div>
+ 
+-  <script src="/ext-time24.js"></script>
+-  <script src="/native-bridge.js?v=2"></script>
+-  <script src="/boot-3.js"></script>
+-  <script src="/i18n.js"></script>
+-  <script src="/ext-loader.js?v=1"></script>
+-  <script src="/handlers.generated.js"></script>
+-  <script src="/action-delegate.js"></script>
+-  <script src="/app.js"></script>
+-  <script src="/ext-core.js?v=5"></script>
+-  <script src="/ext-fin.js"></script>
+-  <script src="/ext-hr-v2.js"></script>
+-  <script src="/ext-sectioned-form.js"></script>
+-  <script src="/ext-contracts.js"></script>
+-  <script src="/ext-roles.js"></script>
+-  <script src="/ext-ops.js"></script>
+-  <script src="/ext-p3.js"></script>
+-  <script src="/ext-finance-p4.js?v=2"></script>
+-  <script src="/ext-p5.js?v=2"></script>
+-  <script src="/ext-p6.js"></script>
+-  <script src="/ext-p7.js"></script>
+-  <script src="/ext-p8.js"></script>
+-  <script src="/ext-p9.js"></script>
+-  <script src="/ext-p10.js"></script>
+-  <script src="/ext-p11.js"></script>
+-  <script src="/ext-p12.js"></script>
+-  <script src="/ext-premium.js"></script>
+-  <script src="/ext-improvements.js?v=2"></script>
+-  <script src="/ext-ux-v2.js"></script>
+-  <script src="/ext-brand-admin.js"></script>
+-  <script src="/ext-platform.js"></script>
+-  <script src="/ext-sa-dash.js"></script>
+-  <script src="/ext-platform-insights.js"></script>
+-  <script src="/ext-sa-rules.js"></script>
+-  <script src="/ext-manager-extras.js"></script>
+-  <script src="/ext-manager-screens.js"></script>
+-  <script src="/ext-archive.js"></script>
+-  <script src="/ext-period-range.js"></script>
+-  <script src="/ext-detail-pages.js"></script>
+-  <script src="/ext-client-usage.js"></script>
+-  <script src="/ext-profile-stats.js"></script>
+-  <script src="/ext-product-profile.js"></script>
+-  <script src="/ext-product-catalog.js?v=1"></script>
+-  <script src="/ext-parties.js?v=1"></script>
+-  <script src="/ext-branded-pdf.js?v=2"></script>
+-  <script src="/ext-report-tools.js?v=1"></script>
+-  <script src="/ext-shifts-sales-pdf.js?v=1"></script>
+-  <script src="/ext-treasury.js?v=4"></script>
+-  <script src="/ext-money-match.js?v=1"></script>
+-  <script src="/ext-market.js?v=1"></script>
+-  <script src="/ext-gaps.js?v=1"></script>
+-  <script src="/ext-skin-pro.js?v=4"></script>
+-  <script src="/ext-banner.js?v=5"></script>
+-  <script src="/ext-license-ticker.js?v=1"></script>
+-  <script src="/ext-accounting.js?v=3"></script>
+-  <script src="/ext-import.js?v=3"></script>
+-  <script src="/ext-multistation.js"></script>
+-  <script src="/ext-multistation-views.js?v=4"></script>
+-  <script src="/ext-profit.js"></script>
+-  <script src="/ext-map.js?v=2"></script>
+-  <script src="/ext-messaging.js?v=3"></script>
+-  <script src="/ext-modern-pack.js?v=2"></script>
+-  <script src="/ext-avenir.js"></script>
+-  <script src="/ext-billing.js?v=2"></script>
+-  <script src="/ext-purchase-order.js"></script>
+-  <script src="/ext-achats.js?v=3"></script>
+-  <script src="/ext-magasins.js?v=2"></script>
+-  <script src="/ext-vendeurs.js"></script>
+-  <script src="/ext-purchase-orders.js?v=2"></script>
+-  <script src="/ext-sale-shift.js?v=4"></script>
+-  <script src="/ext-stock-reports.js"></script>
+-  <script src="/ext-alert-config.js"></script>
+-  <script src="/ext-tanks.js"></script>
+-  <script src="/ext-fleet.js?v=2"></script>
+-  <script src="/ext-notif-rules.js"></script>
+-  <script src="/ext-fiscal.js"></script>
+-  <script src="/ext-fiscal-wizard.js"></script>
+-  <script src="/ext-fiscal-admin.js"></script>
+-  <script src="/ext-proposals.js"></script>
+-  <script src="/ext-shell.js"></script>
+-  <script src="/ext-nav-colors.js"></script>
+-  <script src="/responsive-v3.js"></script>
+-  <script src="/ext-aggregates.js?v=1"></script>
+-  <script src="/ext-dash-range.js?v=1"></script>
+-  <script src="/ext-design.js?v=3"></script>
+-  <script src="/ext-direction.js?v=2"></script>
+-  <script src="/ext-pilotage-pdf.js?v=1"></script>
+-  <script src="/ext-export-all.js?v=1"></script>
+-  <script src="/ext-form-drafts.js?v=1"></script>
+-  <script src="/home-core.js"></script>
+-  <script src="/ext-home.js"></script>
+-  <script src="/home-editor.js"></script>
+-  <script src="/ext-teamroles.js"></script>
+-  <script src="/ext-my-profile.js?v=4"></script>
+-  <script src="/ext-myday.js"></script>
+-  <script src="/ext-push.js"></script>
+-  <script src="/ext-confort.js"></script>
+-  <script src="/ext-help.js?v=5"></script>
+-  <script src="/ext-sidebar-pub.js"></script>
+-  <script src="/ext-about.js"></script>
+-  <script src="/ext-aide-demo.js"></script>
+-  <script src="/ext-calc.js"></script>
+-  <script src="/ext-offline-sales.js"></script>
+-  <script src="/ext-offline-close.js"></script>
+-  <script src="/qr-decoder.js?v=1"></script>
+-  <script src="/ext-qr-scan.js?v=2"></script>
+-  <script src="/ext-quart-view.js?v=1"></script>
+-  <script src="/ext-pompiste-home.js?v=9"></script>
+-  <script src="/pwa.js"></script>
+-  <script src="/table-fit.js?v=1" defer></script>
++  <script src="/ext-time24.js?v=8f973e65fd"></script>
++  <script src="/native-bridge.js?v=ad5ed13396"></script>
++  <script src="/boot-3.js?v=a5fb06a6e3"></script>
++  <script src="/i18n.js?v=4dd1801e00"></script>
++  <script src="/ext-loader.js?v=235c8ec02a"></script>
++  <script src="/handlers.generated.js?v=40bd798db7"></script>
++  <script src="/action-delegate.js?v=038118b24e"></script>
++  <script src="/bundle-core.js?v=3f774da2d0"></script>
++  <script src="/bundle-app.js?v=93d67c2458"></script>
++  <script src="/table-fit.js?v=b6d6f75823" defer></script>
+ </body>
+ </html>
+diff --git a/public/sw.js b/public/sw.js
+index e587e1a..fd433bc 100644
+--- a/public/sw.js
++++ b/public/sw.js
+@@ -3,150 +3,52 @@
+  * - /api/** → network-only (jamais de cache : auth JWT, données métier)
+  * - Navigation HTML → network-first, fallback cache index si offline total
+  */
+-const CACHE = 'smp-static-b9c43bb8d1e';
++const CACHE = 'smp-static-b55545d9180';
+ 
+ /* PRECACHE:BEGIN (généré par scripts/build-sw.js — ne pas modifier à la main) */
+ const PRECACHE = [
+   '/',
+-  '/action-delegate.js',
+-  '/app.css',
+-  '/app.js',
+-  '/boot-1.js',
+-  '/boot-2.js',
+-  '/boot-3.js',
+-  '/design-v2.css',
+-  '/ext-about.css',
+-  '/ext-about.js',
+-  '/ext-accounting.css?v=2',
+-  '/ext-accounting.js?v=3',
+-  '/ext-achats.js?v=3',
+-  '/ext-aggregates.js?v=1',
+-  '/ext-aide-demo.js',
+-  '/ext-alert-config.js',
+-  '/ext-archive.js',
+-  '/ext-avenir.js',
+-  '/ext-banner.css?v=1',
+-  '/ext-banner.js?v=5',
+-  '/ext-billing.js?v=2',
+-  '/ext-brand-admin.js',
+-  '/ext-branded-pdf.js?v=2',
+-  '/ext-calc.css',
+-  '/ext-calc.js',
+-  '/ext-client-usage.js',
+-  '/ext-confort.js',
+-  '/ext-contracts.js',
+-  '/ext-core.js?v=5',
+-  '/ext-dash-range.js?v=1',
+-  '/ext-design.js?v=3',
+-  '/ext-detail-pages.js',
+-  '/ext-direction.js?v=2',
+-  '/ext-export-all.js?v=1',
+-  '/ext-fin.js',
+-  '/ext-finance-p4.js?v=2',
+-  '/ext-fiscal-admin.js',
+-  '/ext-fiscal-wizard.js',
+-  '/ext-fiscal.js',
+-  '/ext-fleet.js?v=2',
+-  '/ext-form-drafts.js?v=1',
+-  '/ext-gaps.js?v=1',
+-  '/ext-help.js?v=5',
+-  '/ext-home.js',
+-  '/ext-hr-v2.js',
+-  '/ext-import.js?v=3',
+-  '/ext-improvements.js?v=2',
+-  '/ext-license-ticker.css?v=1',
+-  '/ext-license-ticker.js?v=1',
+-  '/ext-loader.js?v=1',
+-  '/ext-magasins.js?v=2',
+-  '/ext-manager-extras.js',
+-  '/ext-manager-screens.js',
+-  '/ext-map.js?v=2',
+-  '/ext-market.js?v=1',
+-  '/ext-messaging.js?v=3',
+-  '/ext-modern-pack.js?v=2',
+-  '/ext-money-match.js?v=1',
+-  '/ext-multistation-views.js?v=4',
+-  '/ext-multistation.js',
+-  '/ext-my-profile.css?v=5',
+-  '/ext-my-profile.js?v=4',
+-  '/ext-myday.js',
+-  '/ext-nav-colors.js',
+-  '/ext-notif-rules.js',
+-  '/ext-offline-close.js',
+-  '/ext-offline-sales.js',
+-  '/ext-ops.js',
+-  '/ext-p10.js',
+-  '/ext-p11.js',
+-  '/ext-p12.js',
+-  '/ext-p3.js',
+-  '/ext-p5.js?v=2',
+-  '/ext-p6.js',
+-  '/ext-p7.js',
+-  '/ext-p8.js',
+-  '/ext-p9.js',
+-  '/ext-parties.css?v=1',
+-  '/ext-parties.js?v=1',
+-  '/ext-period-range.js',
+-  '/ext-pilotage-pdf.js?v=1',
+-  '/ext-platform-insights.js',
+-  '/ext-platform.js',
+-  '/ext-polish.css?v=2',
+-  '/ext-pompiste-home.js?v=9',
+-  '/ext-premium.js',
+-  '/ext-product-catalog.css?v=1',
+-  '/ext-product-catalog.js?v=1',
+-  '/ext-product-profile.css?v=2',
+-  '/ext-product-profile.js',
+-  '/ext-profile-stats.js',
+-  '/ext-profiles.css?v=1',
+-  '/ext-profit.js',
+-  '/ext-proposals.js',
+-  '/ext-purchase-order.js',
+-  '/ext-purchase-orders.js?v=2',
+-  '/ext-push.js',
+-  '/ext-qr-scan.js?v=2',
+-  '/ext-quart-view.css?v=2',
+-  '/ext-quart-view.js?v=1',
+-  '/ext-report-tools.js?v=1',
+-  '/ext-roles.js',
+-  '/ext-sa-dash.css',
+-  '/ext-sa-dash.js',
+-  '/ext-sa-rules.js',
+-  '/ext-sale-shift.js?v=4',
+-  '/ext-sectioned-form.js',
+-  '/ext-shell.css',
+-  '/ext-shell.js',
+-  '/ext-shifts-sales-pdf.js?v=1',
+-  '/ext-sidebar-pub.js',
+-  '/ext-skin-pro.css?v=5',
+-  '/ext-skin-pro.js?v=4',
+-  '/ext-stock-reports.js',
+-  '/ext-tabs-motion.css?v=1',
+-  '/ext-tanks.js',
+-  '/ext-teamroles.js',
+-  '/ext-time24.js',
+-  '/ext-treasury.css?v=1',
+-  '/ext-treasury.js?v=4',
+-  '/ext-ux-v2.js',
+-  '/ext-vendeurs.js',
+-  '/handlers.generated.js',
+-  '/home-core.js',
+-  '/home-editor.css',
+-  '/home-editor.js',
+-  '/i18n.js',
++  '/action-delegate.js?v=038118b24e',
++  '/app.css?v=f89f67f1e3',
++  '/boot-1.js?v=c61952ca10',
++  '/boot-2.js?v=277386e0ee',
++  '/boot-3.js?v=a5fb06a6e3',
++  '/bundle-app.js?v=93d67c2458',
++  '/bundle-core.js?v=3f774da2d0',
++  '/design-v2.css?v=24e3ad5531',
++  '/ext-about.css?v=06b6de1cc2',
++  '/ext-accounting.css?v=9699af2628',
++  '/ext-banner.css?v=ecafc3e25e',
++  '/ext-calc.css?v=322e5cea2a',
++  '/ext-license-ticker.css?v=0d25f677ee',
++  '/ext-loader.js?v=235c8ec02a',
++  '/ext-my-profile.css?v=7c8601d754',
++  '/ext-parties.css?v=6509ccc082',
++  '/ext-polish.css?v=9dbe45e3ea',
++  '/ext-product-catalog.css?v=10bc38ad95',
++  '/ext-product-profile.css?v=ee73aee128',
++  '/ext-profiles.css?v=26eb7ea81d',
++  '/ext-quart-view.css?v=b3bb68a774',
++  '/ext-sa-dash.css?v=4cddaae2e4',
++  '/ext-shell.css?v=78caef8ed2',
++  '/ext-skin-pro.css?v=3b6eb8c371',
++  '/ext-tabs-motion.css?v=d838fbb67f',
++  '/ext-time24.js?v=8f973e65fd',
++  '/ext-treasury.css?v=ec6892f4bd',
++  '/handlers.generated.js?v=40bd798db7',
++  '/home-editor.css?v=901618e097',
++  '/i18n.js?v=4dd1801e00',
+   '/icons/icon-192.png',
+   '/icons/icon-512.png',
+   '/icons/icon-maskable-512.png',
+   '/index.html',
+   '/manifest.json',
+-  '/native-bridge.js?v=2',
+-  '/performance-motion.css',
++  '/native-bridge.js?v=ad5ed13396',
++  '/performance-motion.css?v=7987b26988',
+   '/pwa.js',
+-  '/qr-decoder.js?v=1',
+-  '/responsive-phone.css?v=2',
+-  '/responsive-v3.css',
+-  '/responsive-v3.js',
+-  '/table-fit.js?v=1'
++  '/responsive-phone.css?v=f4e87fd64a',
++  '/responsive-v3.css?v=f8026e69c5',
++  '/table-fit.js?v=b6d6f75823'
+ ];
+ /* PRECACHE:END */
+ 
+-- 
+2.39.5
+
