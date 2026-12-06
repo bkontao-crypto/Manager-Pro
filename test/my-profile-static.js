@@ -1,11 +1,15 @@
 'use strict';
 // Profil personnel : câblage serveur / interface / migration (aucune base requise).
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const assert = require('assert'); const fs = require('fs');
 const rd = p => fs.readFileSync(p, 'utf8');
-const server = rd('src/server.js'), ui = rd('public/ext-my-profile.js'), idx = rd('public/index.html'), sw = rd('public/sw.js'), mig = rd('migrations/091_profil_personnel_journal.sql');
+const server = rd('src/server.js'), ui = rd('public/ext-my-profile.js'), idx = idxHtml(), sw = swHtml(), mig = rd('migrations/091_profil_personnel_journal.sql');
 const app = rd('public/app.js'), shell = rd('public/ext-shell.js'), api = rd('src/my_profile.js');
 let n = 0; const check = (l, fn) => { fn(); n++; console.log('✔ ' + l); };
 
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
 check('le journal d’écritures est monté après l’authentification et le contrôle de station', () => {
   const a = server.indexOf("app.use('/api', station);"), b = server.indexOf("require('./activity_log').middleware"), c = server.indexOf("app.use('/api', require('./my_profile'))");
   assert(a > 0 && b > a && c > b);

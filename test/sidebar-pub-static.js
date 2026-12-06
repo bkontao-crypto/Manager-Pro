@@ -1,8 +1,10 @@
 'use strict';
 // Zone PUB du menu de gauche : contrôles statiques.
 const fs = require('fs'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = p => fs.readFileSync(p, 'utf8');
-const js = rd('public/ext-sidebar-pub.js'), idx = rd('public/index.html'), css = rd('public/responsive-v3.css'), dsg = rd('public/ext-design.js'), det = rd('public/ext-detail-pages.js'), br = rd('src/branding.js');
+const js = rd('public/ext-sidebar-pub.js'), idx = idxHtml(), css = rd('public/responsive-v3.css'), dsg = rd('public/ext-design.js'), det = rd('public/ext-detail-pages.js'), br = rd('src/branding.js');
 let n = 0; const check = (l, f) => { f(); n++; console.log('✔ ' + l); };
 check('données : /me/advertising (activé ET publié), délai configurable 10–3600 s, 60 s par défaut', () => {
   assert.match(js, /G\('\/me\/advertising'\)/); assert.match(br, /const visible = cfg\.enabled && cfg\.published/); assert.match(br, /interval >= 10 && interval <= 3600 \? Math\.round\(interval\) : 60/);

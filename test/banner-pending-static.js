@@ -1,6 +1,8 @@
 'use strict';
 // Bandeau : l'ancien en-tête ne doit pas s'afficher avant la décision du bandeau (contrôle statique).
 const fs = require('fs'), path = require('path'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
 const b = read('ext-banner.js'), css = read('ext-skin-pro.css'), bcss = read('ext-banner.css');
 let n = 0; const check = (l, fn) => { fn(); n++; console.log('✔ ' + l); };
@@ -19,8 +21,8 @@ check("l'ancien en-tête est masqué tant que le marqueur est présent", () => {
 check("pas de repli temporisé : l'en-tête reste masqué tant que le bandeau n'est pas posé", () => {
   assert(!css.includes('heroPendingReveal'));
 });
-check('versions de chargement incrémentées (cache navigateur)', () => {
-  const html = read('index.html');
-  assert(html.includes('/ext-skin-pro.css?v=5') && html.includes('/ext-banner.js?v=5'));
+check('feuilles et scripts chargés (versions par empreinte de contenu, P-02)', () => {
+  const html = idxHtml();
+  assert(html.includes('/ext-skin-pro.css') && html.includes('/ext-banner.js'));
 });
 console.log(`\n${n}/5 contrôles réussis.`);

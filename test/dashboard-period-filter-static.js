@@ -1,12 +1,15 @@
 'use strict';
 // Filtre « entre 2 dates » du Tableau de bord : le sélecteur est lié à range(), aux appels serveur et au graphique.
 const fs = require('fs'), path = require('path'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const rd = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('✔', name); };
 const design = rd('public/ext-design.js'), picker = rd('public/ext-dash-range.js'), app = rd('public/app.js'), rep = rd('src/reports.js');
 ok('sélecteur chargé avant le tableau de bord (index.html) et mis en cache hors ligne (sw.js)', () => {
-  const h = rd('public/index.html'); assert(h.indexOf('ext-dash-range.js') > 0 && h.indexOf('ext-dash-range.js') < h.indexOf('ext-design.js'));
-  assert(/ext-dash-range\.js/.test(rd('public/sw.js')));
+  const h = idxHtml(); assert(h.indexOf('ext-dash-range.js') > 0 && h.indexOf('ext-dash-range.js') < h.indexOf('ext-design.js'));
+  assert(/ext-dash-range\.js/.test(swHtml()));
 });
 ok('le tableau de bord affiche le sélecteur de dates (bouton « jj-mm-aaaa - jj-mm-aaaa »)', () => assert(/DashRange\.html\(\)/.test(design)));
 ok('Appliquer écrit P/CA/CB puis relance go(\'dash\') ; raccourcis → P', () => {

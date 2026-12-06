@@ -30,7 +30,7 @@ const htmlPath = path.join(pub, 'index.html');
 // le rendu, délégation posée avant les handlers, i18n avant les vues, defer volontaire).
 const STANDALONE = [
   '/boot-1.js', '/boot-2.js', '/ext-time24.js', '/native-bridge.js', '/boot-3.js',
-  '/i18n.js', '/ext-loader.js', '/handlers.generated.js', '/action-delegate.js',
+  '/i18n.js', '/ext-loader.js',
   '/table-fit.js'
 ];
 
@@ -72,6 +72,19 @@ const BUNDLES = [
   ]]
 ];
 
+// Feuilles de style : concaténées dans l'ordre exact de index.html (la cascade CSS en dépend).
+// Vérifié : aucune feuille ne contient d'@import, de @layer ni d'url() relatif — l'ordre de
+// concaténation reproduit donc à l'identique ce que le navigateur appliquait fichier par fichier.
+const CSS_BUNDLE = 'ui';
+const CSS_FILES = [
+  '/app.css', '/ext-shell.css', '/ext-about.css', '/design-v2.css', '/performance-motion.css',
+  '/responsive-v3.css', '/ext-polish.css', '/ext-calc.css', '/ext-quart-view.css',
+  '/ext-sa-dash.css', '/ext-product-profile.css', '/ext-my-profile.css',
+  '/ext-product-catalog.css', '/ext-parties.css', '/ext-treasury.css', '/ext-accounting.css',
+  '/home-editor.css', '/responsive-phone.css', '/ext-banner.css', '/ext-license-ticker.css',
+  '/ext-skin-pro.css', '/ext-tabs-motion.css', '/ext-profiles.css'
+];
+
 const fileOf = url => path.join(pub, url.split('?')[0].replace(/^\//, ''));
 // Les URL de index.html portent une empreinte (?v=hash, P-02) : la déclaration, elle, ne cite
 // que le chemin. On compare donc toujours sur le chemin seul.
@@ -104,6 +117,17 @@ function verify(html) {
   }
   for (const u of inHtml) if (!seen.has(u)) problems.push('non déclaré (serait perdu) : ' + u);
   for (const u of declared) if (!covered.has(u)) problems.push('déclaré mais absent de index.html : ' + u);
+  // Feuilles de style : même exigence de couverture exacte.
+  const cssInHtml = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(\/[^"]+)"/g)].map(m => pathOf(m[1])).filter(u => !u.startsWith('/api/'));
+  const cssBundled = cssInHtml.includes('/bundle-' + CSS_BUNDLE + '.css');
+  if (cssBundled) {
+    for (const u of cssInHtml) if (u !== '/bundle-' + CSS_BUNDLE + '.css') problems.push('feuille non regroupée : ' + u);
+    for (const u of CSS_FILES) if (!fs.existsSync(fileOf(u))) problems.push('feuille absente : ' + u);
+  } else {
+    const set = new Set(cssInHtml);
+    for (const u of CSS_FILES) if (!set.has(u)) problems.push('feuille déclarée mais absente de index.html : ' + u);
+    for (const u of cssInHtml) if (!CSS_FILES.includes(u)) problems.push('feuille non déclarée (serait perdue) : ' + u);
+  }
   return problems;
 }
 
@@ -116,12 +140,24 @@ function build() {
     });
     out[name] = parts.join(';\n') + '\n';
   }
+  out['ui.css'] = CSS_FILES.map(u => '/* ==== ' + u + ' ==== */\n' + fs.readFileSync(fileOf(u), 'utf8').replace(/\s*$/, '')).join('\n') + '\n';
   return out;
 }
 
 // Réécrit index.html : chaque groupe de scripts consécutifs devient une seule balise.
 // Les fichiers autonomes gardent leur place exacte.
 function rewriteHtml(html) {
+  // Feuilles de style : la première devient la feuille concaténée, les suivantes disparaissent.
+  let cssDone = false;
+  html = html.replace(/[ \t]*<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(\/[^"]+)"[^>]*>\n?/g, (all, url) => {
+    if (pathOf(url).startsWith('/api/')) return all;
+    if (cssDone) return '';
+    cssDone = true;
+    // L'empreinte de contenu (?v=hash) est ajoutee par build-assets.js : on la conserve
+    // pour que build-bundle soit idempotent et que --check reste valable apres build-assets.
+    const q = url.includes('?') ? url.slice(url.indexOf('?')) : '';
+    return '  <link rel="stylesheet" href="/bundle-' + CSS_BUNDLE + '.css' + q + '">\n';
+  });
   const bundleOf = new Map();
   for (const [name, files] of BUNDLES) for (const u of files) bundleOf.set(pathOf(u), name);
   const emitted = new Set();
@@ -130,7 +166,8 @@ function rewriteHtml(html) {
     if (!name) return all;                       // autonome : inchangé
     if (emitted.has(name)) return '';            // déjà émis à la première occurrence
     emitted.add(name);
-    return '  <script src="/bundle-' + name + '.js"></script>\n';
+    const q = url.includes('?') ? url.slice(url.indexOf('?')) : '';
+    return '  <script src="/bundle-' + name + '.js' + q + '"></script>\n';
   });
 }
 
@@ -145,9 +182,10 @@ function main() {
   const newHtml = rewriteHtml(html);
   const check = process.argv.includes('--check');
   const stale = [];
+  const fileName = name => 'bundle-' + name + (name.endsWith('.css') ? '' : '.js');
   for (const [name, body] of Object.entries(bundles)) {
-    const p = path.join(pub, 'bundle-' + name + '.js');
-    if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== body) stale.push('bundle-' + name + '.js');
+    const p = path.join(pub, fileName(name));
+    if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== body) stale.push(fileName(name));
   }
   if (newHtml !== html) stale.push('index.html');
   if (check) {
@@ -155,12 +193,12 @@ function main() {
     console.log('bundles à jour');
     return;
   }
-  for (const [name, body] of Object.entries(bundles)) fs.writeFileSync(path.join(pub, 'bundle-' + name + '.js'), body);
+  for (const [name, body] of Object.entries(bundles)) fs.writeFileSync(path.join(pub, fileName(name)), body);
   if (newHtml !== html) fs.writeFileSync(htmlPath, newHtml);
   const before = scriptsOf(html).length, after = scriptsOf(newHtml).length;
   console.log('bundles générés : ' + Object.keys(bundles).join(', ') + ' — scripts dans index.html : ' + before + ' → ' + after);
 }
 
-module.exports = { BUNDLES, STANDALONE, build, rewriteHtml, verify, scriptsOf, htmlPath };
+module.exports = { BUNDLES, STANDALONE, CSS_FILES, CSS_BUNDLE, build, rewriteHtml, verify, scriptsOf, htmlPath };
 
 if (require.main === module) main();

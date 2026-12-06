@@ -1,8 +1,10 @@
 'use strict';
 // Confort visible (A4, A5, A6, A9) : contrôles statiques + essai des fonctions de formatage (sans base de données).
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const fs = require('fs'), assert = require('assert');
 const rd = p => fs.readFileSync(p, 'utf8');
-const app = rd('public/app.js'), cf = rd('public/ext-confort.js'), idx = rd('public/index.html'), shell = rd('public/ext-shell.js'), rv3 = rd('public/responsive-v3.css'), msg = rd('src/messaging.js');
+const app = rd('public/app.js'), cf = rd('public/ext-confort.js'), idx = idxHtml(), shell = rd('public/ext-shell.js'), rv3 = rd('public/responsive-v3.css'), msg = rd('src/messaging.js');
 let n = 0; const check = (l, f) => { f(); n++; console.log('✔ ' + l); };
 
 // Extraction des vraies fonctions de app.js pour les exécuter

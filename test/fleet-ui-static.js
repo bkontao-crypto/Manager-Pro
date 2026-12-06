@@ -1,8 +1,10 @@
 'use strict';
 // CORR-040/041 : écran Cartes flotte et champs carte dans la vente carburant — cohérents avec les routes serveur et le schéma.
 const fs = require('fs'); const path = require('path'); const assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = f => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
-const ui = rd('public/ext-fleet.js'), sale = rd('public/ext-sale-shift.js'), idx = rd('public/index.html'), shell = rd('public/ext-shell.js'), fleet = rd('src/fleet.js');
+const ui = rd('public/ext-fleet.js'), sale = rd('public/ext-sale-shift.js'), idx = idxHtml(), shell = rd('public/ext-shell.js'), fleet = rd('src/fleet.js');
 let n = 0; const check = (l, fn) => { fn(); n++; console.log('✓ ' + l); };
 check('écran branché : script, vue, menu Gestion commerciale', () => { assert.match(idx, /src="\/ext-fleet\.js(\?v=\d+)?"/); assert.match(ui, /V\.flotte = \[/); assert.match(ui, /VM\.flotte = vFleet/); assert.match(shell, /'cli', 'flotte'/); });
 check('l\'écran n\'appelle que des routes qui existent côté serveur', () => {

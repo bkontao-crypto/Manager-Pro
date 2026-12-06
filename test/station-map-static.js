@@ -1,8 +1,10 @@
 'use strict';
 // Carte Mapbox + coordonnées des stations : contrôles statiques (sans base de données).
 const fs = require('fs'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = p => fs.readFileSync(p, 'utf8');
-const admin = rd('src/admin.js'), server = rd('src/server.js'), map = rd('public/ext-map.js'), idx = rd('public/index.html');
+const admin = rd('src/admin.js'), server = rd('src/server.js'), map = rd('public/ext-map.js'), idx = idxHtml();
 const mig = rd('migrations/066_station_geolocation.sql');
 let n = 0; const check = (l, f) => { f(); n++; console.log('✔ ' + l); };
 check('migration : colonnes latitude/longitude + bornes + paire', () => { assert.match(mig, /ADD COLUMN IF NOT EXISTS latitude/); assert.match(mig, /ADD COLUMN IF NOT EXISTS longitude/); assert.match(mig, /BETWEEN -90 AND 90/); assert.match(mig, /BETWEEN -180 AND 180/); assert.match(mig, /stations_geo_pair/); });

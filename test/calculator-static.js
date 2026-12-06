@@ -1,7 +1,9 @@
 // Calculatrice flottante : évaluateur (sans eval), branchement dans index.html, masquage hors connexion et à l'impression.
 const fs = require('fs'), path = require('path');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
-const JS = rd('public/ext-calc.js'), CSS = rd('public/ext-calc.css'), IDX = rd('public/index.html');
+const JS = rd('public/ext-calc.js'), CSS = rd('public/ext-calc.css'), IDX = idxHtml();
 const { evaluate, plain } = require('../public/ext-calc.js');
 const val = (e) => { try { return evaluate(e); } catch (x) { return 'ERR:' + x.message; } };
 const cases = [

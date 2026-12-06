@@ -1,8 +1,10 @@
 'use strict';
 // A8 — Mode démonstration : preuve (sans base) qu'aucune écriture ni lecture réelle n'est possible, + contrôles de l'aide intégrée.
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = p => fs.readFileSync(p, 'utf8');
-const src = rd('public/ext-aide-demo.js'), app = rd('public/app.js'), shell = rd('public/ext-shell.js'), idx = rd('public/index.html'), css = rd('public/responsive-v3.css');
+const src = rd('public/ext-aide-demo.js'), app = rd('public/app.js'), shell = rd('public/ext-shell.js'), idx = idxHtml(), css = rd('public/responsive-v3.css');
 let n = 0; const check = async (l, f) => { await f(); n++; console.log('✔ ' + l); };
 
 // Bac à sable : faux navigateur dont fetch() ENREGISTRE chaque appel réseau.

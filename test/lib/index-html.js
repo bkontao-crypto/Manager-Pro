@@ -15,7 +15,7 @@
 // Un test qui veut la page réellement servie lit public/index.html directement.
 const fs = require('fs');
 const path = require('path');
-const { BUNDLES } = require('../../scripts/build-bundle');
+const { BUNDLES, CSS_FILES, CSS_BUNDLE } = require('../../scripts/build-bundle');
 
 const root = path.join(__dirname, '..', '..');
 const htmlPath = path.join(root, 'public', 'index.html');
@@ -25,6 +25,9 @@ const stripVersion = s => s.replace(/\?v=[0-9a-z]+/g, '');
 
 function expand(html) {
   const byName = new Map(BUNDLES.map(([name, files]) => [name, files]));
+  // Feuilles de style : la balise du bundle CSS redevient les 23 <link> d'origine, dans l'ordre.
+  html = html.replace(/[ \t]*<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\/bundle-ui\.css[^"]*"[^>]*>\n?/g,
+    CSS_FILES.map(u => '  <link rel="stylesheet" href="' + u + '">\n').join(''));
   const out = html.replace(/[ \t]*<script\b[^>]*\bsrc="\/bundle-([a-z0-9-]+)\.js[^"]*"[^>]*><\/script>\n?/g, (all, name) => {
     const files = byName.get(name);
     if (!files) return all;
@@ -38,6 +41,7 @@ function expand(html) {
 // on restitue la liste dépliée.
 function expandSw(src) {
   const byName = new Map(BUNDLES.map(([name, files]) => [name, files]));
+  src = src.replace(/'\/bundle-ui\.css(?:\?[^']*)?'/g, CSS_FILES.map(u => "'" + u + "'").join(',\n  '));
   const out = src.replace(/'\/bundle-([a-z0-9-]+)\.js(?:\?[^']*)?'/g, (all, name) => {
     const files = byName.get(name);
     if (!files) return all;

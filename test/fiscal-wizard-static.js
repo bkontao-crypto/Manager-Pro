@@ -1,9 +1,11 @@
 // Contrôles statiques de l'assistant d'activation Fiscalité : npm run test:fiscal-wizard
 const fs = require('fs'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = f => fs.readFileSync(__dirname + '/../' + f, 'utf8');
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 const fiscal = rd('src/fiscal.js'), wiz = rd('src/fiscal_wizard.js'), set = rd('src/fiscal_settings.js'), server = rd('src/server.js'), hr = rd('src/hr.js'),
-  mig = rd('migrations/086_fiscal_wizard.sql'), ui = rd('public/ext-fiscal-wizard.js'), idx = rd('public/index.html');
+  mig = rd('migrations/086_fiscal_wizard.sql'), ui = rd('public/ext-fiscal-wizard.js'), idx = idxHtml();
 
 // 1. Aucun calcul sans activation : toutes les estimations passent par estimateFor → requireActive
 ok(/async function estimateFor[\s\S]{0,300}FS\.requireActive/.test(fiscal), 'estimateFor exige requireActive');

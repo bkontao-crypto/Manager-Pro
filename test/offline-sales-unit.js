@@ -1,6 +1,9 @@
 'use strict';
 // CORR-043 : vente carburant hors ligne — logique serveur pure + module client exécuté (stockage et réseau simulés) + câblage statique.
 const fs = require('fs'); const path = require('path'); const vm = require('vm'); const assert = require('assert');
+// P-03 : vue dépliée de index.html / sw.js (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const rd = f => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
 const { resolveOfflineSale } = require('../src/offline_sale_logic');
 let n = 0; const checks = []; const check = (l, fn) => checks.push([l, fn]);
@@ -67,7 +70,7 @@ check('client : un élément d\'une autre station n\'est jamais envoyé ; un ref
   const store = fakeStore([{ status: 'pending', created_at: 1, path: '/p', body: {}, station: 7 }, { status: 'failed', created_at: 2, path: '/p', body: {}, station: 5 }]);
   await O.flush({ store, station: 5, send: async () => { sent++; return {}; } }); assert.strictEqual(sent, 0);
 });
-const sale = rd('public/ext-sale-shift.js'), fs2 = rd('src/fuelsales.js'), sw = rd('public/sw.js'), idx = rd('public/index.html'), pwa = rd('public/pwa.js'), prop = rd('public/ext-proposals.js');
+const sale = rd('public/ext-sale-shift.js'), fs2 = rd('src/fuelsales.js'), sw = swHtml(), idx = idxHtml(), pwa = rd('public/pwa.js'), prop = rd('public/ext-proposals.js');
 check('câblage : formulaire, schéma serveur, SW, index, badge, écran de file', () => {
   assert.ok((sale.match(/smpFuelSale\(body\)/g) || []).length === 2); assert.ok(!/Po\('\/sales\/fuel'/.test(sale));
   assert.match(fs2, /offline_at: z\.string\(\)\.datetime/); assert.match(fs2, /resolveOfflineSale\(/); assert.match(fs2, /offline_rejected: true/);

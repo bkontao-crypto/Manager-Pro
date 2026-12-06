@@ -4,9 +4,14 @@
  *    flèches ‹ ›) pour aller jusqu'au bout facilement. Le glissement du doigt sur le tableau fonctionne toujours.
  * Aucune dépendance. Ne touche ni aux données ni aux fonctions existantes.
  */
-(function () {
-  'use strict';
-  if (window.__tableFit) return;
+// P-04 (phase 1) : premier fichier converti en MODULE ES.
+// Il n'expose aucune globale et ne consomme rien du reste de l'interface : c'est le candidat
+// idéal pour établir le patron de conversion (import/export explicites, portée de module au
+// lieu d'une IIFE). Les fichiers suivants se convertiront de la même façon, un par un, en
+// commençant par ceux qui n'ont pas de dépendance croisée.
+if (window.__tableFit) {
+  // déjà chargé (double inclusion) : on ne réinstalle rien
+} else {
   window.__tableFit = true;
 
   var HOST_SEL = '.tw,.tw-auto,.dv2-tw,.table-wrap';
@@ -166,4 +171,4 @@
   }
 
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
-})();
+}

@@ -1,4 +1,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const r = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const js = r('public/ext-license-ticker.js'), css = r('public/ext-license-ticker.css');
 let n = 0; const ok = (t, f) => { f(); n++; console.log('OK  ' + t); };
@@ -6,5 +9,5 @@ ok('seuil 15 jours, jamais pour illimité/expirée', () => { assert(/THRESHOLD =
 ok('réservé ADMIN local et GERANT', () => assert(/ME\.role === 'ADMIN' \|\| ME\.role === 'GERANT'/.test(js) && /!ME\.is_global/.test(js)));
 ok('automatique (surveillance + relecture)', () => assert(/setInterval/.test(js) && /REFRESH_MS/.test(js)));
 ok('défilement droite → gauche, tout en haut', () => { assert(/translateX\(-100%\)/.test(css) && /position: fixed; top: 0/.test(css)); });
-ok('chargé par index.html et mis en cache hors ligne', () => { for (const f of ['ext-license-ticker.js?v=1', 'ext-license-ticker.css?v=1']) { assert(r('public/index.html').includes(f)); assert(r('public/sw.js').includes(f)); } });
+ok('chargé par index.html et mis en cache hors ligne', () => { for (const f of ['ext-license-ticker.js', 'ext-license-ticker.css']) { assert(idxHtml().includes(f)); assert(swHtml().includes(f)); } });
 console.log(n + ' tests OK');

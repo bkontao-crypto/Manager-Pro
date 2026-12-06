@@ -16,7 +16,13 @@ check('tous les scripts et feuilles de style locaux de index.html sont pré-char
   const wanted = [...html.matchAll(/<script\b[^>]*\bsrc="(\/[^"/][^"]*)"/g)].map(m => m[1]).filter(u => !u.startsWith('/api/'));
   const missing = wanted.filter(u => !sw.includes(`'${u}'`));
   assert.deepStrictEqual(missing, [], 'non pré-chargés : ' + missing.join(', '));
-  assert.ok(wanted.length > 60, 'au moins 60 scripts attendus');
+  // P-03 : index.html ne cite plus chaque fichier mais deux bundles. Le garde-fou porte donc
+  // sur la COUVERTURE : la liste dépliée doit contenir tous les fichiers d'origine.
+  const expanded = require('./lib/index-html').readSwExpanded();
+  const originals = require('../scripts/build-bundle').BUNDLES.flatMap(([, files]) => files);
+  const uncovered = originals.filter(u => !expanded.includes(`'${u}'`));
+  assert.deepStrictEqual(uncovered, [], "fichiers d'origine non pré-chargés : " + uncovered.join(', '));
+  assert.ok(originals.length > 60, "au moins 60 fichiers d'interface attendus");
 });
 check('aucun fichier référencé n\'est absent de public/', () => assert.deepStrictEqual(collect().missing, []));
 check('l\'API n\'est jamais pré-chargée', () => assert.ok(!/PRECACHE = \[[\s\S]*'\/api\//.test(sw.slice(0, sw.indexOf('PRECACHE:END')))));
@@ -24,7 +30,8 @@ check('un JS modifié change le nom du cache ; un contenu identique le conserve'
   const { list } = collect();
   const base = buildId(list);
   assert.strictEqual(buildId(list), base);
-  const changed = buildId(list, f => Buffer.concat([fs.readFileSync(path.join(__dirname, '../public', f)), f === 'app.js' ? Buffer.from('\n// modif') : Buffer.alloc(0)]));
+  // P-03 : app.js vit désormais dans bundle-app.js — on modifie un fichier de l'interface réel.
+  const changed = buildId(list, f => Buffer.concat([fs.readFileSync(path.join(__dirname, '../public', f)), f === 'bundle-app.js' ? Buffer.from('\n// modif') : Buffer.alloc(0)]));
   assert.notStrictEqual(changed, base);
 });
 check('les anciens caches sont supprimés à l\'activation et l\'API reste hors cache', () => {

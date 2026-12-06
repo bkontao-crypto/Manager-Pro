@@ -1,9 +1,11 @@
 'use strict';
 // Couleurs personnalisables du menu et de l'en-tête : contrôles statiques (sans base de données).
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const fs = require('fs'), assert = require('assert');
 const rd = p => fs.readFileSync(p, 'utf8');
 const srv = rd('src/nav_colors.js'), admin = rd('src/admin.js'), auth = rd('src/auth.js');
-const js = rd('public/ext-nav-colors.js'), idx = rd('public/index.html'), v2 = rd('public/design-v2.css'), rv3 = rd('public/responsive-v3.css'), shell = rd('public/ext-shell.js');
+const js = rd('public/ext-nav-colors.js'), idx = idxHtml(), v2 = rd('public/design-v2.css'), rv3 = rd('public/responsive-v3.css'), shell = rd('public/ext-shell.js');
 let n = 0; const check = (l, f) => { f(); n++; console.log('✔ ' + l); };
 
 check('serveur : schéma partagé, couleur #RRGGBB, trop claire refusée, null = défaut', () => {

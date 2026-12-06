@@ -1,9 +1,11 @@
 'use strict';
 const fs = require('fs');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const assert = require('assert');
 const css = fs.readFileSync('public/performance-motion.css', 'utf8');
-const html = fs.readFileSync('public/index.html', 'utf8');
-const sw = fs.readFileSync('public/sw.js', 'utf8');
+const html = idxHtml();
+const sw = idxHtml.readSwExpanded();
 const core = fs.readFileSync('public/ext-core.js', 'utf8');
 const auth = fs.readFileSync('src/auth.js', 'utf8');
 const ux = fs.readFileSync('public/ext-ux-v2.js', 'utf8');
