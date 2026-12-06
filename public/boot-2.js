@@ -1,0 +1,1 @@
+(function(){try{var h=parseInt(localStorage.getItem('smp-hero-h'),10);var s=document.getElementById('hero-slot');if(s&&h>0&&document.documentElement.dataset.heroPending)s.style.height=h+'px';}catch (e) { console.warn('[catch]', e && e.message); }})();

@@ -59,7 +59,10 @@ const staticGzip = require('./static_gzip');
 app.use(staticGzip.varyHeader());
 app.use(staticGzip.staticGzip(path.join(__dirname, '..', 'public')));
 app.use(express.static(path.join(__dirname, '..', 'public'), {
-  setHeaders(res, filePath) {
+  setHeaders(res, filePath, stat) {
+    // P-02 (phase 1) : même politique de cache que la voie gzip (URL versionnée = cache long).
+    // express.static ne connaît pas l'URL : on la relit sur la requête.
+    try { res.setHeader('Cache-Control', staticGzip.cacheControlFor(res.req)); } catch (_) { console.warn('[catch]', _ && _.message); }
     if (filePath.endsWith('.apk')) {   // application Android téléchargeable (page « A propos »)
       res.setHeader('Content-Type', 'application/vnd.android.package-archive');
       res.setHeader('Content-Disposition', 'attachment; filename="' + path.basename(filePath) + '"');

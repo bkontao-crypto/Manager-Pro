@@ -73,7 +73,7 @@ function staticGzip(root) {
 
     const etag = 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
     res.setHeader('ETag', etag);
-    res.setHeader('Cache-Control', 'public, max-age=0');
+    res.setHeader('Cache-Control', cacheControlFor(req));
     res.setHeader('Vary', 'Accept-Encoding');
     if (req.headers['if-none-match'] === etag) { res.statusCode = 304; return res.end(); }
 
@@ -88,6 +88,18 @@ function staticGzip(root) {
   };
 }
 
+// P-02 (phase 1) : cache long pour les URL portant une empreinte de contenu (?v=<hash>).
+// L'URL change dès que le fichier change (scripts/build-assets.js), donc « immutable » est sûr :
+// le navigateur ne revalide plus, la visite suivante est servie depuis son cache.
+// Sans empreinte (index.html, sw.js, fichiers appelés à la main), on garde « max-age=0 » :
+// une revalidation conditionnelle (ETag) reste nécessaire.
+const VERSIONED = /[?&]v=[0-9a-f]{6,}/i;
+function cacheControlFor(req) {
+  let search = '';
+  try { search = new URL(req.url, 'http://x').search; } catch (_) { search = ''; }
+  return VERSIONED.test(search) ? 'public, max-age=31536000, immutable' : 'public, max-age=0';
+}
+
 // Type MIME texte (charset UTF-8) pour les extensions gérées ici.
 function contentTypeOf(file) {
   const ext = path.extname(file).toLowerCase();
@@ -100,4 +112,4 @@ function contentTypeOf(file) {
   return map[ext] || 'application/octet-stream';
 }
 
-module.exports = { varyHeader, staticGzip, COMPRESSIBLE };
+module.exports = { varyHeader, staticGzip, COMPRESSIBLE, cacheControlFor };

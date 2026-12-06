@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <style id="nav-boot">#nav:not(.nav2){display:none!important}#nav.nav2{transition:none!important}</style>
-  <script>document.documentElement.dataset.heroPending = '1';</script>
+  <script src="/boot-1.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a2a6b">
@@ -44,7 +44,7 @@
     <nav id="nav"></nav>
     <main>
       <div id="hero-slot" aria-hidden="true"></div>
-      <script>(function(){try{var h=parseInt(localStorage.getItem('smp-hero-h'),10);var s=document.getElementById('hero-slot');if(s&&h>0&&document.documentElement.dataset.heroPending)s.style.height=h+'px';}catch(e){}})();</script>
+      <script src="/boot-2.js"></script>
       <header id="app-header">
       <div class="tenant-brand" id="tenant-brand" aria-label="Identité du compte">
         <span class="tenant-brand-mark">S</span><span class="tenant-brand-copy"><b>Station Manager PRO</b><small></small></span>
@@ -81,33 +81,7 @@
 
   <script src="/ext-time24.js"></script>
   <script src="/native-bridge.js?v=2"></script>
-  <script>
-    // Chart.js n'est chargé qu'à la demande (vues qui dessinent un graphique).
-    // whenChart(fn, onFail) : exécute fn une fois Chart disponible ; chartTask(fn, delay) = setTimeout + whenChart.
-    (function () {
-      var pending = null;
-      function load() {
-        if (typeof Chart !== 'undefined') return Promise.resolve();
-        if (!pending) {
-          pending = new Promise(function (ok, ko) {
-            var s = document.createElement('script');
-            s.src = '/vendor/chart.umd.min.js';
-            s.onload = function () { ok(); };
-            s.onerror = function () { pending = null; s.remove(); ko(); };
-            document.head.appendChild(s);
-          });
-        }
-        return pending;
-      }
-      window.whenChart = function (fn, onFail) {
-        if (typeof Chart !== 'undefined') return fn();
-        return load().then(function () { if (typeof Chart !== 'undefined') fn(); }, function () { if (onFail) onFail(); });
-      };
-      window.chartTask = function (fn, delay) {
-        return setTimeout(function () { window.whenChart(fn); }, delay);
-      };
-    })();
-  </script>
+  <script src="/boot-3.js"></script>
   <script src="/i18n.js"></script>
   <script src="/ext-loader.js?v=1"></script>
   <script src="/app.js"></script>
