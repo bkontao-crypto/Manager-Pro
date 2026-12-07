@@ -28,18 +28,16 @@ const htmlPath = path.join(pub, 'index.html');
 
 // Fichiers chargés individuellement : leur position dans le document compte (amorçage avant
 // le rendu, délégation posée avant les handlers, i18n avant les vues, defer volontaire).
+// Les modules ES ne figurent PAS ici : ils sont déclarés dans MODULES ci-dessous, qui est
+// la seule source de vérité pour eux (verify() couvre les deux listes).
 const STANDALONE = [
   '/boot-1.js', '/boot-2.js', '/ext-time24.js', '/native-bridge.js', '/boot-3.js',
-  '/i18n.js', '/ext-loader.js',
-  '/table-fit.js',
-  // Phase 2 : modules ES. Un module ne peut pas être concaténé dans un bundle classique
-  // (ses `export` casseraient le script) : il garde sa propre balise, en type="module".
-  '/responsive-v3.js'
+  '/ext-loader.js'
 ];
 
 // Modules ES chargés en type="module" (différés). Déclarés ici pour que rewriteHtml sache
 // lesquels doivent apparaître dans index.html et que verify() les couvre.
-const MODULES = ['/table-fit.js', '/responsive-v3.js'];
+const MODULES = ['/table-fit.js', '/responsive-v3.js', '/i18n.js'];
 
 // Groupes, dans l'ordre de chargement. Chaque entrée : [nom du bundle, fichiers dans l'ordre].
 const BUNDLES = [
@@ -106,7 +104,7 @@ function scriptsOf(html) {
 
 // Vérifie que la déclaration couvre exactement les scripts de index.html : ni oubli, ni doublon.
 function verify(html) {
-  const declared = [...STANDALONE, ...BUNDLES.flatMap(([, files]) => files)].map(pathOf);
+  const declared = [...STANDALONE, ...MODULES, ...BUNDLES.flatMap(([, files]) => files)].map(pathOf);
   const all = scriptsOf(html).map(pathOf);
   // index.html peut être dans deux états : avant regroupement (chaque fichier cité) ou après
   // (le bundle cité à la place de ses fichiers). Les deux sont valides ; on vérifie que la
@@ -186,6 +184,11 @@ function rewriteHtml(html) {
   const present = new Map();
   for (const m of html.matchAll(moduleTag)) present.set(pathOf(m[1]), m[1]);
   html = html.replace(moduleTag, '');
+  // Un module peut aussi traîner en balise classique (i18n.js l'était avant la phase 3) :
+  // on la retire, sinon rewriteHtml en émettrait une seconde et le fichier serait chargé
+  // deux fois — une fois en script classique, une fois en module.
+  html = html.replace(/[ \t]*<script\b(?![^>]*\btype="module")[^>]*\bsrc="([^"]+)"[^>]*><\/script>\n?/g, (all, url) =>
+    MODULES.includes(pathOf(url)) ? '' : all);
   const tags = MODULES.map(u => {
     const url = present.get(u) || u;             // conserve l'empreinte ?v= déjà posée
     return '  <script type="module" src="' + url + '"></script>\n';
