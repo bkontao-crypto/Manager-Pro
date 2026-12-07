@@ -14,8 +14,9 @@ assert(/if \(k === 'besoin_aide'\) return true;/.test(app), 'canView autorise be
 assert(!help.includes("SUPERADMIN_VIEWS.add('besoin_aide')") && !/SUPERADMIN_VIEWS = new Set\([^)]*besoin_aide/.test(app), 'besoin_aide n\'est pas réservé à la plateforme');
 assert(help.includes("V.besoin_aide = [\"Besoin d'aide\", '*']") && help.includes('VM.besoin_aide') && !/V\.aide\s*=/.test(help), 'vue enregistrée sous besoin_aide (le manuel garde aide)');
 // 3. Menu : entrée pour les clients et pour le superadmin, sous « Mon profil & aide ».
-assert(/keys: \['moi', 'clients', 'onboard', 'aide', 'besoin_aide'\]/.test(shell), 'entrée dans « Mon profil & aide » (clients)');
-assert(/label: 'Mon profil & aide', icon: 'settings', keys: \['besoin_aide'\]/.test(shell), 'entrée dans « Mon profil & aide » (superadmin)');
+// Phase 3 : le libellé porte désormais une labelKey i18n ; on accepte les deux formes.
+assert(/label: 'Mon profil & aide'(, labelKey: '[a-z0-9_]+')?, icon: '🙋', keys: \['moi', 'clients', 'onboard', 'aide', 'besoin_aide'\]/.test(shell), 'entrée dans « Mon profil & aide » (clients)');
+assert(/label: 'Mon profil & aide'(, labelKey: '[a-z0-9_]+')?, icon: 'settings', keys: \['besoin_aide'\]/.test(shell), 'entrée dans « Mon profil & aide » (superadmin)');
 // 4. Superadmin : toutes les cartes de module, avec le bouton Modifier.
 assert(help.includes('(isSuper || canView(k))') && help.includes('const isSuper = !!(ME && ME.is_global)'), 'superadmin voit tous les modules de la vue, droit lu dans la session');
 assert(help.includes("helpEdit('") && help.includes('data.is_superadmin'), 'bouton Modifier réservé au superadmin');

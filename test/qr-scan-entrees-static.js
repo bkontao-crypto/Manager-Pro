@@ -12,7 +12,8 @@ ok('point d’entrée unique openScanSale : vérifie la permission, ouvre le for
   assert.ok(/openScanner\(onScanned\);\s*\};/.test(scan), 'caméra non ouverte directement');
 });
 ok('Ventes : bouton « Vente par scan » dans la barre (permission sale.create)', () => {
-  assert.ok(app.includes('onclick="openScanSale()">📷 Vente par scan</button>'));
+  // Phase 3 : le libellé est traduit via tr('sales_scan', 'Vente par scan').
+  assert.ok(app.includes('onclick="openScanSale()">📷 ${esc(tr(\'sales_scan\', \'Vente par scan\'))}</button>'));
 });
 ok('Quart : bouton « Vente par scan » dans la vue du quart en cours', () => {
   assert.ok(quart.includes('onclick="openScanSale()"'));

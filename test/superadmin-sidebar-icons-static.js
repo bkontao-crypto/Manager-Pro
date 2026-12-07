@@ -4,10 +4,10 @@ const shell = fs.readFileSync('public/ext-shell.js', 'utf8');
 const css = fs.readFileSync('public/ext-shell.css', 'utf8');
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const checks = [
-  ['Superadmin tree has dashboard icon key', /label: 'Tableau de bord', icon: 'dashboard', keys: \['admin'\]/.test(shell)],
-  ['Superadmin tree has clients/licences icon key', /label: 'Clients & licences', icon: 'clients', keys: \['clients', 'packs', 'carte'\]/.test(shell)],
-  ['Superadmin tree has finance icon key', /label: 'Finance & rapports', icon: 'finance', keys: \['pfin'\]/.test(shell)],
-  ['Superadmin tree has administration icon key', /label: 'Administration', icon: 'settings', keys: \['roles', 'homeadmin', 'accesskeys'\]/.test(shell)],
+  ['Superadmin tree has dashboard icon key', /label: 'Tableau de bord'(, labelKey: '[a-z0-9_]+')?, icon: 'dashboard', keys: \['admin'\]/.test(shell)],
+  ['Superadmin tree has clients/licences icon key', /label: 'Clients & licences'(, labelKey: '[a-z0-9_]+')?, icon: 'clients', keys: \['clients', 'packs', 'carte'\]/.test(shell)],
+  ['Superadmin tree has finance icon key', /label: 'Finance & rapports'(, labelKey: '[a-z0-9_]+')?, icon: 'finance', keys: \['pfin'\]/.test(shell)],
+  ['Superadmin tree has administration icon key', /label: 'Administration'(, labelKey: '[a-z0-9_]+')?, icon: 'settings', keys: \['roles', 'homeadmin', 'accesskeys'\]/.test(shell)],
   ['Leaf SVG icons cover all Superadmin views', ['admin','clients','packs','pfin','roles','homeadmin','accesskeys'].every(k => shell.includes(`${k}: '`))],
   ['SVG markup is accessible/decorative', /aria-hidden="true" focusable="false"/.test(shell)],
   ['SVG stroke follows current text color', /stroke: currentColor/.test(css)],
