@@ -31,8 +31,15 @@ const htmlPath = path.join(pub, 'index.html');
 const STANDALONE = [
   '/boot-1.js', '/boot-2.js', '/ext-time24.js', '/native-bridge.js', '/boot-3.js',
   '/i18n.js', '/ext-loader.js',
-  '/table-fit.js'
+  '/table-fit.js',
+  // Phase 2 : modules ES. Un module ne peut pas être concaténé dans un bundle classique
+  // (ses `export` casseraient le script) : il garde sa propre balise, en type="module".
+  '/responsive-v3.js'
 ];
+
+// Modules ES chargés en type="module" (différés). Déclarés ici pour que rewriteHtml sache
+// lesquels doivent apparaître dans index.html et que verify() les couvre.
+const MODULES = ['/table-fit.js', '/responsive-v3.js'];
 
 // Groupes, dans l'ordre de chargement. Chaque entrée : [nom du bundle, fichiers dans l'ordre].
 const BUNDLES = [
@@ -60,7 +67,7 @@ const BUNDLES = [
     '/ext-sale-shift.js', '/ext-stock-reports.js', '/ext-alert-config.js',
     '/ext-tanks.js', '/ext-fleet.js', '/ext-notif-rules.js', '/ext-fiscal.js',
     '/ext-fiscal-wizard.js', '/ext-fiscal-admin.js', '/ext-proposals.js', '/ext-shell.js',
-    '/ext-nav-colors.js', '/responsive-v3.js', '/ext-aggregates.js',
+    '/ext-nav-colors.js', '/ext-aggregates.js',
     '/ext-dash-range.js', '/ext-design.js', '/ext-direction.js',
     '/ext-pilotage-pdf.js', '/ext-export-all.js', '/ext-form-drafts.js',
     '/home-core.js', '/ext-home.js', '/home-editor.js', '/ext-teamroles.js',
@@ -116,7 +123,9 @@ function verify(html) {
     if (!fs.existsSync(fileOf(u))) problems.push('fichier absent : ' + u);
   }
   for (const u of inHtml) if (!seen.has(u)) problems.push('non déclaré (serait perdu) : ' + u);
-  for (const u of declared) if (!covered.has(u)) problems.push('déclaré mais absent de index.html : ' + u);
+  // Phase 2 : un module ES peut manquer dans index.html — rewriteHtml l'y ajoute. On ne
+  // l'exige donc pas ici, mais on vérifie qu'il existe bien sur le disque (boucle ci-dessus).
+  for (const u of declared) if (!covered.has(u) && !MODULES.includes(u)) problems.push('déclaré mais absent de index.html : ' + u);
   // Feuilles de style : même exigence de couverture exacte.
   const cssInHtml = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(\/[^"]+)"/g)].map(m => pathOf(m[1])).filter(u => !u.startsWith('/api/'));
   const cssBundled = cssInHtml.includes('/bundle-' + CSS_BUNDLE + '.css');
@@ -161,7 +170,7 @@ function rewriteHtml(html) {
   const bundleOf = new Map();
   for (const [name, files] of BUNDLES) for (const u of files) bundleOf.set(pathOf(u), name);
   const emitted = new Set();
-  return html.replace(/[ \t]*<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>\n?/g, (all, url) => {
+  html = html.replace(/[ \t]*<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>\n?/g, (all, url) => {
     const name = bundleOf.get(pathOf(url));
     if (!name) return all;                       // autonome : inchangé
     if (emitted.has(name)) return '';            // déjà émis à la première occurrence
@@ -169,6 +178,26 @@ function rewriteHtml(html) {
     const q = url.includes('?') ? url.slice(url.indexOf('?')) : '';
     return '  <script src="/bundle-' + name + '.js' + q + '"></script>\n';
   });
+  // Phase 2 : les modules ES gardent une balise propre, en type="module". Un module est
+  // différé par le navigateur : il s'exécute après l'analyse du document, donc après tous les
+  // scripts classiques. On retire les balises existantes puis on les réémet dans l'ordre de
+  // MODULES, juste après le dernier bundle : l'ordre est ainsi déterministe et idempotent.
+  const moduleTag = /[ \t]*<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"[^>]*><\/script>\n?/g;
+  const present = new Map();
+  for (const m of html.matchAll(moduleTag)) present.set(pathOf(m[1]), m[1]);
+  html = html.replace(moduleTag, '');
+  const tags = MODULES.map(u => {
+    const url = present.get(u) || u;             // conserve l'empreinte ?v= déjà posée
+    return '  <script type="module" src="' + url + '"></script>\n';
+  }).join('');
+  const last = [...html.matchAll(/[ \t]*<script\b[^>]*\bsrc="\/bundle-[^"]+"[^>]*><\/script>\n?/g)].pop();
+  if (last) {
+    const at = last.index + last[0].length;
+    html = html.slice(0, at) + tags + html.slice(at);
+  } else {
+    html = html.replace('</body>', tags + '</body>');
+  }
+  return html;
 }
 
 function main() {
@@ -199,6 +228,6 @@ function main() {
   console.log('bundles générés : ' + Object.keys(bundles).join(', ') + ' — scripts dans index.html : ' + before + ' → ' + after);
 }
 
-module.exports = { BUNDLES, STANDALONE, CSS_FILES, CSS_BUNDLE, build, rewriteHtml, verify, scriptsOf, htmlPath };
+module.exports = { BUNDLES, STANDALONE, MODULES, CSS_FILES, CSS_BUNDLE, build, rewriteHtml, verify, scriptsOf, htmlPath };
 
 if (require.main === module) main();
