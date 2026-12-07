@@ -17816,9 +17816,12 @@ window.resetClientData = async function(id) {
   // 'packs' est réservé à l'administrateur principal (la vue le vérifie aussi) : on ne l'affiche pas aux autres
 const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V[k][1])) && !(k === 'packs' && !(ME && ME.is_global));
 
+  // Phase 3 : libellé traduit si le module i18n est chargé, sinon libellé français d'origine.
+  const labelOf = k => (typeof navLabel === 'function' ? navLabel(k) : (V[k] ? V[k][0] : k));
+
   function link(k, on, used) {
     used.add(k);
-    return `<a class="nav-link${k === on ? ' on' : ''}" role="menuitem" tabindex="0" data-go="${k}" data-tip="${esc(V[k][0])}"><span class="ico">${ico(k)}</span><span class="nav-label">${esc(V[k][0])}</span></a>`;
+    return `<a class="nav-link${k === on ? ' on' : ''}" role="menuitem" tabindex="0" data-go="${k}" data-tip="${esc(labelOf(k))}"><span class="ico">${ico(k)}</span><span class="nav-label">${esc(labelOf(k))}</span></a>`;
   }
   // Retourne { html, active } ou null si rien de visible
   function node(g, on, used, level) {
@@ -17935,7 +17938,7 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
   if (typeof VM === 'object') VM.secthub = async function () {
     const label = (typeof arg === 'string' && arg) || 'Rubrique';
     const ttl = document.getElementById('ttl'); if (ttl) ttl.textContent = label;
-    const cards = sectionPages(label).map(k => `<button type="button" class="sec-hub-card" onclick="go('${k}')"><span class="sec-hub-ico">${ico(k)}</span><b>${esc(V[k][0])}</b></button>`).join('');
+    const cards = sectionPages(label).map(k => `<button type="button" class="sec-hub-card" onclick="go('${k}')"><span class="sec-hub-ico">${ico(k)}</span><b>${esc(labelOf(k))}</b></button>`).join('');
     return `<style>
       .sec-hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:14px}
       .sec-hub-card{display:flex;align-items:center;gap:10px;text-align:left;padding:14px;border-radius:14px;border:1px solid var(--bd);background:var(--c,#fff);cursor:pointer;font:inherit;color:inherit}

@@ -145,6 +145,19 @@ const skeleton = (type = 'page') => {
 };
 
 try { if (typeof I18N !== 'undefined') { document.documentElement.lang = I18N.getLang() === 'en' ? 'en' : 'fr'; const lb = document.getElementById('lang-toggle'); if (lb) lb.textContent = I18N.getLang() === 'fr' ? 'EN' : 'FR'; } } catch (e) {}
+/* Phase 3 (universalité) : re-rendu au changement de langue.
+   i18n.js est un module différé : il ne connaît ni `cur` ni `go`, il émet `langchange`.
+   C'est ici, dans le script classique qui possède l'état de navigation, qu'on re-rend.
+   Avant la phase 3, setLang() testait `global.cur` — toujours undefined, car `cur` est un
+   `let` de ce fichier — et la page ne se mettait jamais à jour. */
+window.addEventListener('langchange', e => {
+  const initial = !!(e && e.detail && e.detail.initial);
+  // Au chargement du module, l'interface n'est pas encore construite : rien à re-rendre.
+  if (initial || !ME) return;
+  try {
+    if (typeof cur === 'string' && typeof go === 'function') go(cur, arg);
+  } catch (_) {}
+});
 const theme = async () => {
   // Délègue à la bascule jour/nuit unifiée (bouton haut de page + menu profil)
   if (typeof window.toggleDayNight === 'function') return window.toggleDayNight();
@@ -248,6 +261,18 @@ function form(t, fs, v, ok, extra = '') {
   $('#ok').onclick = async () => { const b = $('#ok'); b.disabled = true; try { const d = {}; for (const [k, , ty] of fs) { const x = $('#f_' + k).value; d[k] = ty == 'number' ? (parseFloat(x) || 0) : x; } await ok(d); } catch (e) { toast(errMsg(e)); } b.disabled = false; };
 }
 const V = { dash: ['Tableau de bord', 'report.view|finance.view'], quart: ['Quarts de service', 'shift.open|shift.close|report.view|shift.report.own|sale.create'], ventes: ['Ventes', 'sale.create'], prod: ['Produits et stock', 'stock.adjust|price.edit|sale.create|report.view'], pompes: ['Pompes et compteurs', 'settings.edit|shift.open'], cli: ['Clients', 'customer.view|sale.create'], four: ['Fournisseurs et achats', 'supplier.view|purchase.manage|purchase.pay|stock.adjust'], achats: ['Achats', 'supplier.view|purchase.manage|purchase.pay|stock.adjust'], vendeurs: ['Vendeurs & commissions', 'commission.own|commission.manage|report.view|hr.view|settings.edit|sale.create'], stations: ['Mes stations', 'settings.edit|user.manage|report.view'], emp: ['Employés', 'settings.edit|hr.view|hr.manage|hr.employee.view'], caisse: ['Caisse et dépenses', 'cash.manage|finance.view|expense.create'], alert: ['Alertes', 'settings.edit|user.manage'], audit: ["Journal d'audit", 'audit.view'], param: ['Utilisateurs', 'user.manage'] };
+/* Phase 3 (universalité) : libellé traduit d'une vue.
+   Le module i18n est différé (type="module") : au moment où ce script s'exécute, `window.t`
+   n'existe pas encore. On retombe alors sur le libellé français de V, qui est la valeur
+   d'origine — aucun écran ne change. Une fois le module chargé, il émet `langchange` et
+   l'interface se re-rend avec les libellés traduits. */
+const NAV_I18N = { dash: 'nav_dashboard', quart: 'nav_shifts', ventes: 'nav_sales', prod: 'nav_stock', pompes: 'nav_pumps', cli: 'nav_customers', four: 'nav_suppliers', achats: 'nav_purchases', vendeurs: 'nav_sellers', stations: 'nav_stations', emp: 'nav_employees', caisse: 'nav_cash', alert: 'nav_alerts', audit: 'nav_audit', param: 'nav_users' };
+const navLabel = k => {
+  const fr = (V[k] && V[k][0]) || k;
+  const key = NAV_I18N[k];
+  if (!key || typeof window.t !== 'function') return fr;
+  try { return window.t(key) || fr; } catch (_) { return fr; }
+};
 const featTruthy = (v) => v === true || v === 'true' || v === 1 || v === '1';
 const featOff = (v) => v === false || v === 'false' || v === 0 || v === '0';
 const contractAllowsView = k => {
@@ -1055,19 +1080,19 @@ async function go(k, a) {
     // Toujours filtrer via canView (respecte SUPERADMIN_VIEWS / GLOBAL_ONLY_VIEWS)
     const items = Object.keys(V).filter(x => canView(x));
     $('#nav').innerHTML = '<h1><span class="logo" data-brand="mark">' + brandMarkInner() + '</span><span data-brand="name">' + esc(brandName()) + '</span></h1>' +
-      items.map(x => `<a class="${x == on ? 'on' : ''}" onclick="go('${x}')"><span class="ico">${NAV_ICONS[x] || '•'}</span><span class="nav-label">${V[x][0]}</span></a>`).join('');
+      items.map(x => `<a class="${x == on ? 'on' : ''}" onclick="go('${x}')"><span class="ico">${NAV_ICONS[x] || '•'}</span><span class="nav-label">${esc(navLabel(x))}</span></a>`).join('');
   }
   // Bottom nav mobile
   const bn = $('#bottom-nav');
   if (bn) {
     bn.innerHTML = (ME?.is_global ? ['admin', 'clients', 'pfin'] : BOTTOM_KEYS).filter(x => canView(x)).map(x =>
-      `<a class="${x == on ? 'on' : ''}" onclick="go('${x}')"><span class="ico">${NAV_ICONS[x] || '•'}</span>${V[x][0].split(' ')[0]}</a>`
+      `<a class="${x == on ? 'on' : ''}" onclick="go('${x}')"><span class="ico">${NAV_ICONS[x] || '•'}</span>${esc(navLabel(x).split(' ')[0])}</a>`
     ).join('');
     // Accueil pompiste sur téléphone : l'onglet « Accueil » ramène à l'écran d'accueil (maquette du 2026-12-05).
     if (window.isPompisteMobile && window.isPompisteMobile() && typeof VM.pompiste === 'function')
       bn.innerHTML = `<a class="${on == 'pompiste' ? 'on' : ''}" onclick="go('pompiste')"><span class="ico">🏠</span>Accueil</a>` + bn.innerHTML;
   }
-  $('#ttl').textContent = (V[k] || [TITLES[k] || 'Rapport de quart'])[0];
+  $('#ttl').textContent = (V[k] ? navLabel(k) : (TITLES[k] || 'Rapport de quart'));
   $('#pg').innerHTML = skeleton();
   try {
     // Sous-vues (clot, rapq, empf…) absentes de V mais présentes dans VM + NAVOF/TITLES.
