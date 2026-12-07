@@ -1,6 +1,9 @@
 'use strict';
 // Superadmin : score de santé, relances de licence (30/15/7 j), comparaison anonymisée, journal d'erreurs. Base simulée.
 const assert = require('assert'), Module = require('module'), fs = require('fs');
+// P-03 : vue dépliée de index.html / sw.js (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 let n = 0; const check = async (l, f) => { await f(); n++; console.log('✓ ' + l); };
 const { healthScore } = require('../src/client_health'); const { dueBand, reminderText } = require('../src/license_reminders');
 
@@ -74,7 +77,7 @@ const call = async (key, req = {}) => { let out; await routes[key]({ query: {}, 
   await check('branchements : routeur, planificateur, journal serveur, capture écran, bouton Renouveler, onglets', () => {
     const rd = f => fs.readFileSync(f, 'utf8');
     assert.match(rd('src/server.js'), /platform_insights'\)\.r/); assert.match(rd('src/server.js'), /platform_insights'\)\.startScheduler/);
-    assert.match(rd('src/core.js'), /logError/); assert.match(rd('public/index.html'), /ext-platform-insights\.js/);
+    assert.match(rd('src/core.js'), /logError/); assert.match(idxHtml(), /ext-platform-insights\.js/);
     assert.match(rd('public/app.js'), /licence_expiration[^\n]*requestRenewal/); assert.match(rd('public/ext-p12.js'), /pilotage/);
     assert.match(rd('migrations/112_platform_insights.sql'), /error_log/);
   });

@@ -48,3 +48,12 @@ html body .bn-seg button.on { background: var(--p) !important; color: var(--on-p
    Pas de repli temporisé : l'en-tête reste masqué tant que le bandeau n'est pas posé (décision du 19 novembre).
    Marqueur posé par index.html et ext-banner.js. Règle placée ici (et non dans ext-skin-pro.css) pour valoir aussi avec le design précédent. */
 html[data-hero-pending] #app-header { display: none; }
+
+/* P-01 (phase 1) — hauteur RÉSERVÉE de l'emplacement du bandeau.
+   Avant : #hero-slot n'avait aucune hauteur ; au premier chargement (aucune hauteur mémorisée),
+   le bandeau apparaissait d'un coup et poussait tout le contenu vers le bas (CLS 0,445).
+   Maintenant l'emplacement occupe dès le premier rendu la hauteur du bandeau « haut de page »,
+   avec les mêmes marges négatives que .hero.hero-top : le remplacement ne décale plus rien. */
+#hero-slot { min-height: clamp(150px, 15vw, 210px); margin: 0 -24px; }
+@media (max-width: 860px) { #hero-slot { margin: 0 -14px; } }
+@media (max-width: 700px) { #hero-slot { min-height: 170px; } }

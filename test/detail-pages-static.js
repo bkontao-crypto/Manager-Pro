@@ -4,7 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const app = read('public/index.html');
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const app = idxHtml();
 const ui = read('public/ext-detail-pages.js');
 const branding = read('src/branding.js');
 const catalog = read('src/catalog.js');

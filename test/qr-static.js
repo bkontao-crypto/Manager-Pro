@@ -1,11 +1,15 @@
 'use strict';
 // Scan QR : contrôles STATIQUES du câblage (routes, droits, intégration à la vente, migration, interface, hors ligne, journaux). Ils lisent le code ; ils ne
 // l'exécutent pas : l'exécution réelle est dans qr-logic-unit.js, qr-db-scenarios.js (PostgreSQL) et scripts/dev/verify-qr-scanner-browser.py.
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const R = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 let ok = 0, ko = 0; const t = (n, f) => { try { f(); ok++; console.log('✓ ' + n); } catch (e) { ko++; console.log('✗ ' + n + '\n   ' + e.message.split('\n')[0]); } };
-const qrc = R('src/qr_codes.js'), fs_ = R('src/fuelsales.js'), mig = R('migrations/124_qr_codes_scan_pompes.sql'), ui = R('public/ext-qr-scan.js'), idx = R('public/index.html'), off = R('public/ext-offline-sales.js');
+const qrc = R('src/qr_codes.js'), fs_ = R('src/fuelsales.js'), mig = R('migrations/124_qr_codes_scan_pompes.sql'), ui = R('public/ext-qr-scan.js'), idx = idxHtml(), off = R('public/ext-offline-sales.js');
 
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
 t('Toutes les routes du cahier existent, une seule fois', () => {
   for (const re of [/r\.get\('\/qr-codes'/, /r\.post\('\/pumps\/:pumpId\/qr-code'/, /r\.post\('\/qr-codes\/bulk'/, /r\.patch\('\/qr-codes\/:id\/revoke'/, /r\.post\('\/qr-codes\/:id\/regenerate'/, /r\.get\('\/qr-codes\/sheet\.pdf'/, /r\.get\('\/qr-codes\/history'/, /r\.get\('\/qr-codes\/:id\/label\.pdf'/, /r\.post\('\/sales\/scan-pump'/])
     assert.strictEqual((qrc.match(new RegExp(re.source, 'g')) || []).length, 1, String(re));
@@ -58,7 +62,7 @@ t('Interface : messages CAMERA_DENIED et NETWORK_ERROR conformes au cahier', () 
 t('Hors ligne : une vente par scan n’est jamais mise en file (fail closed)', () => assert.ok(/canQueue = !body\.fleet_card && !body\.qr_scan_id/.test(off)));
 t('Scripts enregistrés : décodeur avant l’interface, tous deux dans index.html et dans le service worker', () => {
   assert.ok(idx.indexOf('/qr-decoder.js') > 0 && idx.indexOf('/qr-decoder.js') < idx.indexOf('/ext-qr-scan.js') && idx.indexOf('/ext-qr-scan.js') > idx.indexOf('/ext-offline-sales.js'));
-  const sw = R('public/sw.js'); assert.ok(sw.includes("'/ext-qr-scan.js") && sw.includes("'/qr-decoder.js"));
+  const sw = swHtml(); assert.ok(sw.includes("'/ext-qr-scan.js") && sw.includes("'/qr-decoder.js"));
 });
 t('Vue « Gestion des QR Codes » : droit qr.manage, menu « Quarts & pompes », module pompes', () => {
   assert.ok(/V\.qrcodes = \['Gestion des QR Codes', 'qr\.manage'\]/.test(ui)); assert.ok(/'histcompteurs', 'qrcodes'/.test(R('public/ext-shell.js'))); assert.ok(/k === 'qrcodes'/.test(R('public/app.js')));
@@ -98,7 +102,7 @@ t('Chargement long : le squelette affiche, après 6 s, un message et un bouton R
   assert.ok(/\.sk-wait \{[^}]*animation: sk-wait-in \.3s ease 6s forwards !important/.test(R('public/app.css')));
 });
 t('Icône d’actualisation : chargeur affiché tant que la page n’est pas reprise, chargé avant app.js', () => {
-  const h = R('public/index.html'), l = R('public/ext-loader.js');
+  const h = idxHtml(), l = R('public/ext-loader.js');
   assert.ok(h.indexOf('/ext-loader.js') !== -1 && h.indexOf('/ext-loader.js') < h.indexOf('/app.js"'));
   assert.ok(/smp-tk/.test(l) && /Actualisation en cours/.test(l) && /el\.remove\(\)/.test(l) && /login-shell/.test(l));
   assert.ok(/#smp-loader \.smp-ld-ring::before \{[^}]*smp-ld-spin/.test(R('public/app.css')));

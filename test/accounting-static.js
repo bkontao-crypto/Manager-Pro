@@ -1,11 +1,14 @@
 // Contrôles statiques du module Comptabilité : câblage contrat Superadmin, serveur, menu, isolation par station.
 const fs = require('fs');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const assert = require('assert');
 const rd = p => fs.readFileSync(__dirname + '/../' + p, 'utf8');
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
 const server = rd('src/server.js'), contracts = rd('src/contracts.js'), premium = rd('src/premium.js'), acc = rd('src/accounting.js');
-const extC = rd('public/ext-contracts.js'), app = rd('public/app.js'), shell = rd('public/ext-shell.js'), idx = rd('public/index.html'), sw = rd('public/sw.js'), mig = rd('migrations/079_comptabilite.sql');
+const extC = rd('public/ext-contracts.js'), app = rd('public/app.js'), shell = rd('public/ext-shell.js'), idx = idxHtml(), sw = swHtml(), mig = rd('migrations/079_comptabilite.sql');
 
 // Serveur : route montée + accès conditionné au contrat
 ok(/require\('\.\/accounting'\)/.test(server), 'routeur comptabilité non monté');

@@ -1,11 +1,15 @@
 'use strict';
 // Onglet « A propos de Manager PRO » : contrôles statiques + logique pure + rendu côté navigateur simulé (aucune base requise).
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const fs = require('fs'), assert = require('assert'), vm = require('vm');
 const rd = p => fs.readFileSync(p, 'utf8');
 const About = require('../src/about_logic.js');
-const srv = rd('src/server.js'), page = rd('src/about_page.js'), shell = rd('public/ext-shell.js'), idx = rd('public/index.html'), js = rd('public/ext-about.js'), sw = rd('public/sw.js');
+const srv = rd('src/server.js'), page = rd('src/about_page.js'), shell = rd('public/ext-shell.js'), idx = idxHtml(), js = rd('public/ext-about.js'), sw = swHtml();
 let n = 0; const check = (l, f) => { f(); n++; console.log('✔ ' + l); };
 
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
 check('serveur : lecture ouverte à tout compte connecté (/me/about), écriture réservée au Super Admin', () => {
   assert.match(srv, /require\('\.\/about_page'\)\.r/);
   assert.match(page, /r\.get\('\/me\/about'/);

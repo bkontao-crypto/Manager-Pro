@@ -1,6 +1,9 @@
 'use strict';
 // Compléments gérant : résumé hebdomadaire (lundi, une fois, texte), justificatifs photo (auteur, type, taille). Base simulée.
 const assert = require('assert'), Module = require('module'), fs = require('fs');
+// P-03 : vue dépliée de index.html / sw.js (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 let n = 0; const check = async (l, f) => { await f(); n++; console.log('✓ ' + l); };
 const queries = []; let handler = () => ({ rows: [], rowCount: 0 });
 const pool = { query: async (sql, p) => { queries.push({ sql, p }); return handler(sql, p); } };
@@ -67,7 +70,7 @@ const X = require('../src/manager_extras'); Module._load = orig;
   await check('branchements : serveur, planificateur, prompt après dépense, bandeau hors-ligne', () => {
     const rd = f => fs.readFileSync(f, 'utf8');
     assert.match(rd('src/server.js'), /manager_extras'\)\.r/); assert.match(rd('src/server.js'), /manager_extras'\)\.startScheduler/);
-    assert.match(rd('public/app.js'), /askExpenseReceipt\(ex\.id\)/); assert.match(rd('public/index.html'), /ext-manager-extras\.js/);
+    assert.match(rd('public/app.js'), /askExpenseReceipt\(ex\.id\)/); assert.match(idxHtml(), /ext-manager-extras\.js/);
     assert.match(rd('public/pwa.js'), /Hors connexion/); assert.match(rd('migrations/113_expense_receipts_weekly.sql'), /expense_receipts/);
   });
   console.log(`\n${n} contrôles réussis.`);

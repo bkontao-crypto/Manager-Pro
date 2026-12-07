@@ -1,7 +1,11 @@
 'use strict';
 // Bandeau d'accueil personnalisable : base, route, interface, contrôle de lisibilité, cache hors ligne.
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const fs = require('fs'), assert = require('assert');
 const r = f => fs.readFileSync(f, 'utf8'); let n = 0; const ok = (t, f) => { f(); n++; };
+// P-03 : vue depliee de index.html (les bundles sont remplaces par leurs fichiers).
 ok('migration 099', () => { const m = r('migrations/099_station_banner_style.sql'); for (const c of ['banner_title', 'banner_style', 'banner_legibility', 'banner_checked_at']) assert(m.includes('ADD COLUMN IF NOT EXISTS ' + c)); });
 ok('route /station-banner protégée et validée', () => { const a = r('src/admin.js'); const i = a.indexOf("r.put('/station-banner'"); assert(i > 0); const b = a.slice(i, i + 1800); assert(/appearance\.manage/.test(b.slice(0, 300)) && !/settings\.edit/.test(b.slice(0, 300))); assert(/audit\(/.test(b)); assert(/WHERE id = \$1/.test(b), 'filtre station'); assert(/z\.enum\(\['ok', 'warn'\]\)/.test(a)); assert(/\.strict\(\)/.test(a.slice(a.indexOf('bannerStyleSchema'), i))); });
 ok('le serveur refuse un nom illisible', () => assert(/b\.legibility === 'warn'\) throw new HttpError\(422/.test(r('src/admin.js'))));
@@ -9,7 +13,7 @@ ok('suppression de la photo réinitialise la lisibilité', () => assert(/banner_
 ok('appearance expose titre/style/lisibilité', () => assert(/s\.banner_title, s\.banner_style, s\.banner_legibility/.test(r('src/admin.js'))));
 ok('interface', () => { const j = r('public/ext-banner.js'); for (const k of ['openBannerDialog', 'ratioFor', 'optimize', 'Corrigez la lisibilité pour enregistrer', 'risque d’être illisible', "legibility: legib"]) assert(j.includes(k), k); assert(/MIN = 4\.5/.test(j)); assert(!/innerHTML\s*=\s*[^;]*\bo\.name(?!\s*\))/.test(j.replace(/E\(o\.name\)/g, '')), 'nom échappé'); });
 ok('nom et slogan échappés', () => assert(/E\(o\.name\)/.test(r('public/ext-banner.js')) && /E\(o\.slogan/.test(r('public/ext-banner.js'))));
-ok('chargement + cache hors ligne', () => { const h = r('public/index.html'), w = r('public/sw.js'); for (const f of ['ext-banner.css?v=1', 'ext-banner.js?v=5']) { assert(h.includes(f), f); assert(w.includes(f), f); } });
+ok('chargement + cache hors ligne', () => { const h = idxHtml(), w = swHtml(); for (const f of ['ext-banner.css', 'ext-banner.js']) { assert(h.includes(f), f); assert(w.includes(f), f); } });
 ok('paramètres : bouton Personnaliser le bandeau', () => assert(/openBannerDialog\(\)/.test(r('public/ext-fin.js'))));
 ok('bandeau : modifiable seulement dans Paramètres → Apparence', () => {
   const j = r('public/ext-banner.js'), f = r('public/ext-fin.js'), a = r('src/admin.js');

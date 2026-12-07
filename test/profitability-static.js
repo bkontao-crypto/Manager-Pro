@@ -1,7 +1,9 @@
 // Contrôles statiques : agrégat marge / résultat, rapport client, liens Fiscalité ↔ RH ↔ ventes.
 const fs = require('fs'), path = require('path');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
-const P = rd('src/profitability.js'), F = rd('src/fiscal.js'), R = rd('src/reports.js'), S = rd('src/server.js'), UI = rd('public/ext-profit.js'), IDX = rd('public/index.html');
+const P = rd('src/profitability.js'), F = rd('src/fiscal.js'), R = rd('src/reports.js'), S = rd('src/server.js'), UI = rd('public/ext-profit.js'), IDX = idxHtml();
 const checks = [
   ['route rapport client', /r\.get\('\/reports\/client-profit', need\('report\.view', 'finance\.view'\)/.test(P)],
   ['routeur monté', /require\('\.\/profitability'\)\.r/.test(S)],

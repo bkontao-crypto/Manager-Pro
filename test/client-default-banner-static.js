@@ -1,6 +1,9 @@
 'use strict';
 // Bandeau par défaut personnalisé par client (Super Admin) : routes, isolation, limite de poids, interface, repli.
 const fs = require('fs'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const r = f => fs.readFileSync(f, 'utf8'); let n = 0; const ok = (t, f) => { f(); n++; };
 const b = r('src/branding.js'), ui = r('public/ext-detail-pages.js'), j = r('public/ext-banner.js');
 ok('routes Super Admin uniquement', () => { for (const m of ["admin.get('/admin/clients/:id/default-banner', clientAdAdmin", "admin.get('/admin/clients/:id/default-banner/image', clientAdAdmin", "admin.put('/admin/clients/:id/default-banner', clientAdAdmin", "admin.delete('/admin/clients/:id/default-banner', clientAdAdmin"]) assert(b.includes(m), m); });
@@ -11,5 +14,5 @@ ok('lecture client : uniquement son propre client, 404 sinon', () => { const i =
 ok('l’ancienne image est supprimée au remplacement', () => assert(/old\.path !== rel\) \{ try \{ await files\.remove\(old\.path\)/.test(b)));
 ok('bandeau : repli sur l’image Manager PRO', () => { assert(/\/api\/me\/default-banner/.test(j) && /return DEFAULT_IMG/.test(j) && /\.catch\(function \(\) \{ return DEFAULT_IMG; \}\)/.test(j)); assert(/var shown = url \|\| await defaultUrl\(\)/.test(j)); });
 ok('interface : onglet, recadrage 3:1, compression WebP, aperçu', () => { for (const k of ["['banner','Bandeau par défaut']", 'renderClientBannerEditor', 'clientBannerPick', 'clientBannerRemove', "'image/webp'", 'BN_TARGET = 150 * 1024', 'BN_MAX = 400 * 1024', 'Poids final']) assert(ui.includes(k), k); });
-ok('chargement versionné et pré-chargé hors ligne', () => { assert(r('public/index.html').includes('ext-banner.js?v=5') && r('public/sw.js').includes('ext-banner.js?v=5')); });
+ok('chargement versionné et pré-chargé hors ligne', () => { assert(idxHtml().includes('ext-banner.js') && swHtml().includes('ext-banner.js')); });
 console.log(n + ' contrôles OK');

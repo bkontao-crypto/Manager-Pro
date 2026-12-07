@@ -1,8 +1,10 @@
 'use strict';
 // CORR-038/039 : écran des cuves, canaux d'alerte, type d'alerte tank_variance, migration 094 — cohérence serveur/écran/migrations.
 const fs = require('fs'); const path = require('path'); const assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = f => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
-const ui = rd('public/ext-tanks.js'), idx = rd('public/index.html'), shell = rd('public/ext-shell.js'), cfgUi = rd('public/ext-alert-config.js');
+const ui = rd('public/ext-tanks.js'), idx = idxHtml(), shell = rd('public/ext-shell.js'), cfgUi = rd('public/ext-alert-config.js');
 const msg = rd('src/messaging.js'), tanks = rd('src/tanks.js'), mig = rd('migrations/094_alert_channels.sql'), nr = rd('src/notification_rules.js'), env = rd('.env.example');
 let n = 0; const check = (l, fn) => { fn(); n++; console.log('✓ ' + l); };
 check('écran cuves : script chargé, vue déclarée, présent dans le menu Exploitation', () => {

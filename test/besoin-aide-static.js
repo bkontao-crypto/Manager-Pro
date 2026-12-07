@@ -1,8 +1,10 @@
 'use strict';
 // Besoin d'aide : entrée « Mon profil & aide » (clients et superadmin), vue en cartes par module, édition superadmin.
 const fs = require('fs'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
 const rd = p => fs.readFileSync(p, 'utf8');
-const idx = rd('public/index.html'), help = rd('public/ext-help.js'), app = rd('public/app.js'), shell = rd('public/ext-shell.js');
+const idx = idxHtml(), help = rd('public/ext-help.js'), app = rd('public/app.js'), shell = rd('public/ext-shell.js');
 const srv = rd('src/server.js'), route = rd('src/help_guides.js'), mig = rd('migrations/120_help_guides.sql');
 
 // 1. Raccourci permanent en haut à droite : dans la bannière (#hero) ou la barre d'en-tête, réinséré à chaque rendu.

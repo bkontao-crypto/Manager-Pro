@@ -1,6 +1,9 @@
 'use strict';
 // CORR-044 : brouillon de relevé de clôture hors ligne — module client exécuté avec DOM et localStorage simulés + câblage statique.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+// P-03 : vue dépliée de index.html / sw.js (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const rd = f => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
 function env() {
   const store = {}, els = {}; const toasts = [];
@@ -36,6 +39,6 @@ checks.push(['formulaire hors ligne : quart mémorisé requis, champs aux mêmes
 }]);
 checks.push(['câblage : app.js, index, SW', () => {
   const a = rd('public/app.js'); assert.match(a, /smpCloseOfflineForm/); assert.match(a, /smpCloseDraft\.save\(\)/); assert.match(a, /smpCloseDraft\.clear\(sid0\)/);
-  assert.match(rd('public/index.html'), /ext-offline-close\.js/); assert.match(rd('public/sw.js'), /ext-offline-close\.js/);
+  assert.match(idxHtml(), /ext-offline-close\.js/); assert.match(swHtml(), /ext-offline-close\.js/);
 }]);
 let n = 0; for (const [l, f] of checks) { f(); n++; console.log('✓ ' + l); } console.log(n + ' contrôles OK');

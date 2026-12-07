@@ -1,9 +1,12 @@
 'use strict';
 // Habillage « Pro » : fichiers présents et branchés, retour au design précédent possible, texte explicite sur chaque fond coloré.
 const fs = require('fs'), path = require('path'), assert = require('assert');
+// P-03 : vue dépliée de index.html (les bundles sont remplacés par leurs fichiers).
+const idxHtml = require('./lib/index-html');
+const swHtml = idxHtml.readSwExpanded;
 const pub = f => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
-const css = pub('ext-skin-pro.css'), js = pub('ext-skin-pro.js'), html = pub('index.html'), sw = pub('sw.js');
+const css = pub('ext-skin-pro.css'), js = pub('ext-skin-pro.js'), html = idxHtml(), sw = swHtml();
 ok(html.indexOf('ext-skin-pro.css') > html.indexOf('responsive-phone.css'), 'la feuille Pro doit être chargée en dernier');
 ok(/ext-skin-pro\.js/.test(html) && /ext-skin-pro\.css/.test(sw) && /ext-skin-pro\.js/.test(sw), 'index.html et service worker');
 ok(/smp-skin/.test(js) && /classic/.test(js), 'retour au design précédent');
