@@ -8168,7 +8168,7 @@ window.resetClientData = async function(id) {
   window.smpHrModsReset = function () { modsCache = null; };
   async function needMod(code, title) {
     var m = await hrMods();
-    if (m[code]) return null;
+    if (m[code] !== false) return null;
     return '<h2 style="margin-top:0">' + esc(title) + '</h2><p class="warn">Le module « ' + esc(code) + ' » est désactivé. ' +
       (can_('hr.settings') || can_('hr.manage') ? 'Activez-le dans « Modules RH » pour utiliser cet écran.' : 'Demandez à votre responsable RH de l’activer.') + '</p>' +
       '<div class="bar">' + (can_('hr.settings') || can_('hr.manage') ? '<button type="button" onclick="go(\'rhsettings\')">Ouvrir Modules RH</button>' : '') + '<button class="b2" type="button" onclick="go(\'rhdash\')">Retour</button></div>';
