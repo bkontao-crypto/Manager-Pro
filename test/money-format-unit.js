@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('assert');
+const m = require('../src/money_format');
+const cell = (head, row, i) => m.isMoneyCell(head, row, i);
+const inv = ['Désignation', 'Qté', 'P.U.', 'Montant'], r = ['Essence', 100, 900, 90000];
+assert.deepStrictEqual([0, 1, 2, 3].map(i => cell(inv, r, i)), [false, false, true, true]);
+for (const l of ['Total HT', 'Taxe (18 %)', 'Total TTC', 'Payé', 'Reste']) assert.ok(cell(['Libellé', 'Montant'], [l, 0], 1), l);
+for (const h of ['Litres', 'Quantité', 'Taux %', 'Écart (L)', 'Nb', 'Opérations', 'Stock', 'Index final', 'Retard (jours)']) assert.ok(!m.isMoneyLabel(h), h);
+for (const h of ['CA TTC', 'Solde', 'Débit', 'Crédit', 'Coût unitaire', 'Prix de vente', 'Reste à payer', 'Écart de caisse']) assert.ok(m.isMoneyLabel(h), h);
+assert.ok(!cell(['Produit', 'Commandé', 'Reçu', 'Reste'], ['Huile', 10, 4, 6], 3));
+assert.ok(!cell(['Indicateur', 'Valeur'], ['Litres vendus', 500], 1));
+console.log('money-format : OK');

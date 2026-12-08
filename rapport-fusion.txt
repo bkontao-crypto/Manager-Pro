@@ -1,0 +1,2 @@
+public/index.html n'est pas à jour (empreintes de contenu). Lancez : npm run build:assets
+ARRET : fichiers generes de main non conformes a ses sources

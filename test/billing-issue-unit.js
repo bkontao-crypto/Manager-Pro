@@ -44,7 +44,7 @@ const core = {
   stockMove: async (c, o) => { calls.push({ q: 'STOCKMOVE', p: [o] }); }, recordFinancialEvent: async () => {}
 };
 const handlers = {};
-const fakeExpress = () => { const r = {}; for (const m of ['get', 'post', 'patch']) r[m] = (path, ...h) => { handlers[m + ' ' + path] = h[h.length - 1]; }; return r; };
+const fakeExpress = () => { const r = { param() {} }; for (const m of ['get', 'post', 'patch']) r[m] = (path, ...h) => { handlers[m + ' ' + path] = h[h.length - 1]; }; return r; };
 fakeExpress.Router = fakeExpress;
 const orig = Module._load;
 Module._load = function (req, parent, ...rest) {

@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { z } = require('zod');
 const rateLimit = require('express-rate-limit');
 const { pool, HttpError, wrap, body, need, audit } = require('./core');
+const { refuseOwnOnly } = require('./own_guard');
 
 const r = express.Router(), pub = express.Router();
 const q = async (sql, p) => (await pool.query(sql, p)).rows;
@@ -24,7 +25,7 @@ r.post('/portal/links', need('customer.edit'), body(z.object({ customer_id: z.nu
   res.status(201).json({ id: l.id, customer: c.name, url: `${base}/c/${token}`, expires_on: l.expires_on });   // le jeton n'est montré qu'une seule fois
 }));
 
-r.get('/portal/links', need('customer.view', 'customer.edit'), wrap(async (req, res) => {
+r.get('/portal/links', need('customer.view', 'customer.edit'), refuseOwnOnly, wrap(async (req, res) => {
   const rows = await q(`SELECT l.id, l.customer_id, c.name AS customer, to_char(l.created_at,'YYYY-MM-DD') AS created_on, to_char(l.expires_at,'YYYY-MM-DD') AS expires_on,
       l.revoked_at IS NOT NULL AS revoked, (l.revoked_at IS NULL AND l.expires_at > now()) AS active, l.views, to_char(l.last_seen_at,'YYYY-MM-DD HH24:MI') AS last_seen
     FROM client_portal_links l JOIN customers c ON c.id = l.customer_id WHERE l.station_id=$1 ORDER BY l.id DESC LIMIT 200`, [req.sid]);

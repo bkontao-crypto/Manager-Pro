@@ -5,7 +5,8 @@
 const express = require('express');
 const { swallow } = require('./safe');
 const { z } = require('zod');
-const { pool, HttpError, wrap, body, need, audit } = require('./core');
+const { pool, HttpError, wrap, body, need, audit, hasManagerView } = require('./core');
+const own = require('./debts_own');
 
 const r = express.Router();
 const TREASURY = ['cash.manage', 'finance.view', 'money.manage'];
@@ -19,6 +20,7 @@ const period = req => ({
   to: ymd.test(req.query.to) ? req.query.to : today()
 });
 const can = (req, p) => req.user.perms.has(p) || !!req.user.is_global;
+const ownOnly = req => !req.user.is_global && !hasManagerView(req);   // sans droit de gestion : ses ventes seulement
 const rows = (sql, p) => pool.query(sql, p).then(x => x.rows);
 
 // Mouvements internes (remise en banque, retrait, transferts) : ni encaissement ni décaissement réel
@@ -174,6 +176,11 @@ r.put('/money/accounts/:id', need('money.manage'), body(z.object({
 
 /* ===================== CRÉANCES & DETTES ===================== */
 r.get('/debts/overview', need(...DEBTS), wrap(async (req, res) => {
+  if (ownOnly(req)) {
+    const d = await own.overview(pool, req);
+    const n = a => a.map(x => { const o = { ...x }; for (const k of ['balance', 'total_ttc', 'amount_paid', 'remaining', 'days_late']) if (k in o) o[k] = num(o[k]); return o; });
+    return res.json({ as_of: today(), own_scope: true, restricted: { receivables: false, payables: true }, customers: n(d.customers), invoices: n(d.invoices), suppliers: [], purchases: [] });
+  }
   const s = req.sid, showRecv = can(req, 'receivable.view') || can(req, 'finance.view'), showDebt = can(req, 'debt.view') || can(req, 'finance.view');
   const [customers, invoices, suppliers, purchases] = await Promise.all([
     showRecv ? rows(`SELECT c.id, c.name, c.phone, c.email, c.balance, c.credit_limit, c.credit_blocked,
@@ -204,6 +211,10 @@ r.get('/debts/overview', need(...DEBTS), wrap(async (req, res) => {
 
 r.get('/debts/payments', need(...DEBTS), wrap(async (req, res) => {
   const { from, to } = period(req), s = req.sid;
+  if (ownOnly(req)) {
+    const lines = (await own.payments(pool, req, from, to)).map(x => ({ ...x, side: 'client', amount: num(x.amount) })).sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at)).slice(0, 500);
+    return res.json({ from, to, own_scope: true, lines, totals: { clients: lines.reduce((a, x) => a + x.amount, 0), fournisseurs: 0 } });
+  }
   const showRecv = can(req, 'receivable.view') || can(req, 'finance.view'), showDebt = can(req, 'debt.view') || can(req, 'finance.view');
   const [cp, ip, sp] = await Promise.all([
     showRecv ? rows(`SELECT p.id, p.paid_at, c.name AS party, p.amount, COALESCE(pm.label, p.method) AS method, NULL::text AS ref
@@ -229,6 +240,10 @@ r.get('/debts/payments', need(...DEBTS), wrap(async (req, res) => {
 r.get('/debts/reminders', need(...DEBTS), wrap(async (req, res) => {
   const s = req.sid;
   if (!(can(req, 'receivable.view') || can(req, 'finance.view'))) return res.json({ pending: [], history: [] });
+  if (ownOnly(req)) {
+    const d = await own.reminders(pool, req);
+    return res.json({ pending: d.pending.map(x => ({ ...x, due: num(x.due) })), history: d.history.map(x => ({ ...x, amount: x.amount == null ? null : num(x.amount) })) });
+  }
   const [pending, history] = await Promise.all([
     rows(`SELECT x.customer_id, x.name, x.phone, x.email, COUNT(*)::int AS invoices, SUM(x.remaining) AS due, MAX(x.late)::int AS max_late, MAX(x.last_rem) AS last_reminder
           FROM (SELECT i.customer_id, c.name, c.phone, c.email, i.total_ttc - i.amount_paid AS remaining, (CURRENT_DATE - i.due_date) AS late,

@@ -4,6 +4,7 @@
 // les soldes, limites, dettes et échéances restent la situation actuelle. Export PDF : .../stats.pdf?period=...
 const express = require('express');
 const { pool, HttpError, wrap, need } = require('./core');
+const { refuseOwnOnly } = require('./own_guard');
 const docs = require('./docs');
 const r = express.Router();
 
@@ -447,8 +448,8 @@ const sendPdf = async (req, res, s, build, name) => {
 const customerGate = need('customer.view', 'sale.create');
 const supplierGate = need('supplier.view', 'purchase.manage', 'purchase.pay', 'stock.adjust');
 
-r.get('/customers/:id/stats', customerGate, wrap(async (req, res) => res.json(await customerStats(req, idOf(req, 'client'), periodOf(req)))));
-r.get('/customers/:id/stats.pdf', customerGate, wrap(async (req, res) => {
+r.get('/customers/:id/stats', customerGate, refuseOwnOnly, wrap(async (req, res) => res.json(await customerStats(req, idOf(req, 'client'), periodOf(req)))));
+r.get('/customers/:id/stats.pdf', customerGate, refuseOwnOnly, wrap(async (req, res) => {
   const P = periodOf(req), s = await customerStats(req, idOf(req, 'client'), P);
   await sendPdf(req, res, s, customerPdf, `profil-client-${s.customer.id}-${P.key}`);
 }));

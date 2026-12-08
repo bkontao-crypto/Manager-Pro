@@ -7696,7 +7696,7 @@ window.resetClientData = async function(id) {
     return { kp, bar: searchBar('Nom, téléphone…', sel), table: () => {
       const rows = debtors.filter(c => match(c, ['name', 'phone', 'email']) && (!DET.sel || (DET.sel === 'late' && c.oldest_due && c.oldest_due < today) || (DET.sel === 'blocked' && c.credit_blocked) || (DET.sel === 'over' && c.credit_limit > 0 && c.balance > c.credit_limit)))
         .map(c => { const l = c.oldest_due ? lateOf(c.oldest_due) : 0; return `<tr class="pc-row" onclick="showCli(${c.id})"><td><b>${esc(c.name)}</b><small class="pt-sub">${esc(c.phone || '')}${c.credit_blocked ? ' · <span class="pt-red">crédit bloqué</span>' : ''}</small></td>
-          <td class="pc-num pc-hide-sm">${f(c.credit_limit)}</td><td class="pc-num pt-red">${f(c.balance)}</td><td class="pc-hide-sm">${c.oldest_due ? fdate(c.oldest_due) : '—'}</td><td>${lateBadge(l)}</td>
+          <td class="pc-num pc-hide-sm">${d.own_scope ? '—' : f(c.credit_limit)}</td><td class="pc-num pt-red">${f(c.balance)}</td><td class="pc-hide-sm">${c.oldest_due ? fdate(c.oldest_due) : '—'}</td><td>${lateBadge(l)}</td>
           <td class="pc-act" onclick="event.stopPropagation()">${safeCan('cash.manage|sale.create') ? `<button type="button" class="b2" onclick="detPayCli(${c.id},${c.balance})">Encaisser</button> ` : ''}${safeCan('customer.edit|cash.manage|finance.view') ? `<button type="button" class="b2" onclick="detRemind(${c.id},'whatsapp')">Relancer</button>` : ''}</td></tr>`; });
       return rows.length ? tbl([['Client'], ['Limite', 'pc-num pc-hide-sm'], ['Solde dû', 'pc-num'], ['Plus ancienne échéance', 'pc-hide-sm'], ['Retard'], ['']], rows) : hint('Aucune créance client.');
     } };
@@ -7849,7 +7849,7 @@ window.resetClientData = async function(id) {
     if (!d.restricted.receivables) tabs.push(['rel', 'Relances', R.pending.length || '']);
     if (!tabs.some(t => t[0] === DET.tab)) DET.tab = tabs[0][0];
     setTimeout(detLoad, 0);
-    return `<div class="pc-head"><div><h2 class="pc-title">Créances &amp; dettes</h2><div class="pc-subtitle">Suivi des sommes dues par les clients et dues aux fournisseurs</div></div>
+    return `<div class="pc-head"><div><h2 class="pc-title">Créances &amp; dettes</h2><div class="pc-subtitle">${d.own_scope ? 'Uniquement les sommes dues sur vos propres ventes à crédit' : 'Suivi des sommes dues par les clients et dues aux fournisseurs'}</div></div>
       <div class="pc-actions"><button class="b2" onclick="detEtat()">🖨 État récapitulatif</button></div></div>
       ${tabsHtml(tabs, DET.tab, 'detTab')}<div id="det-body"><p class="pc-empty">Chargement…</p></div>`;
   };
@@ -8177,7 +8177,7 @@ window.resetClientData = async function(id) {
   window.smpHrModsReset = function () { modsCache = null; };
   async function needMod(code, title) {
     var m = await hrMods();
-    if (m[code]) return null;
+    if (m[code] !== false) return null;
     return '<h2 style="margin-top:0">' + esc(title) + '</h2><p class="warn">Le module « ' + esc(code) + ' » est désactivé. ' +
       (can_('hr.settings') || can_('hr.manage') ? 'Activez-le dans « Modules RH » pour utiliser cet écran.' : 'Demandez à votre responsable RH de l’activer.') + '</p>' +
       '<div class="bar">' + (can_('hr.settings') || can_('hr.manage') ? '<button type="button" onclick="go(\'rhsettings\')">Ouvrir Modules RH</button>' : '') + '<button class="b2" type="button" onclick="go(\'rhdash\')">Retour</button></div>';

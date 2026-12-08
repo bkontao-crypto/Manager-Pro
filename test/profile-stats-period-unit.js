@@ -24,7 +24,7 @@ const origLoad = Module._load;
 Module._load = function (request, parent) {
   if (parent && /profile_stats\.js$/.test(parent.filename)) {
     if (request === 'express') return { Router: () => ({ get: (p, ...fns) => { routes[p] = fns; } }) };
-    if (request === './core') return { pool, HttpError, wrap: f => f, need: (...perms) => ({ gate: perms }) };
+    if (request === './core') return { pool, HttpError, wrap: f => f, hasManagerView: () => true, need: (...perms) => ({ gate: perms }) };
     if (request === './docs') return docsStub;
   }
   return origLoad.apply(this, arguments);
@@ -124,7 +124,7 @@ const base = (keys, extra) => (sql, params) => {
   await check('client inconnu → 404 ; identifiant invalide → 400', async () => {
     handler = base(MONTHS, () => []);
     await assert.rejects(() => customerStats(req(['customer.view']), 7, periodOf({ query: {} })), e => e.status === 404);
-    const gate = routes['/customers/:id/stats'][1];
+    const gate = routes['/customers/:id/stats'].at(-1);
     await assert.rejects(() => gate(req(['customer.view'], { params: { id: 'abc' } }), { json() {} }), e => e.status === 400);
   });
 
@@ -210,7 +210,7 @@ const base = (keys, extra) => (sql, params) => {
   await check('PDF : période affichée, graphique quotidien pour 30 jours, route renvoie un PDF nommé par période', async () => {
     handler = customerRows({ keys: DAYS });
     const res = {}, rq = req(['customer.view', 'receivable.view'], { params: { id: '7' }, query: { period: '30d' } });
-    await routes['/customers/:id/stats.pdf'][1](rq, res);
+    await routes['/customers/:id/stats.pdf'].at(-1)(rq, res);
     assert.deepStrictEqual([res.sent.fmt, res.sent.name], ['pdf', 'profil-client-7-30d']);
     assert.ok(/30 derniers jours/.test(lastPdf.subtitle) && /PRC-7-30d/.test(lastPdf.ref));
     assert.ok(lastPdf.sections.some(s => s.type === 'text' && /Période : 30 derniers jours/.test(s.text)));

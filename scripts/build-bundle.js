@@ -31,8 +31,7 @@ const htmlPath = path.join(pub, 'index.html');
 // Les modules ES ne figurent PAS ici : ils sont déclarés dans MODULES ci-dessous, qui est
 // la seule source de vérité pour eux (verify() couvre les deux listes).
 const STANDALONE = [
-  '/boot-1.js', '/boot-2.js', '/ext-time24.js', '/native-bridge.js', '/boot-3.js',
-  '/ext-loader.js'
+  '/boot-1.js', '/boot-2.js', '/ext-time24.js', '/native-bridge.js', '/boot-3.js'
 ];
 
 // Modules ES chargés en type="module" (différés). Déclarés ici pour que rewriteHtml sache
