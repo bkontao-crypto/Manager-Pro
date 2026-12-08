@@ -6,3 +6,8 @@
 - Tests : `test/gaps-ui-dom.js` (20 écrans) ; `build-bundle.js --check` ; essai ponctuel Chromium, API simulée : liste refusée → écran affiché, portail désactivé → message « désactivé ».
 - Non vérifié : parcours réel avec un compte pompiste.
 - Retour arrière : `git revert` de la fusion (base : `9c2e264`).
+
+## Déploiement (2026-12-08)
+- PR #39 fusionnée dans `main` (`f513486`). Render : statut live à 03:44 UTC ; journaux de démarrage sans erreur (avertissement SSL de `pg` seulement).
+- Non vérifié : accès au site et écran connecté (site non joignable depuis la session de l'agent).
+- Retour arrière : `git revert -m 1 f513486`.
