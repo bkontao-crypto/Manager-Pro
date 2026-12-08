@@ -4,6 +4,8 @@ const express = require('express');
 const { swallow } = require('./safe');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit, settle, ledger, payMethod, assertLinkedMethod, fl, f3, stockMove, recordFinancialEvent } = require('./core');
+const { ownOnly, myInvoiceSql, myInvoiceParams, assertMyInvoice } = require('./own_guard');
+const { myEmployeeId } = require('./shift_own_scope');
 const { resolveFuelSaleEmployee, SaleAttributionError } = require('./shift_sales_check');
 const { loadContractForUser, featureOn } = require('./contracts');
 const docs = require('./docs');
@@ -76,6 +78,9 @@ async function loadInvoice(c, id, stationId) {
   return { ...inv, lines, payments };
 }
 
+// Toute route d'une facture précise (lecture, PDF, règlement, modification) : la sienne uniquement.
+r.param('id', (req, res, next, id) => (req.path.startsWith('/invoices/') ? assertMyInvoice(req, id).then(() => next(), next) : next()));
+
 r.get('/invoices', need(...VIEW), wrap(async (req, res) => {
   await assertBilling(req);
   const limit = Math.min(+req.query.limit || 50, 1000);
@@ -95,6 +100,10 @@ r.get('/invoices', need(...VIEW), wrap(async (req, res) => {
   if (req.query.customer_id) { params.push(+req.query.customer_id); where += ` AND i.customer_id=$${params.length}`; }
   if (req.query.from) { params.push(req.query.from); where += ` AND COALESCE(i.issued_on, i.created_at::date) >= $${params.length}::date`; }
   if (req.query.to) { params.push(req.query.to); where += ` AND COALESCE(i.issued_on, i.created_at::date) <= $${params.length}::date`; }
+  if (ownOnly(req)) {
+    params.push(...(await myInvoiceParams(req)));
+    where += ' AND ' + myInvoiceSql(params.length - 1, params.length);
+  }
   params.push(limit);
   const { rows } = await pool.query(
     `SELECT i.id, i.invoice_no, i.status, i.issued_on, i.due_date, i.total_ttc, i.amount_paid,
@@ -537,6 +546,7 @@ r.post('/invoices/from-sale/:saleId', need(...EDIT), wrap(async (req, res) => {
          JOIN products p ON p.id = d.product_id
         WHERE d.sale_id=$1`, [saleId]
     );
+    if (ownOnly(req) && Number(sale.employee_id) !== await myEmployeeId(c, req)) throw new HttpError(404, 'Vente introuvable');
     if (!details.length) throw new HttpError(400, 'Vente sans lignes.');
 
     const no = await nextInvoiceNo(c, req.sid);
