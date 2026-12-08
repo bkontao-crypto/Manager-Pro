@@ -60,7 +60,7 @@ function load(opts = {}) {
   if (navLang) Object.defineProperty(window.navigator, 'language', { value: navLang, configurable: true });
   const body = src
     .replace(/^export (const|function) /gm, '$1 ')
-    + '\n;return { DICT, t, setLang, getLang, available, locale };';
+    + '\n;return { DICT, t, tf, setLang, getLang, available, locale };';
   const factory = new window.Function('window', 'document', 'localStorage', 'navigator', 'CustomEvent', body);
   const api = factory(window, window.document, window.localStorage, window.navigator, window.CustomEvent);
   return { dom, window, api };
@@ -149,6 +149,88 @@ check('setLang() ignore une langue inconnue', () => {
 check('le module ne lit plus global.cur (bug d\'origine corrigé)', () => {
   assert.doesNotMatch(src, /global\.cur/, 'plus de référence à global.cur');
   assert.doesNotMatch(src, /global\.go/, 'plus de référence à global.go');
+});
+
+// --- 5 bis. tf() : repli explicite sur le texte français d'origine ---------------------
+check('tf() traduit une clé connue dans la langue courante', () => {
+  const { api } = load({ lang: 'en' });
+  assert.strictEqual(api.tf('profile_change_photo', 'Changer ma photo'), 'Change my photo');
+  assert.strictEqual(api.tf('kpi_revenue', "Chiffre d'affaires"), 'Revenue');
+});
+
+check('tf() retombe sur le texte français fourni quand la clé est absente', () => {
+  const { api } = load({ lang: 'en' });
+  assert.strictEqual(api.tf('__cle_absente__', 'Texte français d\'origine'), 'Texte français d\'origine');
+});
+
+check('tf() n\'affiche jamais un identifiant technique à l\'écran', () => {
+  const { api } = load({ lang: 'en' });
+  const out = api.tf('__cle_absente__', 'Libellé de repli');
+  assert.ok(!out.includes('__cle_absente__'), 'la clé brute ne doit pas fuiter');
+});
+
+check('tf() interpole les variables', () => {
+  const { api } = load({ lang: 'en' });
+  assert.strictEqual(api.tf('sales_shift_no', 'Quart N° {{n}}', { n: 7 }), 'Shift No. 7');
+});
+
+check('tf() est exposé sur window pour les scripts classiques', () => {
+  const { window } = load({ lang: 'fr' });
+  assert.strictEqual(typeof window.tf, 'function', 'window.tf');
+  assert.strictEqual(window.I18N.tf, window.tf, 'window.I18N.tf');
+});
+
+// --- 5 ter. Couverture des écrans de la phase 3 ---------------------------------------
+// Termes légitimement identiques en FR et EN (aucune traduction à exiger).
+const SAME_WORD = new Set(['col_total', 'col_date', 'col_type', 'col_status', 'col_number',
+  'nav_group_admin', 'nav_group_communication', 'nav_group_dashboard']);
+
+check('les clés du menu profil existent en FR et EN et sont traduites', () => {
+  const { api } = load({ lang: 'fr' });
+  const keys = ['profile_change_photo', 'profile_my_theme', 'profile_nav_colors', 'profile_day_night',
+    'profile_login_id', 'logout', 'profile_photo_title', 'profile_photo_delete', 'profile_install_app',
+    'profile_offline_queue', 'profile_app_settings'];
+  for (const k of keys) {
+    assert.ok(api.DICT.fr[k], 'fr.' + k + ' manquant');
+    assert.ok(api.DICT.en[k], 'en.' + k + ' manquant');
+    assert.notStrictEqual(api.DICT.en[k], api.DICT.fr[k], 'en.' + k + ' doit être traduit');
+  }
+});
+
+check('les clés des écrans tableau de bord / ventes / caisse existent en FR et EN', () => {
+  const { api } = load({ lang: 'fr' });
+  const groups = {
+    dashboard: ['period_today', 'period_custom', 'kpi_revenue', 'kpi_expenses', 'kpi_cash',
+      'pilot_title', 'pilot_actions', 'chart_revenue_7d', 'chart_low_stock'],
+    sales: ['sales_new', 'sales_product', 'sales_fuel', 'sales_scan', 'sales_no_open_shift',
+      'col_invoice', 'col_total', 'col_status', 'status_valide', 'status_annule'],
+    cash: ['cash_new_expense', 'cash_movement', 'expense_title', 'expense_reason',
+      'cash_mv_need_account', 'col_label', 'col_amount']
+  };
+  for (const [screen, keys] of Object.entries(groups)) {
+    for (const k of keys) {
+      assert.ok(api.DICT.fr[k], screen + ' : fr.' + k + ' manquant');
+      assert.ok(api.DICT.en[k], screen + ' : en.' + k + ' manquant');
+      // Quelques termes sont identiques dans les deux langues (Total, Date…) :
+      // on exige une traduction différente seulement hors de cette liste.
+      if (!SAME_WORD.has(k)) {
+        assert.notStrictEqual(api.DICT.en[k], api.DICT.fr[k], screen + ' : en.' + k + ' doit être traduit');
+      }
+    }
+  }
+});
+
+check('les libellés de groupes de navigation sont traduits', () => {
+  const { api } = load({ lang: 'fr' });
+  const keys = ['nav_group_dashboard', 'nav_group_operations', 'nav_group_hr', 'nav_group_finance',
+    'nav_group_admin', 'nav_group_profile_help', 'nav_group_other', 'nav_about'];
+  for (const k of keys) {
+    assert.ok(api.DICT.fr[k], 'fr.' + k + ' manquant');
+    assert.ok(api.DICT.en[k], 'en.' + k + ' manquant');
+    if (!SAME_WORD.has(k)) {
+      assert.notStrictEqual(api.DICT.en[k], api.DICT.fr[k], 'en.' + k + ' doit être traduit');
+    }
+  }
 });
 
 // --- 6. Pont pour les scripts classiques ----------------------------------------------

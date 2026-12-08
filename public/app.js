@@ -42,7 +42,7 @@ const f = n => nfr(fl(n), 2) + ' ' + CUR;                                   // m
 const fq = (n, unit = 'L') => nfr(n, 3) + (unit ? ' ' + unit : '');          // quantité : « 1 840,5 L »
 const dt = t => t ? new Date(t).toLocaleString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';   // « 21/10/2026 16:53 »
 const dts = t => t ? new Date(t).toLocaleString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';   // secondes : journal d'audit seulement
-const STATUS_FR = { cloture: 'Clôturé', ouvert: 'Ouvert', annule: 'Annulé', facture: 'Facturé', recu: 'Reçu', commande: 'Commandé', active: 'Actif', inactive: 'Inactif' };
+const STATUS_FR = { valide: 'Validé', cloture: 'Clôturé', ouvert: 'Ouvert', annule: 'Annulé', facture: 'Facturé', recu: 'Reçu', commande: 'Commandé', active: 'Actif', inactive: 'Inactif' };
 const stFr = s => STATUS_FR[String(s ?? '').trim().toLowerCase()] || (s ?? '');
 const errMsg = e => e.message + (Array.isArray(e.details) && e.details.length ? ' : ' + e.details.map(d => typeof d == 'string' ? d : d.description).join(' ; ') : '');
 /* ---------- Identité de l'application : nom, slogan, logo (configuration centralisée, modifiable par l'administrateur) ----------
@@ -242,7 +242,7 @@ async function api(m, p, b) {
   return j;
 }
 const G = p => api('GET', p), Po = (p, b) => api('POST', p, b), Pu = (p, b) => api('PUT', p, b);
-const T = (h, r, oc) => `<div class="tw"><table><thead><tr>${h.map(x => `<th>${x}`).join('')}</tr></thead><tbody>${r.map((x, i) => `<tr ${oc && oc(i) ? `onclick="${oc(i)}"` : ''}>${x.map(y => `<td>${y}`).join('')}</tr>`).join('') || `<tr><td colspan="${h.length}">Aucune donnée</td></tr>`}</tbody></table></div>`;
+const T = (h, r, oc) => `<div class="tw"><table><thead><tr>${h.map(x => `<th>${x}`).join('')}</tr></thead><tbody>${r.map((x, i) => `<tr ${oc && oc(i) ? `onclick="${oc(i)}"` : ''}>${x.map(y => `<td>${y}`).join('')}</tr>`).join('') || `<tr><td colspan="${h.length}">${esc(tr('no_data', 'Aucune donnée'))}</td></tr>`}</tbody></table></div>`;
 const flt = i => { const q = i.value.toLowerCase(); document.querySelectorAll('#pg tbody tr').forEach(r => r.hidden = !r.textContent.toLowerCase().includes(q)); };
 function form(t, fs, v, ok, extra = '') {
   let packBar = '';
@@ -256,7 +256,7 @@ function form(t, fs, v, ok, extra = '') {
     const lab = `<label data-fkey="${esc(k)}">${l}${ty == 's' ? `<select id="f_${k}" onchange="typeof updateAuthSummary==='function'&&updateAuthSummary()">${o.map(x => { const a = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(a[0])}" ${String(a[0]) == String(v[k]) ? 'selected' : ''}>${esc(a[1])}</option>`; }).join('')}</select>` : ty == 'textarea' ? `<textarea id="f_${k}" rows="8" style="width:100%;font-family:monospace;font-size:12px">${esc(v[k] ?? '')}</textarea>` : `<input id="f_${k}" type="${ty || 'text'}" step="any" value="${esc(v[k] ?? '')}">`}</label>`;
     return lab;
   }).join('');
-  modal(`<h3>${t}</h3>${packBar}<div class="g" style="max-height:55vh;overflow:auto">${htmlFields}</div>${extra}<div class="r"><button class="b2" onclick="closeM()">Annuler</button><button id="ok">Enregistrer</button></div>`);
+  modal(`<h3>${t}</h3>${packBar}<div class="g" style="max-height:55vh;overflow:auto">${htmlFields}</div>${extra}<div class="r"><button class="b2" onclick="closeM()">${esc(tr('cancel', 'Annuler'))}</button><button id="ok">${esc(tr('save', 'Enregistrer'))}</button></div>`);
   try { if (typeof updateAuthSummary === 'function') setTimeout(updateAuthSummary, 50); } catch (_) {}
   $('#ok').onclick = async () => { const b = $('#ok'); b.disabled = true; try { const d = {}; for (const [k, , ty] of fs) { const x = $('#f_' + k).value; d[k] = ty == 'number' ? (parseFloat(x) || 0) : x; } await ok(d); } catch (e) { toast(errMsg(e)); } b.disabled = false; };
 }
@@ -272,6 +272,21 @@ const navLabel = k => {
   const key = NAV_I18N[k];
   if (!key || typeof window.t !== 'function') return fr;
   try { return window.t(key) || fr; } catch (_) { return fr; }
+};
+/* Phase 3 (universalité) : traduction avec repli explicite sur le texte français d'origine.
+   Même contrat que tf() dans i18n.js, mais tolérant au chargement différé du module :
+   tant que `window.tf` n'existe pas, on renvoie le libellé français — l'écran FR reste
+   identique, et le module émet `langchange` une fois chargé pour re-rendre la vue. */
+const tr = (key, fr, vars) => {
+  if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
+  return fr;
+};
+/* Statut traduit (les valeurs stockées ne changent jamais : seul l'affichage est traduit). */
+const STATUS_KEY = { valide: 'status_valide', cloture: 'status_cloture', ouvert: 'status_ouvert', annule: 'status_annule', facture: 'status_facture', recu: 'status_recu', commande: 'status_commande', active: 'status_active', inactive: 'status_inactive' };
+const stTr = s => {
+  const raw = String(s ?? '').trim().toLowerCase();
+  const key = STATUS_KEY[raw];
+  return key ? tr(key, STATUS_FR[raw] || (s ?? '')) : (s ?? '');
 };
 const featTruthy = (v) => v === true || v === 'true' || v === 1 || v === '1';
 const featOff = (v) => v === false || v === 'false' || v === 0 || v === '0';
@@ -412,7 +427,7 @@ function range(p) { const n = new Date(), iso = d => new Date(d.getTime() - d.ge
   if (p == 'yday') a = b = new Date(t - 864e5); else if (p == 'd7') a = new Date(t - 6 * 864e5); else if (p == 'd30') a = new Date(t - 29 * 864e5); else if (p == 'lastmonth') { a = new Date(n.getFullYear(), n.getMonth() - 1, 1); b = new Date(n.getFullYear(), n.getMonth(), 0); } else if (p == 'week') a = new Date(t - ((t.getDay() + 6) % 7) * 864e5); else if (p == 'month') a = new Date(n.getFullYear(), n.getMonth(), 1);
   else if (p == 'quarter') a = new Date(n.getFullYear(), Math.floor(n.getMonth() / 3) * 3, 1); else if (p == 'year') a = new Date(n.getFullYear(), 0, 1); else if (p == 'custom') return [CA || iso(t), CB || iso(t)];
   return [iso(a), iso(b)]; }
-const hb = (t, e) => { const mx = Math.max(1, ...e.map(x => x[1])); return `<div class="card"><b>${t}</b>${e.map(x => `<div style="margin-top:8px"><small>${esc(x[0])} : ${x[2] || f(x[1])}</small><div style="height:8px;background:var(--bd);border-radius:4px"><i style="display:block;height:8px;width:${Math.max(0, x[1]) / mx * 100}%;background:var(--p);border-radius:4px"></i></div></div>`).join('') || '<p style="color:var(--m)">Aucune donnée</p>'}</div>`; };
+const hb = (t, e) => { const mx = Math.max(1, ...e.map(x => x[1])); return `<div class="card"><b>${t}</b>${e.map(x => `<div style="margin-top:8px"><small>${esc(x[0])} : ${x[2] || f(x[1])}</small><div style="height:8px;background:var(--bd);border-radius:4px"><i style="display:block;height:8px;width:${Math.max(0, x[1]) / mx * 100}%;background:var(--p);border-radius:4px"></i></div></div>`).join('') || `<p style="color:var(--m)">${esc(tr('no_data', 'Aucune donnée'))}</p>`}</div>`; };
 async function vDash() {
   const [a, b] = range(P), [d, dl, pilot] = await Promise.all([G(`/dashboard?from=${a}&to=${b}`), G('/dashboard/daily?days=7'), G(`/dashboard/pilotage?from=${a}&to=${b}`).catch(() => null)]), mx = Math.max(1, ...dl.map(x => x.revenue)), C = (l, v) => `<div class="card"><small>${l}</small><b>${v}</b></div>`;
   const chartId = 'dashChart' + Date.now();
@@ -424,7 +439,7 @@ async function vDash() {
       data: {
         labels: dl.map(x => x.day.slice(8) + '/' + x.day.slice(5, 7)),
         datasets: [{
-          label: "Chiffre d'affaires",
+          label: tr('kpi_revenue', "Chiffre d'affaires"),
           data: dl.map(x => x.revenue),
           backgroundColor: 'rgba(13, 122, 107, 0.75)',
           borderRadius: 4,
@@ -436,16 +451,17 @@ async function vDash() {
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-          y: { beginAtZero: true, ticks: { callback: v => new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(v) } },
+          y: { beginAtZero: true, ticks: { callback: v => new Intl.NumberFormat(loc(), { notation: 'compact' }).format(v) } },
           x: { grid: { display: false } }
         }
       }
     });
   }, 50);
-  return `<div class="bar"><select onchange="P=this.value;go('dash')">${[['today', "Aujourd'hui"], ['yday', 'Hier'], ['week', 'Semaine'], ['month', 'Mois'], ['quarter', 'Trimestre'], ['year', 'Année'], ['custom', 'Période personnalisée']].map(x => `<option value="${x[0]}" ${x[0] == P ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>${P == 'custom' ? `<input type="date" value="${a}" onchange="CA=this.value;go('dash')"><input type="date" value="${b}" onchange="CB=this.value;go('dash')">` : ''}</div>
-<div class="cards">${C("Chiffre d'affaires", f(d.revenue))}${C('Ventes carburant', f(d.fuel_revenue))}${C('Ventes produits', f(d.product_revenue))}${C('Dépenses', f(d.expenses))}${C("CA moins dépenses", f(d.revenue - d.expenses))}${d.gross_margin != null ? C('Marge brute' + (d.margin_reliable === false ? ' (partielle)' : ''), f(d.gross_margin)) + C('Taux de marge brute', d.margin_pct_label) + C('Résultat de gestion', f(d.operating_result)) : ''}${C('Caisse', f(d.cash_balance))}${C('Quart ouvert', d.open_shift ? 'N° ' + d.open_shift.number + ' (' + esc(d.open_shift.kind) + ')' : 'Aucun')}${d.receivables != null ? C('Créances clients', f(d.receivables)) : ''}${d.payables != null ? C('Dettes fournisseurs', f(d.payables)) : ''}${d.connected_users != null ? C('Utilisateurs connectés', d.connected_users) : ''}</div>
-${pilot ? `<section class="card" style="margin:14px 0"><h3 style="margin-top:0">Centre de pilotage</h3><p style="color:var(--m)">Comparaison avec la période précédente (${esc(pilot.period.previous_from)} au ${esc(pilot.period.previous_to)}). Les variations sont affichées uniquement si la période précédente comporte une valeur de référence.</p><div class="cards">${C('Variation du chiffre d’affaires', pilot.kpis.revenue.change_pct == null ? 'Référence indisponible' : (pilot.kpis.revenue.change_pct > 0 ? '+' : '') + pilot.kpis.revenue.change_pct + '%')}${C('Variation des dépenses', pilot.kpis.expenses.change_pct == null ? 'Référence indisponible' : (pilot.kpis.expenses.change_pct > 0 ? '+' : '') + pilot.kpis.expenses.change_pct + '%')}${C('Litres de carburant', fl(pilot.kpis.fuel_liters))}${C('Ventes produits validées', pilot.kpis.product_sales_count)}${C('Écarts de caisse à traiter', pilot.kpis.cash_gaps)}${C('Alertes RH ouvertes', pilot.kpis.hr_alerts)}</div><h4>Actions prioritaires</h4>${pilot.actions.length ? pilot.actions.map(x => `<div class="${x.level === 'critical' ? 'warn' : 'card'}" style="margin:8px 0"><b>${esc(x.label)}</b><p>${esc(x.advice)}</p></div>`).join('') : '<p>Aucune action prioritaire détectée par les contrôles disponibles.</p>'}<p style="font-size:12px;color:var(--m)">${esc(pilot.note)}</p></section>` : ''}<div class="chart-wrap"><b style="display:block;margin-bottom:10px">Chiffre d'affaires sur 7 jours</b><canvas id="${chartId}" height="220"></canvas></div>
-<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${hb('Carburant par produit', d.fuel_by_product.map(x => [x.name, x.amount, fl(x.liters) + ' L / ' + f(x.amount)]))}${hb('Encaissements par mode', d.payments_by_method.map(x => [x.method, x.amount]))}${hb('Stock sous le seuil', d.low_stock.map(x => [x.name, x.quantity, fl(x.quantity) + ' (seuil ' + x.min_stock + ')']))}</div>`;
+  const PERIODS = [['today', tr('period_today', "Aujourd'hui")], ['yday', tr('period_yday', 'Hier')], ['week', tr('period_week', 'Semaine')], ['month', tr('period_month', 'Mois')], ['quarter', tr('period_quarter', 'Trimestre')], ['year', tr('period_year', 'Année')], ['custom', tr('period_custom', 'Période personnalisée')]];
+  return `<div class="bar"><select onchange="P=this.value;go('dash')">${PERIODS.map(x => `<option value="${x[0]}" ${x[0] == P ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select>${P == 'custom' ? `<input type="date" value="${a}" onchange="CA=this.value;go('dash')"><input type="date" value="${b}" onchange="CB=this.value;go('dash')">` : ''}</div>
+<div class="cards">${C(tr('kpi_revenue', "Chiffre d'affaires"), f(d.revenue))}${C(tr('kpi_fuel_sales', 'Ventes carburant'), f(d.fuel_revenue))}${C(tr('kpi_product_sales', 'Ventes produits'), f(d.product_revenue))}${C(tr('kpi_expenses', 'Dépenses'), f(d.expenses))}${C(tr('kpi_revenue_minus_expenses', 'CA moins dépenses'), f(d.revenue - d.expenses))}${d.gross_margin != null ? C(tr('kpi_gross_margin', 'Marge brute') + (d.margin_reliable === false ? ' ' + tr('kpi_gross_margin_partial_suffix', '(partielle)') : ''), f(d.gross_margin)) + C(tr('kpi_gross_margin_rate', 'Taux de marge brute'), d.margin_pct_label) + C(tr('kpi_operating_result', 'Résultat de gestion'), f(d.operating_result)) : ''}${C(tr('kpi_cash', 'Caisse'), f(d.cash_balance))}${C(tr('kpi_open_shift', 'Quart ouvert'), d.open_shift ? tr('kpi_shift_no', 'N° {{n}}', { n: d.open_shift.number }) + ' (' + esc(d.open_shift.kind) + ')' : tr('kpi_none', 'Aucun'))}${d.receivables != null ? C(tr('kpi_receivables', 'Créances clients'), f(d.receivables)) : ''}${d.payables != null ? C(tr('kpi_payables', 'Dettes fournisseurs'), f(d.payables)) : ''}${d.connected_users != null ? C(tr('kpi_connected_users', 'Utilisateurs connectés'), d.connected_users) : ''}</div>
+${pilot ? `<section class="card" style="margin:14px 0"><h3 style="margin-top:0">${esc(tr('pilot_title', 'Centre de pilotage'))}</h3><p style="color:var(--m)">${esc(tr('pilot_compare', 'Comparaison avec la période précédente ({{from}} au {{to}}). Les variations sont affichées uniquement si la période précédente comporte une valeur de référence.', { from: pilot.period.previous_from, to: pilot.period.previous_to }))}</p><div class="cards">${C(tr('pilot_revenue_change', 'Variation du chiffre d’affaires'), pilot.kpis.revenue.change_pct == null ? tr('pilot_no_reference', 'Référence indisponible') : (pilot.kpis.revenue.change_pct > 0 ? '+' : '') + pilot.kpis.revenue.change_pct + '%')}${C(tr('pilot_expenses_change', 'Variation des dépenses'), pilot.kpis.expenses.change_pct == null ? tr('pilot_no_reference', 'Référence indisponible') : (pilot.kpis.expenses.change_pct > 0 ? '+' : '') + pilot.kpis.expenses.change_pct + '%')}${C(tr('pilot_fuel_liters', 'Litres de carburant'), fl(pilot.kpis.fuel_liters))}${C(tr('pilot_product_sales', 'Ventes produits validées'), pilot.kpis.product_sales_count)}${C(tr('pilot_cash_gaps', 'Écarts de caisse à traiter'), pilot.kpis.cash_gaps)}${C(tr('pilot_hr_alerts', 'Alertes RH ouvertes'), pilot.kpis.hr_alerts)}</div><h4>${esc(tr('pilot_actions', 'Actions prioritaires'))}</h4>${pilot.actions.length ? pilot.actions.map(x => `<div class="${x.level === 'critical' ? 'warn' : 'card'}" style="margin:8px 0"><b>${esc(x.label)}</b><p>${esc(x.advice)}</p></div>`).join('') : `<p>${esc(tr('pilot_no_actions', 'Aucune action prioritaire détectée par les contrôles disponibles.'))}</p>`}<p style="font-size:12px;color:var(--m)">${esc(pilot.note)}</p></section>` : ''}<div class="chart-wrap"><b style="display:block;margin-bottom:10px">${esc(tr('chart_revenue_7d', "Chiffre d'affaires sur 7 jours"))}</b><canvas id="${chartId}" height="220"></canvas></div>
+<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${hb(tr('chart_fuel_by_product', 'Carburant par produit'), d.fuel_by_product.map(x => [x.name, x.amount, fl(x.liters) + ' L / ' + f(x.amount)]))}${hb(tr('chart_payments_by_method', 'Encaissements par mode'), d.payments_by_method.map(x => [x.method, x.amount]))}${hb(tr('chart_low_stock', 'Stock sous le seuil'), d.low_stock.map(x => [x.name, x.quantity, fl(x.quantity) + ' (' + tr('chart_threshold', 'seuil') + ' ' + x.min_stock + ')']))}</div>`;
 }
 /* ---------- quarts ---------- */
 async function vQuart() {
@@ -783,8 +799,8 @@ async function vMonRapport(s) {
 async function vVentes() {
   const rqv = (window.RT && RT.query('ventes')) ? RT.query('ventes') : '';   // période appliquée (filtre + export PDF)
   const [ls, cu] = await Promise.all([G('/sales' + (rqv ? '?' + rqv : '')), G('/shifts/current').catch(() => null)]); window.__rtSales = ls;
-  const qLabel = cu ? `<b>Quart N° ${esc(cu.number)}</b> <span style="color:#c00">(En cours…)</span>` : `<b style="color:#c00">Aucun quart ouvert</b>`;
-  return (window.RT ? RT.bar('ventes') : '') + `<div class="bar">${can('sale.create') ? `<button onclick="addS()">＋ Nouvelle vente</button><button class="b2" onclick="typeof addProductSale==='function'?addProductSale():addS()">Produit</button><button class="b2" onclick="addFuel()">Carburant</button>` : ''}${can('expense.create') ? `<button class="b2" onclick="addX()">Dépense</button>` : ''}${can('sale.create') ? `<button class="b2" onclick="openScanSale()">📷 Vente par scan</button>` : ''}<span style="margin-left:auto">${qLabel}</span></div>` + T(['N°', 'Facture', 'Quart', 'Type', 'Date', 'Total', 'Statut', ''], ls.map(x => [x.id, esc(x.invoice_no), x.shift_id, x.kind == 'carburant' ? 'Carburant (' + esc(x.input_mode) + ')' : 'Produits', dt(x.sold_at), f(x.total), `<span class="tag ${x.status == 'annule' ? 'x' : ''}">${x.status}</span>`, (can('sale.delete') && x.status == 'valide' ? `<button class="b2" onclick="cancelS(${x.id})">Annuler</button>` : '') + (x.status == 'valide' && typeof billFromSale === 'function' ? ` <button class="b2" onclick="billFromSale(${x.id})">Facturer</button>` : '')]));
+  const qLabel = cu ? `<b>${esc(tr('sales_shift_no', 'Quart N° {{n}}', { n: cu.number }))}</b> <span style="color:#c00">${esc(tr('sales_in_progress', '(En cours…)'))}</span>` : `<b style="color:#c00">${esc(tr('sales_no_open_shift', 'Aucun quart ouvert'))}</b>`;
+  return (window.RT ? RT.bar('ventes') : '') + `<div class="bar">${can('sale.create') ? `<button onclick="addS()">＋ ${esc(tr('sales_new', 'Nouvelle vente'))}</button><button class="b2" onclick="typeof addProductSale==='function'?addProductSale():addS()">${esc(tr('sales_product', 'Produit'))}</button><button class="b2" onclick="addFuel()">${esc(tr('sales_fuel', 'Carburant'))}</button>` : ''}${can('expense.create') ? `<button class="b2" onclick="addX()">${esc(tr('sales_expense', 'Dépense'))}</button>` : ''}${can('sale.create') ? `<button class="b2" onclick="openScanSale()">📷 ${esc(tr('sales_scan', 'Vente par scan'))}</button>` : ''}<span style="margin-left:auto">${qLabel}</span></div>` + T([tr('col_number', 'N°'), tr('col_invoice', 'Facture'), tr('col_shift', 'Quart'), tr('col_type', 'Type'), tr('col_date', 'Date'), tr('col_total', 'Total'), tr('col_status', 'Statut'), ''], ls.map(x => [x.id, esc(x.invoice_no), x.shift_id, x.kind == 'carburant' ? tr('sales_kind_fuel', 'Carburant ({{mode}})', { mode: esc(x.input_mode) }) : tr('sales_kind_product', 'Produits'), dt(x.sold_at), f(x.total), `<span class="tag ${x.status == 'annule' ? 'x' : ''}">${esc(stTr(x.status))}</span>`, (can('sale.delete') && x.status == 'valide' ? `<button class="b2" onclick="cancelS(${x.id})">${esc(tr('sales_cancel', 'Annuler'))}</button>` : '') + (x.status == 'valide' && typeof billFromSale === 'function' ? ` <button class="b2" onclick="billFromSale(${x.id})">${esc(tr('sales_bill', 'Facturer'))}</button>` : '')]));
 }
 // addS / addProductSale : définis dans ext-core.js (choix Produit | Carburant)
 function notifyIfPastShift() {
@@ -957,14 +973,18 @@ const cancPO = id => form('Annuler la commande', [['reason', 'Motif (obligatoire
 /* ---------- caisse, alertes, audit, utilisateurs ---------- */
 async function vCaisse() {
   const [rg, mv] = await Promise.all([G('/cash/registers'), G('/cash/movements')]);
-  return `<div class="cards">${rg.map(x => `<div class="card"><small>${esc(x.name)}</small><b>${f(x.balance)}</b></div>`).join('')}</div><div class="bar">${can('expense.create') ? `<button onclick="addX()">Nouvelle dépense</button>` : ''}${can('cash.manage') ? `<button class="b2" onclick="addM()">Mouvement de caisse</button>` : ''}</div>` + T(['Date', 'Type', 'Libellé', 'Montant'], mv.map(x => [dt(x.created_at), x.kind, esc(x.label), f(x.amount)]));
+  return `<div class="cards">${rg.map(x => `<div class="card"><small>${esc(x.name)}</small><b>${f(x.balance)}</b></div>`).join('')}</div><div class="bar">${can('expense.create') ? `<button onclick="addX()">${esc(tr('cash_new_expense', 'Nouvelle dépense'))}</button>` : ''}${can('cash.manage') ? `<button class="b2" onclick="addM()">${esc(tr('cash_movement', 'Mouvement de caisse'))}</button>` : ''}</div>` + T([tr('col_date', 'Date'), tr('col_type', 'Type'), tr('col_label', 'Libellé'), tr('col_amount', 'Montant')], mv.map(x => [dt(x.created_at), esc(cashKindLabel(x.kind)), esc(x.label), f(x.amount)]));
 }
+/* Libellé traduit d'un type de mouvement de caisse (la valeur stockée reste inchangée). */
+const CASH_KIND_KEY = { encaissement: 'cash_kind_encaissement', decaissement: 'cash_kind_decaissement', depot_bancaire: 'cash_kind_depot', retrait: 'cash_kind_retrait' };
+const CASH_KIND_FR = { encaissement: 'Encaissement', decaissement: 'Décaissement', depot_bancaire: 'Dépôt bancaire', retrait: 'Retrait' };
+const cashKindLabel = k => { const key = CASH_KIND_KEY[String(k ?? '').trim().toLowerCase()]; return key ? tr(key, CASH_KIND_FR[String(k).trim().toLowerCase()]) : (k ?? ''); };
 const addX = async () => {
   notifyIfPastShift();
   // Responsable obligatoire (ANO-016) : un compte de la station, désigné par une autre personne ; motif obligatoire.
   const resps = await G('/expenses/responsables').catch(() => []);
-  const respOpts = [['', '— Choisir le responsable —'], ...(resps || []).filter(u => !ME || u.id !== ME.id).map(u => [u.id, u.name])];
-  form('Dépense', [['category', 'Catégorie', 's', ['Carburant véhicule', 'Électricité', 'Eau', 'Salaires', 'Maintenance', 'Transport', 'Fournitures', 'Sécurité', 'Autres']], ['amount', 'Montant', 'number'], ['method', 'Mode', 's', pmOpts(['credit'])], ['beneficiary', 'Bénéficiaire'], ['responsible_user_id', 'Responsable (obligatoire, désigné par une autre personne)', 's', respOpts], ['comment', 'Motif (obligatoire)']], {}, async d => { const ex = await Po('/expenses', { ...d, responsible_user_id: d.responsible_user_id ? Number(d.responsible_user_id) : undefined }); closeM(); if (ex && ex.id && typeof askExpenseReceipt === 'function') await askExpenseReceipt(ex.id); go(cur, arg); });
+  const respOpts = [['', tr('expense_choose_responsible', '— Choisir le responsable —')], ...(resps || []).filter(u => !ME || u.id !== ME.id).map(u => [u.id, u.name])];
+  form(tr('expense_title', 'Dépense'), [['category', tr('expense_category', 'Catégorie'), 's', [tr('expense_cat_fuel', 'Carburant véhicule'), tr('expense_cat_power', 'Électricité'), tr('expense_cat_water', 'Eau'), tr('expense_cat_salaries', 'Salaires'), tr('expense_cat_maintenance', 'Maintenance'), tr('expense_cat_transport', 'Transport'), tr('expense_cat_supplies', 'Fournitures'), tr('expense_cat_security', 'Sécurité'), tr('expense_cat_other', 'Autres')]], ['amount', tr('expense_amount', 'Montant'), 'number'], ['method', tr('expense_method', 'Mode'), 's', pmOpts(['credit'])], ['beneficiary', tr('expense_beneficiary', 'Bénéficiaire')], ['responsible_user_id', tr('expense_responsible', 'Responsable (obligatoire, désigné par une autre personne)'), 's', respOpts], ['comment', tr('expense_reason', 'Motif (obligatoire)')]], {}, async d => { const ex = await Po('/expenses', { ...d, responsible_user_id: d.responsible_user_id ? Number(d.responsible_user_id) : undefined }); closeM(); if (ex && ex.id && typeof askExpenseReceipt === 'function') await askExpenseReceipt(ex.id); go(cur, arg); });
 };
 const addM = async () => {
   let accOpts = [];
@@ -972,14 +992,14 @@ const addM = async () => {
     const accs = await G('/money/accounts');
     accOpts = (accs || []).filter(a => a.active !== false).map(a => [String(a.id), (a.kind || '') + ' — ' + a.name]);
   } catch (e) { /* comptes optionnels si non autorisé */ }
-  form('Mouvement de caisse', [
-    ['kind', 'Type', 's', ['encaissement', 'decaissement', 'depot_bancaire', 'retrait']],
-    ['amount', 'Montant', 'number'],
-    ['label', 'Libellé'],
-    ...(accOpts.length ? [['account_id', 'Compte (obligatoire si dépôt/retrait banque)', 's', accOpts]] : [])
+  form(tr('cash_movement', 'Mouvement de caisse'), [
+    ['kind', tr('cash_mv_kind', 'Type'), 's', [['encaissement', tr('cash_kind_encaissement', 'Encaissement')], ['decaissement', tr('cash_kind_decaissement', 'Décaissement')], ['depot_bancaire', tr('cash_kind_depot', 'Dépôt bancaire')], ['retrait', tr('cash_kind_retrait', 'Retrait')]]],
+    ['amount', tr('expense_amount', 'Montant'), 'number'],
+    ['label', tr('cash_mv_label', 'Libellé')],
+    ...(accOpts.length ? [['account_id', tr('cash_mv_account', 'Compte (obligatoire si dépôt/retrait banque)'), 's', accOpts]] : [])
   ], {}, async d => {
     if ((d.kind === 'depot_bancaire' || d.kind === 'retrait') && !d.account_id) {
-      toast('Sélectionnez le compte bancaire / Mobile Money pour un dépôt ou un retrait.', 'error');
+      toast(tr('cash_mv_need_account', 'Sélectionnez le compte bancaire / Mobile Money pour un dépôt ou un retrait.'), 'error');
       return;
     }
     if (d.account_id) d.account_id = Number(d.account_id);

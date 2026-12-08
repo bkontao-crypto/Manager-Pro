@@ -2156,6 +2156,15 @@ ${history}`;
     } catch (e) { if (!e || !e.stale) toast((e && e.message) || 'Export PDF impossible', 'error'); }
   };
 
+  /* Phase 3 (universalité) : traduction avec repli sur le texte français d'origine.
+     Ces fichiers sont des scripts classiques chargés avant le module i18n : tant que
+     window.tf n'existe pas, on renvoie le libellé français — l'écran FR ne change pas,
+     et le module émet `langchange` une fois chargé pour re-rendre la vue. */
+  const tr = (key, fr, vars) => {
+    if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
+    return fr;
+  };
+
   VM.caisse = async function vCaisseP5() {
     const d = await G('/cash/overview').catch(e => ({ error: e.message }));
     if (d.error) return `<p class="warn">${esc(d.error)}</p>`;
@@ -2164,34 +2173,34 @@ ${history}`;
     const ev = d.events_today || [];
     const reg = d.registers || [];
     const acc = d.accounts || [];
-    return `<h2 style="margin-top:0">Caisse & liquidités — ${esc(d.date)}</h2>
+    return `<h2 style="margin-top:0">${esc(tr('cash_title', 'Caisse & liquidités'))} — ${esc(d.date)}</h2>
       <div class="cards">
-        ${card('Espèces', L.cash)}
-        ${card('Mobile Money', L.mobile_money)}
-        ${card('Banques', L.bank)}
-        ${card('Liquidité totale', L.total)}
-        ${card('Créances clients', (d.receivables || {}).total)}
-        ${card('Dettes fournisseurs', (d.payables || {}).total)}
-        ${card('Position nette', d.net_position)}
-        ${card('Dépenses du jour', (d.expenses_today || {}).total)}
+        ${card(tr('cash_kind_cash', 'Espèces'), L.cash)}
+        ${card(tr('cash_kind_mm', 'Mobile Money'), L.mobile_money)}
+        ${card(tr('cash_kind_bank', 'Banques'), L.bank)}
+        ${card(tr('cash_total_liquidity', 'Liquidité totale'), L.total)}
+        ${card(tr('kpi_receivables', 'Créances clients'), (d.receivables || {}).total)}
+        ${card(tr('kpi_payables', 'Dettes fournisseurs'), (d.payables || {}).total)}
+        ${card(tr('cash_net_position', 'Position nette'), d.net_position)}
+        ${card(tr('cash_expenses_today', 'Dépenses du jour'), (d.expenses_today || {}).total)}
       </div>
-      ${(d.gaps && d.gaps.open_count) ? `<div class="warn">${d.gaps.open_count} écart(s) de caisse non clôturé(s) · ${f(d.gaps.amount)}</div>` : ''}
+      ${(d.gaps && d.gaps.open_count) ? `<div class="warn">${esc(tr('cash_gaps_open', '{{n}} écart(s) de caisse non clôturé(s)', { n: d.gaps.open_count }))} · ${f(d.gaps.amount)}</div>` : ''}
       <div class="bar">
-        ${can('expense.create') ? `<button onclick="addX()">Nouvelle dépense</button>` : ''}
-        ${can('cash.manage') ? `<button class="b2" onclick="addM()">Mouvement de caisse</button>` : ''}
-        <button class="b2" onclick="go('finevents')">Journal finance</button>
-        <button class="b2" onclick="go('cli')">Créances</button>
-        <button class="b2" onclick="go('four')">Dettes four.</button>
-        <button class="b2" onclick="caissePdf()">📄 Export PDF</button>
+        ${can('expense.create') ? `<button onclick="addX()">${esc(tr('cash_new_expense', 'Nouvelle dépense'))}</button>` : ''}
+        ${can('cash.manage') ? `<button class="b2" onclick="addM()">${esc(tr('cash_movement', 'Mouvement de caisse'))}</button>` : ''}
+        <button class="b2" onclick="go('finevents')">${esc(tr('cash_finance_journal', 'Journal finance'))}</button>
+        <button class="b2" onclick="go('cli')">${esc(tr('cash_receivables', 'Créances'))}</button>
+        <button class="b2" onclick="go('four')">${esc(tr('cash_payables_short', 'Dettes four.'))}</button>
+        <button class="b2" onclick="caissePdf()">📄 ${esc(tr('export_pdf', 'Export PDF'))}</button>
       </div>
-      <h3>Caisses</h3>
+      <h3>${esc(tr('cash_registers', 'Caisses'))}</h3>
       <div class="cards">${reg.map(x => `<div class="card"><small>${esc(x.name)}</small><b>${f(x.balance)}</b></div>`).join('') || '<p>—</p>'}</div>
-      <h3>Comptes (MM / banques)</h3>
-      ${T(['Type', 'Nom', 'Solde'], acc.map(a => [esc(a.kind), esc(a.name), f(a.balance)]))}
-      <h3>Dépenses du jour</h3>
-      ${T(['Catégorie', 'Nb', 'Total'], exp.map(e => [esc(e.category), e.n, f(e.total)]))}
-      <h3>Journal financier du jour</h3>
-      ${T(['Type', 'Sens', 'Nb', 'Montant'], ev.map(e => [esc(e.event_type), esc(e.direction), e.n, f(e.total)]))}
+      <h3>${esc(tr('cash_accounts', 'Comptes (MM / banques)'))}</h3>
+      ${T([tr('col_type', 'Type'), tr('col_name', 'Nom'), tr('col_balance', 'Solde')], acc.map(a => [esc(a.kind), esc(a.name), f(a.balance)]))}
+      <h3>${esc(tr('cash_expenses_today', 'Dépenses du jour'))}</h3>
+      ${T([tr('expense_category', 'Catégorie'), tr('col_count', 'Nb'), tr('col_total', 'Total')], exp.map(e => [esc(e.category), e.n, f(e.total)]))}
+      <h3>${esc(tr('cash_journal_today', 'Journal financier du jour'))}</h3>
+      ${T([tr('col_type', 'Type'), tr('col_direction', 'Sens'), tr('col_count', 'Nb'), tr('col_amount', 'Montant')], ev.map(e => [esc(e.event_type), esc(e.direction), e.n, f(e.total)]))}
       <p style="font-size:12px;color:var(--m)">${esc((L.note) || '')}</p>`;
   };
 })();;
@@ -17736,62 +17745,62 @@ window.resetClientData = async function(id) {
 
   /* ---------- Arbre de navigation : regroupe les vues existantes (clés de V) ---------- */
   const TREE = [
-    { label: 'Tableau de bord', icon: '📊', keys: ['direction', 'dash', 'moidash', 'consolidee', 'parstation', 'eod'] },
+    { label: 'Tableau de bord', labelKey: 'nav_group_dashboard', icon: '📊', keys: ['direction', 'dash', 'moidash', 'consolidee', 'parstation', 'eod'] },
     {
-      label: 'Exploitation', icon: '⛽', keys: [], children: [
-        { label: 'Ventes & caisse', icon: '🛒', keys: ['ventes', 'factures', 'prixjour', 'caisse'] },
-        { label: 'Quarts & pompes', icon: '⏱️', keys: ['jour', 'quart', 'pompes', 'cuves', 'histcompteurs', 'qrcodes'] },
-        { label: 'Stock & approvisionnement', icon: '📦', keys: ['prod', 'stock', 'previsions', 'transferts', 'bcommande'] },
-        { label: 'Contrôles', icon: '🛡️', keys: ['risque', 'periodlock', 'alert', 'reconcile'] }
+      label: 'Exploitation', labelKey: 'nav_group_operations', icon: '⛽', keys: [], children: [
+        { label: 'Ventes & caisse', labelKey: 'nav_group_sales_cash', icon: '🛒', keys: ['ventes', 'factures', 'prixjour', 'caisse'] },
+        { label: 'Quarts & pompes', labelKey: 'nav_group_shifts_pumps', icon: '⏱️', keys: ['jour', 'quart', 'pompes', 'cuves', 'histcompteurs', 'qrcodes'] },
+        { label: 'Stock & approvisionnement', labelKey: 'nav_group_stock', icon: '📦', keys: ['prod', 'stock', 'previsions', 'transferts', 'bcommande'] },
+        { label: 'Contrôles', labelKey: 'nav_group_controls', icon: '🛡️', keys: ['risque', 'periodlock', 'alert', 'reconcile'] }
       ]
     },
-    { label: 'Gestion commerciale', icon: '🤝', keys: ['cli', 'flotte', 'fidelite', 'espaceclient', 'four', 'achats', 'vendeurs'] },
+    { label: 'Gestion commerciale', labelKey: 'nav_group_commercial', icon: '🤝', keys: ['cli', 'flotte', 'fidelite', 'espaceclient', 'four', 'achats', 'vendeurs'] },
     {
-      label: 'Ressources humaines', icon: '👥', keys: ['emp'], children: [
-        { label: 'Pilotage RH', icon: '📋', keys: ['rhdash', 'rh', 'rhalerts', 'rhr', 'audrh', 'rhme'] },
-        { label: 'Présence & planning', icon: '🗓️', keys: ['rhatt', 'rhleaves', 'rhot', 'rhsched', 'rhteams'] },
-        { label: 'Compétences & suivi', icon: '🎓', keys: ['rhcontracts', 'rhdocs', 'rhskills', 'rhtrain', 'rheval', 'rhdisc'] },
-        { label: 'Paie', icon: '💵', keys: ['rhctl', 'rhperiods', 'rhrules', 'declarations', 'act'] }
+      label: 'Ressources humaines', labelKey: 'nav_group_hr', icon: '👥', keys: ['emp'], children: [
+        { label: 'Pilotage RH', labelKey: 'nav_group_hr_pilot', icon: '📋', keys: ['rhdash', 'rh', 'rhalerts', 'rhr', 'audrh', 'rhme'] },
+        { label: 'Présence & planning', labelKey: 'nav_group_hr_attendance', icon: '🗓️', keys: ['rhatt', 'rhleaves', 'rhot', 'rhsched', 'rhteams'] },
+        { label: 'Compétences & suivi', labelKey: 'nav_group_hr_skills', icon: '🎓', keys: ['rhcontracts', 'rhdocs', 'rhskills', 'rhtrain', 'rheval', 'rhdisc'] },
+        { label: 'Paie', labelKey: 'nav_group_hr_payroll', icon: '💵', keys: ['rhctl', 'rhperiods', 'rhrules', 'declarations', 'act'] }
       ]
     },
     {
-      label: 'Finance & rapports', icon: '📈', keys: [], children: [
-        { label: 'Trésorerie', icon: '💰', keys: ['treso', 'dettes', 'mmcomm', 'finevents'] },
-        { label: 'Résultats', icon: '📊', keys: ['profit', 'fin', 'ctrlfin'] },
-        { label: 'Rapports & données', icon: '🗂️', keys: ['rapports', 'exports', 'archive', 'imports'] }
+      label: 'Finance & rapports', labelKey: 'nav_group_finance', icon: '📈', keys: [], children: [
+        { label: 'Trésorerie', labelKey: 'nav_group_treasury', icon: '💰', keys: ['treso', 'dettes', 'mmcomm', 'finevents'] },
+        { label: 'Résultats', labelKey: 'nav_group_results', icon: '📊', keys: ['profit', 'fin', 'ctrlfin'] },
+        { label: 'Rapports & données', labelKey: 'nav_group_reports', icon: '🗂️', keys: ['rapports', 'exports', 'archive', 'imports'] }
       ]
     },
-    { label: 'Comptabilité', icon: '📒', keys: ['compta'] },
+    { label: 'Comptabilité', labelKey: 'nav_group_accounting', icon: '📒', keys: ['compta'] },
     {
-      label: 'La Fiscalité', icon: '⚖️', keys: [], children: [
-        { label: 'Accueil & profil', icon: '🏠', keys: ['fiscalhub', 'fiscal', 'fiscalest'] },
-        { label: 'Déclarations & périodes', icon: '🧾', keys: ['fiscal2', 'fiscal3', 'fiscaldash', 'fiscaldl', 'fiscalcheck', 'fiscalstorage'] },
-        { label: 'Audit & score', icon: '🔎', keys: ['fiscalaudit', 'fiscalrulesview', 'fiscalscore', 'fiscalactivity', 'fiscalyear'] }
+      label: 'La Fiscalité', labelKey: 'nav_group_fiscal', icon: '⚖️', keys: [], children: [
+        { label: 'Accueil & profil', labelKey: 'nav_group_fiscal_home', icon: '🏠', keys: ['fiscalhub', 'fiscal', 'fiscalest'] },
+        { label: 'Déclarations & périodes', labelKey: 'nav_group_fiscal_decl', icon: '🧾', keys: ['fiscal2', 'fiscal3', 'fiscaldash', 'fiscaldl', 'fiscalcheck', 'fiscalstorage'] },
+        { label: 'Audit & score', labelKey: 'nav_group_fiscal_audit', icon: '🔎', keys: ['fiscalaudit', 'fiscalrulesview', 'fiscalscore', 'fiscalactivity', 'fiscalyear'] }
       ]
     },
-    { label: 'Communication', icon: '💬', keys: ['msg'] },
+    { label: 'Communication', labelKey: 'nav_group_communication', icon: '💬', keys: ['msg'] },
     {
-      label: 'Administration', icon: '🛡️', keys: [], children: [
-        { label: 'Accès & rôles', icon: '🔐', keys: ['param', 'teamroles', 'roles', 'msgroles', 'packs'] },
-        { label: 'Station & paramètres', icon: '⚙️', keys: ['settings_hub', 'dashcfg', 'rhsettings', 'licence'] },
-        { label: 'Stations & audit', icon: '🏪', keys: ['stations', 'carte', 'admin', 'audit', 'auditx'] }
+      label: 'Administration', labelKey: 'nav_group_admin', icon: '🛡️', keys: [], children: [
+        { label: 'Accès & rôles', labelKey: 'nav_group_admin_access', icon: '🔐', keys: ['param', 'teamroles', 'roles', 'msgroles', 'packs'] },
+        { label: 'Station & paramètres', labelKey: 'nav_group_admin_station', icon: '⚙️', keys: ['settings_hub', 'dashcfg', 'rhsettings', 'licence'] },
+        { label: 'Stations & audit', labelKey: 'nav_group_admin_stations', icon: '🏪', keys: ['stations', 'carte', 'admin', 'audit', 'auditx'] }
       ]
     },
-    { label: 'Mon profil & aide', icon: '🙋', keys: ['moi', 'clients', 'onboard', 'aide', 'besoin_aide'] }
+    { label: 'Mon profil & aide', labelKey: 'nav_group_profile_help', icon: '🙋', keys: ['moi', 'clients', 'onboard', 'aide', 'besoin_aide'] }
   ];
 
   // Arbre du Superadmin : uniquement l'administration de la plateforme (aucune rubrique d'exploitation ou de RH de station)
   const SA_TREE = [
-    { label: 'Tableau de bord', icon: 'dashboard', keys: ['admin'] },
-    { label: 'Clients & licences', icon: 'clients', keys: ['clients', 'packs', 'carte'] },
-    { label: 'Finance & rapports', icon: 'finance', keys: ['pfin'] },
-    { label: 'Messagerie', icon: 'messagerie', keys: ['msg'] },
-    { label: 'Administration', icon: 'settings', keys: ['roles', 'homeadmin', 'accesskeys'] },
-    { label: 'Mon profil & aide', icon: 'settings', keys: ['besoin_aide'] }
+    { label: 'Tableau de bord', labelKey: 'nav_group_dashboard', icon: 'dashboard', keys: ['admin'] },
+    { label: 'Clients & licences', labelKey: 'nav_group_sa_clients', icon: 'clients', keys: ['clients', 'packs', 'carte'] },
+    { label: 'Finance & rapports', labelKey: 'nav_group_finance', icon: 'finance', keys: ['pfin'] },
+    { label: 'Messagerie', labelKey: 'nav_group_sa_messaging', icon: 'messagerie', keys: ['msg'] },
+    { label: 'Administration', labelKey: 'nav_group_admin', icon: 'settings', keys: ['roles', 'homeadmin', 'accesskeys'] },
+    { label: 'Mon profil & aide', labelKey: 'nav_group_profile_help', icon: 'settings', keys: ['besoin_aide'] }
   ];
   const treeFor = () => (ME && ME.is_global ? SA_TREE : TREE);
   // Dernier onglet du menu, pour tous les comptes (vue enregistrée par ext-about.js ; texte modifiable par le Superadmin).
-  const ABOUT_NODE = { label: 'A propos de Manager PRO', icon: 'ℹ️', keys: ['apropos'] };
+  const ABOUT_NODE = { label: 'A propos de Manager PRO', labelKey: 'nav_about', icon: 'ℹ️', keys: ['apropos'] };
 
   // Icônes SVG locales : cohérentes, nettes en mode clair/sombre et sans dépendance externe.
   const SVG_PATHS = {
@@ -17819,6 +17828,15 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
   // Phase 3 : libellé traduit si le module i18n est chargé, sinon libellé français d'origine.
   const labelOf = k => (typeof navLabel === 'function' ? navLabel(k) : (V[k] ? V[k][0] : k));
 
+  /* Phase 3 (universalité) : traduction avec repli explicite.
+     i18n.js est un module différé : au premier rendu `window.tf` n'existe pas encore.
+     On renvoie alors le texte français d'origine — l'écran reste identique en FR, et
+     le module émet `langchange` une fois chargé, ce qui re-rend la vue. */
+  const tr = (key, fr, vars) => {
+    if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
+    return fr;
+  };
+
   function link(k, on, used) {
     used.add(k);
     return `<a class="nav-link${k === on ? ' on' : ''}" role="menuitem" tabindex="0" data-go="${k}" data-tip="${esc(labelOf(k))}"><span class="ico">${ico(k)}</span><span class="nav-label">${esc(labelOf(k))}</span></a>`;
@@ -17833,12 +17851,14 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
       return { html: link(leaves[0], on, used), active };
     }
     const inner = leaves.map(k => link(k, on, used)).join('') + subs.map(s => s.html).join('');
+    // Phase 3 : libellé de groupe traduit (repli sur le libellé français d'origine).
+    const glabel = g.labelKey ? tr(g.labelKey, g.label) : g.label;
     return {
       active,
       html: `<div class="nav-node lvl${level}${active ? ' has-active' : ''}">
-        <a class="nav-link nav-parent" role="menuitem" tabindex="0" aria-haspopup="true" aria-expanded="false" data-tip="${esc(g.label)}">
-          <span class="ico">${ME && ME.is_global ? (svgIcon(g.icon) || '•') : (g.icon || '•')}</span><span class="nav-label">${esc(g.label)}</span><span class="chev" aria-hidden="true">›</span></a>
-        <div class="flyout" role="menu" aria-label="${esc(g.label)}"><div class="flyout-title">${esc(g.label)}</div>${inner}</div>
+        <a class="nav-link nav-parent" role="menuitem" tabindex="0" aria-haspopup="true" aria-expanded="false" data-tip="${esc(glabel)}">
+          <span class="ico">${ME && ME.is_global ? (svgIcon(g.icon) || '•') : (g.icon || '•')}</span><span class="nav-label">${esc(glabel)}</span><span class="chev" aria-hidden="true">›</span></a>
+        <div class="flyout" role="menu" aria-label="${esc(glabel)}"><div class="flyout-title">${esc(glabel)}</div>${inner}</div>
       </div>`
     };
   }
@@ -17852,7 +17872,7 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
     const tail = node(ABOUT_NODE, on, used, 1);
     // Filet de sécurité : toute vue accessible non classée reste atteignable (rien ne disparaît du menu)
     const rest = Object.keys(V).filter(k => !used.has(k) && visible(k));
-    if (rest.length) { const o = node({ label: 'Autres', icon: '📁', keys: rest }, on, used, 1); if (o) parts.push(o.html); }
+    if (rest.length) { const o = node({ label: 'Autres', labelKey: 'nav_group_other', icon: '📁', keys: rest }, on, used, 1); if (o) parts.push(o.html); }
     if (tail) parts.push(tail.html);
     nav.classList.add('nav2');
     nav.classList.toggle('collapsed', collapsed && !isMobile());
@@ -17867,8 +17887,8 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
     nav.innerHTML = `<div class="nav-head">
         <div class="nav-logo" data-brand="mark" data-brand-scope="${navMarkScope}">${navMark}</div>
         <div class="nav-title"><b data-brand="name" data-brand-scope="${navMarkScope}">${esc(navName)}</b><small data-brand="tagline" data-brand-scope="${navMarkScope}" ${BRAND.tagline ? '' : 'hidden'}>${esc(BRAND.tagline || '')}</small></div>
-        <a class="nav-collapse" role="button" tabindex="0" title="Réduire / développer le menu" aria-label="Réduire ou développer le menu" onclick="toggleNavCollapse()">${collapsed ? '›' : '‹'}</a>
-        <a class="nav-hide" role="button" tabindex="0" title="Masquer complètement le menu" aria-label="Masquer complètement le menu" onclick="hideNavCompletely()">×</a>
+        <a class="nav-collapse" role="button" tabindex="0" title="${esc(tr('nav_collapse', 'Réduire / développer le menu'))}" aria-label="${esc(tr('nav_collapse', 'Réduire ou développer le menu'))}" onclick="toggleNavCollapse()">${collapsed ? '›' : '‹'}</a>
+        <a class="nav-hide" role="button" tabindex="0" title="${esc(tr('nav_hide', 'Masquer complètement le menu'))}" aria-label="${esc(tr('nav_hide', 'Masquer complètement le menu'))}" onclick="hideNavCompletely()">×</a>
       </div>
       <div class="nav-scroll" role="menu">${parts.join('')}</div>`;
     bindNav(nav);
@@ -17926,7 +17946,7 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
      elle porte le nom de la rubrique cliquée et liste les pages accessibles de cette rubrique.
      Chaque page garde ses propres contrôles de droits. */
   function sectionPages(label) {
-    const g = treeFor().find(x => x.label === label);
+    const g = treeFor().find(x => x.label === label || (x.labelKey && tr(x.labelKey, x.label) === label));
     if (!g) return [];
     const keys = [];
     const collect = n => { (n.keys || []).forEach(k => keys.push(k)); (n.children || []).forEach(collect); };
@@ -17936,7 +17956,7 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
   window.navSectionPages = sectionPages;
   if (typeof TITLES === 'object') TITLES.secthub = 'Rubrique';
   if (typeof VM === 'object') VM.secthub = async function () {
-    const label = (typeof arg === 'string' && arg) || 'Rubrique';
+    const label = (typeof arg === 'string' && arg) || tr('nav_section_hub', 'Rubrique');
     const ttl = document.getElementById('ttl'); if (ttl) ttl.textContent = label;
     const cards = sectionPages(label).map(k => `<button type="button" class="sec-hub-card" onclick="go('${k}')"><span class="sec-hub-ico">${ico(k)}</span><b>${esc(labelOf(k))}</b></button>`).join('');
     return `<style>
@@ -17947,8 +17967,8 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
       .sec-hub-ico .nav-svg{width:20px;height:20px}
     </style>
     <h2 style="margin-top:0">${esc(label)}</h2>
-    <p class="muted">Choisissez une page de cette rubrique.</p>
-    <div class="sec-hub">${cards || '<p class="muted">Aucune page accessible dans cette rubrique.</p>'}</div>`;
+    <p class="muted">${esc(tr('nav_section_hub_hint', 'Choisissez une page de cette rubrique.'))}</p>
+    <div class="sec-hub">${cards || `<p class="muted">${esc(tr('nav_section_hub_empty', 'Aucune page accessible dans cette rubrique.'))}</p>`}</div>`;
   };
 
   function bindNav(nav) {
@@ -18012,7 +18032,7 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
       document.body.classList.toggle('nav-horizontal');
       const on = document.body.classList.contains('nav-horizontal');
       try { localStorage.setItem('smp-nav-horizontal', on ? '1' : '0'); } catch (_) {}
-      toast(on ? 'Menu horizontal activé (écrans larges)' : 'Menu vertical rétabli', 'info');
+      toast(on ? tr('nav_horizontal_on', 'Menu horizontal activé (écrans larges)') : tr('nav_horizontal_off', 'Menu vertical rétabli'), 'info');
       if (typeof paintNav === 'function') paintNav();
       else if (typeof initShell === 'function') { /* redraw on next go */ }
     } catch (e) { console.warn(e); }
@@ -18219,7 +18239,7 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
   const displayName = () => (ME && (ME.full_name || ME.login)) || '';
   const roleText = () => {
     if (!ME) return '';
-    if (ME.is_global) return 'Superadmin · Administrateur principal';
+    if (ME.is_global) return tr('role_superadmin', 'Superadmin · Administrateur principal');
     const role = ME.role_label || ME.role || '';
     return ME.job_title && ME.job_title !== role ? ME.job_title + ' · ' + role : role;
   };
@@ -18242,16 +18262,16 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
       </div>
       <div class="user-menu" id="user-menu" role="menu">
         <div class="um-head"><span class="avatar big avatar-me">${esc(init)}</span><div><b>${esc(name)}</b><small>${esc(ME.login || '')}</small><small>${esc(roleText())}</small></div></div>
-        <a role="menuitem" tabindex="0" onclick="closeUserMenu();pickMyPhoto()">📷 Changer ma photo</a>
-        <a role="menuitem" tabindex="0" data-pwa-install hidden onclick="closeUserMenu();pwaInstall()">📲 Installer l'application</a>
-        <a role="menuitem" tabindex="0" onclick="closeUserMenu();go('offlineq')">📡 File hors-ligne</a>
-        ${window.AndroidBridge && AndroidBridge.openSettings ? '<a role="menuitem" tabindex="0" onclick="closeUserMenu();AndroidBridge.openSettings()">⚙ Réglages de l\'application</a>' : ''}
-        <a role="menuitem" tabindex="0" onclick="closeUserMenu();typeof personalThemeEditor==='function'&&personalThemeEditor()">🎨 Mon thème</a>
-        <a role="menuitem" tabindex="0" onclick="closeUserMenu();typeof personalNavColorsEditor==='function'&&personalNavColorsEditor()">🎨 Couleurs du menu</a>
-        <a role="menuitem" tabindex="0" onclick="closeUserMenu();typeof toggleDayNight==='function'&&toggleDayNight()">🌓 Jour / Nuit</a>
+        <a role="menuitem" tabindex="0" onclick="closeUserMenu();pickMyPhoto()">📷 ${esc(tr('profile_change_photo', 'Changer ma photo'))}</a>
+        <a role="menuitem" tabindex="0" data-pwa-install hidden onclick="closeUserMenu();pwaInstall()">📲 ${esc(tr('profile_install_app', "Installer l'application"))}</a>
+        <a role="menuitem" tabindex="0" onclick="closeUserMenu();go('offlineq')">📡 ${esc(tr('profile_offline_queue', 'File hors-ligne'))}</a>
+        ${window.AndroidBridge && AndroidBridge.openSettings ? `<a role="menuitem" tabindex="0" onclick="closeUserMenu();AndroidBridge.openSettings()">⚙ ${esc(tr('profile_app_settings', "Réglages de l'application"))}</a>` : ''}
+        <a role="menuitem" tabindex="0" onclick="closeUserMenu();typeof personalThemeEditor==='function'&&personalThemeEditor()">🎨 ${esc(tr('profile_my_theme', 'Mon thème'))}</a>
+        <a role="menuitem" tabindex="0" onclick="closeUserMenu();typeof personalNavColorsEditor==='function'&&personalNavColorsEditor()">🎨 ${esc(tr('profile_nav_colors', 'Couleurs du menu'))}</a>
+        <a role="menuitem" tabindex="0" onclick="closeUserMenu();typeof toggleDayNight==='function'&&toggleDayNight()">🌓 ${esc(tr('profile_day_night', 'Jour / Nuit'))}</a>
         ${lang ? `<a role="menuitem" tabindex="0" id="lang-toggle" onclick="closeUserMenu();I18N.setLang(I18N.getLang()==='fr'?'en':'fr')">🌐 ${lang}</a>` : ''}
-        <a role="menuitem" tabindex="0" onclick="closeUserMenu();chgPwd()">🔑 Mot de passe</a>${isLocalAdmin()?'<a role="menuitem" tabindex="0" onclick="closeUserMenu();chgLogin()">🆔 Identifiant</a>':''}
-        <a role="menuitem" tabindex="0" class="um-danger" onclick="closeUserMenu();logout()">⏻ Déconnexion</a>
+        <a role="menuitem" tabindex="0" onclick="closeUserMenu();chgPwd()">🔑 ${esc(tr('password', 'Mot de passe'))}</a>${isLocalAdmin()?`<a role="menuitem" tabindex="0" onclick="closeUserMenu();chgLogin()">🆔 ${esc(tr('profile_login_id', 'Identifiant'))}</a>`:''}
+        <a role="menuitem" tabindex="0" class="um-danger" onclick="closeUserMenu();logout()">⏻ ${esc(tr('logout', 'Déconnexion'))}</a>
       </div>`;
   }
   window.closeUserMenu = function () {
@@ -18267,35 +18287,35 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
 
   // Photo de profil : PNG / JPEG, 2 Mo maximum (contrôle d'après les octets côté serveur)
   window.pickMyPhoto = function () {
-    modal(`<h3>Ma photo de profil</h3><p style="color:var(--m)">PNG ou JPEG, 2 Mo maximum.</p>
+    modal(`<h3>${esc(tr('profile_photo_title', 'Ma photo de profil'))}</h3><p style="color:var(--m)">${esc(tr('profile_photo_hint', 'PNG ou JPEG, 2 Mo maximum.'))}</p>
       <input type="file" id="mpf" accept="image/png,image/jpeg">
       <div style="margin:12px 0"><img id="mpp" class="avatar big" style="display:none;width:96px;height:96px;border-radius:50%;object-fit:cover" alt=""></div>
-      <div class="r"><button class="b2" onclick="closeM()">Annuler</button>
-      ${ME.has_photo ? '<button class="b2 bd" id="mpd">Supprimer</button>' : ''}<button id="mpo" disabled>Enregistrer</button></div>`);
+      <div class="r"><button class="b2" onclick="closeM()">${esc(tr('cancel', 'Annuler'))}</button>
+      ${ME.has_photo ? `<button class="b2 bd" id="mpd">${esc(tr('profile_photo_delete', 'Supprimer'))}</button>` : ''}<button id="mpo" disabled>${esc(tr('save', 'Enregistrer'))}</button></div>`);
     let data = null;
     document.getElementById('mpf').onchange = e => {
       const f = e.target.files[0]; if (!f) return;
-      if (!/^image\/(png|jpeg)$/.test(f.type)) return toast('Format refusé : PNG ou JPEG uniquement', 'error');
-      if (f.size > 2 * 1024 * 1024) return toast('Fichier trop volumineux (2 Mo maximum)', 'error');
+      if (!/^image\/(png|jpeg)$/.test(f.type)) return toast(tr('profile_photo_format', 'Format refusé : PNG ou JPEG uniquement'), 'error');
+      if (f.size > 2 * 1024 * 1024) return toast(tr('profile_photo_too_big', 'Fichier trop volumineux (2 Mo maximum)'), 'error');
       const rd = new FileReader();
       rd.onload = () => { data = rd.result; const p = document.getElementById('mpp'); p.src = data; p.style.display = 'block'; document.getElementById('mpo').disabled = false; };
       rd.readAsDataURL(f);
     };
     document.getElementById('mpo').onclick = async () => {
-      try { await api('PUT', '/me/photo', { data_url: data }); ME.has_photo = true; closeM(); toast('Photo enregistrée', 'success'); refreshChip(); }
+      try { await api('PUT', '/me/photo', { data_url: data }); ME.has_photo = true; closeM(); toast(tr('profile_photo_saved', 'Photo enregistrée'), 'success'); refreshChip(); }
       catch (e) { toast(errMsg(e), 'error'); }
     };
     const del = document.getElementById('mpd');
     if (del) del.onclick = async () => {
-      try { await api('DELETE', '/me/photo'); ME.has_photo = false; closeM(); toast('Photo supprimée', 'success'); refreshChip(); } catch (e) { toast(errMsg(e), 'error'); }
+      try { await api('DELETE', '/me/photo'); ME.has_photo = false; closeM(); toast(tr('profile_photo_deleted', 'Photo supprimée'), 'success'); refreshChip(); } catch (e) { toast(errMsg(e), 'error'); }
     };
   };
 
   function shortcutsHtml() {
     const out = [];
     if (ME && ME.is_global) return '';
-    if (can('sale.create') && typeof addS === 'function') out.push('<button class="b2 sc" onclick="addS()" title="Nouvelle vente produit ou carburant (N)">＋ Vente</button>');
-    if (V.caisse && can(V.caisse[1])) out.push('<button class="b2 sc" onclick="go(\'caisse\')" title="Caisse et dépenses">💰 Caisse</button>');
+    if (can('sale.create') && typeof addS === 'function') out.push(`<button class="b2 sc" onclick="addS()" title="${esc(tr('shortcut_sale_title', 'Nouvelle vente produit ou carburant (N)'))}">＋ ${esc(tr('shortcut_sale', 'Vente'))}</button>`);
+    if (V.caisse && can(V.caisse[1])) out.push(`<button class="b2 sc" onclick="go('caisse')" title="${esc(tr('shortcut_cash_title', 'Caisse et dépenses'))}">💰 ${esc(tr('shortcut_cash', 'Caisse'))}</button>`);
     return out.join('');
   }
   window.refreshTenantBrand = async function () {
@@ -18343,6 +18363,20 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
     applyBrand();
     if (typeof refreshTenantBrand === 'function') refreshTenantBrand();
   };
+
+  /* Phase 3 (universalité) : au changement de langue, la coquille se re-rend.
+     app.js re-rend la VUE (go(cur)) ; ici on rafraîchit ce que la coquille possède :
+     le menu de navigation (libellés de groupes) et le menu profil (chip + entrées).
+     Le module i18n émet `langchange` ; au chargement initial (`initial: true`) le
+     shell n'est pas encore construit, on ne fait donc rien. */
+  window.addEventListener('langchange', e => {
+    if (e && e.detail && e.detail.initial) return;
+    if (!ME) return;
+    try { if (typeof window.renderNav === 'function') window.renderNav(typeof cur !== 'undefined' ? cur : ''); } catch (_) {}
+    try { refreshChip(); } catch (_) {}
+    try { const sc = document.getElementById('top-shortcuts'); if (sc) sc.innerHTML = shortcutsHtml(); } catch (_) {}
+    try { tick(); } catch (_) {}
+  });
 })();;
 /* ==== /ext-nav-colors.js ==== */
 /* Couleurs personnalisables du menu de gauche et de l'en-tête (fond bleu par défaut).
@@ -18952,6 +18986,14 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
 
   /* ---------- 3. Tableau de bord ---------- */
   const E = s => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  /* Phase 3 (universalité) : traduction avec repli sur le texte français d'origine.
+     Script classique chargé avant le module i18n : tant que window.tf n'existe pas, on
+     renvoie le libellé français — l'écran FR ne change pas, et le module émet
+     `langchange` une fois chargé pour re-rendre la vue. */
+  const tr = (key, fr, vars) => {
+    if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
+    return fr;
+  };
   const N = x => Number(x) || 0;
   const LOC = () => { try { return typeof loc === 'function' ? loc() : 'fr-FR'; } catch (e) { return 'fr-FR'; } };
   const money = n => (typeof f === 'function' ? f(n) : new Intl.NumberFormat(LOC()).format(N(n)));
@@ -19138,7 +19180,7 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
     return `<div class="dv2">
 ${adText}
 <div class="dv2-head">
-  <div class="dv2-hello"><h1>Bonjour, ${E(first)} 👋</h1><p>Voici un aperçu de l'activité de votre station ${today ? "aujourd'hui" : E(periodTxt)}.</p></div>
+  <div class="dv2-hello"><h1>${E(tr('dash_greeting', 'Bonjour, {{name}} 👋', { name: first }))}</h1><p>${E(today ? tr('dash_intro_today', "Voici un aperçu de l'activité de votre station aujourd'hui.") : tr('dash_intro_period', "Voici un aperçu de l'activité de votre station {{period}}.", { period: periodTxt }))}</p></div>
   <div class="dv2-pills">
     <div class="dv2-pill"><span class="pi" aria-hidden="true">⛽</span>${multi ? `<select aria-label="Station" onchange="chSt(this.value)">${ME.stations.map(s => `<option value="${s.id}" ${String(s.id) === String(SID) ? 'selected' : ''}>${E(s.name)}</option>`).join('')}</select>` : `<div><b>${E(st.name || 'Station')}</b>${place ? `<small>${E(place)}</small>` : ''}</div>`}</div>
     <div class="dv2-pill"><span class="pi" aria-hidden="true">🗓</span><span id="dv2-clock"></span></div>
@@ -22335,6 +22377,13 @@ ${adImages}
   };
 
   // Entrée menu utilisateur
+  /* Phase 3 (universalité) : traduction avec repli sur le texte français d'origine. */
+  const tr = (key, fr, vars) => {
+    if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
+    return fr;
+  };
+  const pushLabel = () => enabled() ? '🔔 ' + tr('push_notifications_on', 'Notifications : ON') : '🔔 ' + tr('push_enable', 'Activer les notifications');
+  const bellLabel = () => soundOn() ? '🔊 ' + tr('bell_sound_on', 'Son de la cloche : ON') : '🔇 ' + tr('bell_sound_off', 'Son de la cloche : OFF');
   const prevInit = window.initShell;
   window.initShell = async function () {
     if (typeof prevInit === 'function') await prevInit();
@@ -22349,16 +22398,16 @@ ${adImages}
         if (typeof closeUserMenu === 'function') closeUserMenu();
         if (enabled()) disablePushNotifications();
         else enablePushNotifications();
-        a.textContent = enabled() ? '🔔 Notifications : ON' : '🔔 Activer les notifications';
+        a.textContent = pushLabel();
       };
-      a.textContent = enabled() ? '🔔 Notifications : ON' : '🔔 Activer les notifications';
+      a.textContent = pushLabel();
       um.appendChild(a);
     }
     if (um && !document.getElementById('bell-sound-link')) {
       const b = document.createElement('a');
       b.id = 'bell-sound-link'; b.setAttribute('role', 'menuitem'); b.tabIndex = 0;
-      b.textContent = soundOn() ? '🔊 Son de la cloche : ON' : '🔈 Son de la cloche : OFF';
-      b.onclick = function () { if (typeof closeUserMenu === 'function') closeUserMenu(); smpToggleBellSound(); b.textContent = soundOn() ? '🔊 Son de la cloche : ON' : '🔈 Son de la cloche : OFF'; };
+      b.textContent = bellLabel();
+      b.onclick = function () { if (typeof closeUserMenu === 'function') closeUserMenu(); smpToggleBellSound(); b.textContent = bellLabel(); };
       um.appendChild(b);
     }
     if (um && !document.getElementById('team-usage-link') && typeof ME !== 'undefined' && ME && ME.role === 'ADMIN' && !ME.is_global) {

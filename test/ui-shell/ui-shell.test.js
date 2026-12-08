@@ -47,7 +47,10 @@ async function mock(page) {
 // ANO-09 : serviceWorkers: 'block' (le SW PWA contourne page.route) ; /public/home → 404 (accueil public facultatif)
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port;
-  const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1366, height: 800 }, serviceWorkers: 'block' }); const page = await ctx.newPage();
+  // Phase 3 : l'interface est multilingue et suit la langue du navigateur. Ce test
+  // vérifie les libellés FRANÇAIS : on fixe donc la locale du contexte (sinon un
+  // navigateur en en-US affiche l'interface en anglais et tous les libellés échouent).
+  const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1366, height: 800 }, serviceWorkers: 'block', locale: 'fr-FR' }); const page = await ctx.newPage();
   const errs = []; page.on('pageerror', e => { errs.push(e.message); console.log('   [pageerror]', e.message); }); await mock(page);
   console.log('== Connexion / branding');
   page.on('console', m => { if (m.type()==='error') console.log('   [console.error]', m.text()); });
