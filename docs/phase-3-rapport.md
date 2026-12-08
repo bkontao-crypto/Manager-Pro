@@ -3,7 +3,7 @@
 **Projet** : Manager-Pro (Station Manager Pro)
 **Branche** : `phase-3-universalite`
 **Date de clôture** : 8 décembre 2026
-**Statut** : terminée — **push restant à faire côté utilisateur** (aucun remote fourni)
+**Statut** : terminée et **poussée** sur `origin` (`bkontao-crypto/Manager-Pro`)
 
 ---
 
@@ -61,15 +61,23 @@ devient « Payée » ou « Paid ». C'est vérifié automatiquement par
 ## 3. Commits sur `phase-3-universalite`
 
 ```
-7f69b53  docs(phase 3): chiffres de clôture + script de parité FR/EN
-885a486  docs(phase 3): tests bloqués sans PostgreSQL
-bb55c9e  i18n(phase 3, étape 3 bis): ext-p5, ext-design, ext-push
-0ea1c90  i18n(phase 3): ext-push — entrées notifications et son de cloche + clés FR/EN
-ddb92af  Phase 3 — écrans tableau de bord, ventes et caisse : textes codés en dur traduits
-3c1c179  Phase 3 — menu profil et navigation : libellés traduits dans ext-shell.js
-5ea60c3  Phase 3 — i18n : helper tf() et clés FR/EN des écrans principaux
-f29837b  Phase 0 — Reconstruction : état du dépôt fourni (archive Manager-Pro-main)
+db52def  docs(phase 3): rapport de fin de phase et procédure de push
+e76e30f  docs(phase 3): chiffres de clôture + script de parité FR/EN
+27cb2b2  docs(phase 3): tests bloqués sans PostgreSQL
+b25540c  i18n(phase 3, étape 3 bis): ext-p5, ext-design, ext-push
+af3556c  i18n(phase 3): ext-push — entrées notifications et son de cloche + clés FR/EN
+e13b250  Phase 3 — écrans tableau de bord, ventes et caisse : textes codés en dur traduits
+56edf90  Phase 3 — menu profil et navigation : libellés traduits dans ext-shell.js
+2fcf893  Phase 3 — i18n : helper tf() et clés FR/EN des écrans principaux
+2cc90f5  (base distante) Phase 3 « Universalite » : i18n.js en module ES, re-rendu au changement de langue
 ```
+
+Les 8 commits ont été **rebasés sur `origin/phase-3-universalite`** (`2cc90f5`)
+au moment du push : l'archive fournie ne contenait pas de `.git`, la
+reconstruction locale repartait donc d'une racine sans ancêtre commun avec
+l'historique réel du dépôt. Le contenu de la reconstruction s'est révélé
+identique à l'état distant (seule différence : `engines.node`), le rebase
+s'est donc appliqué sans conflit et l'historique réel est préservé.
 
 Chaque étape cohérente a son commit distinct, comme demandé.
 
@@ -105,16 +113,18 @@ dans jsdom, puis vérifient qu'aucune clé i18n brute ne fuit dans le HTML produ
 
 ### 4.3 Passe complète des tests statiques
 
-Tous les fichiers `test/*static*.js` (168) ont été exécutés :
+Tous les fichiers `test/*static*.js` et `test/*-unit.js` (224) ont été
+exécutés :
 
 ```
-PASS=167  FAIL=1
+PASS=222  FAIL=2
 FAILED: test/acces-audit-decisions-static.js
+        test/billing-issue-unit.js
 ```
 
-**L'échec est préexistant.** Reproduit à l'identique dans un `git worktree`
-créé sur `main` (commit `f29837b`, sans aucune modification de la phase 3). Ce
-n'est pas une régression introduite ici.
+**Les deux échecs sont préexistants.** Reproduits à l'identique dans un
+`git worktree` créé sur `origin/phase-3-universalite` (`2cc90f5`, sans aucune
+modification de la phase 3). Ce ne sont pas des régressions introduites ici.
 
 ### 4.4 Vérification responsive en navigateur réel
 
@@ -176,41 +186,54 @@ Détail complet dans `docs/phase-3-tests.md`.
 
 | Consigne | État |
 |---|---|
-| Ne pas écraser les branches antérieures | ✔ `main`, `phase-1-performance`, `phase-2-architecture` intactes, toutes sur `f29837b` |
+| Ne pas écraser les branches antérieures | ✔ `main`, `phase-1-performance`, `phase-2-architecture` réalignées sur leurs équivalents distants, aucun commit écrasé ; push en fast-forward, sans `--force` |
 | Compatibilité avec les modules ES de la phase 2 | ✔ `i18n.js` reste un module ES ; `responsive-v3.js` non modifié ; pont `window.*` conservé pour les scripts classiques |
 | Chaque nouvelle clé existe en FR et en EN | ✔ vérifié automatiquement, 268/268, aucune asymétrie |
 | Vérification responsive | ✔ navigateur réel, 4 largeurs |
 | Validation des parcours critiques | ⚠ partielle — rendu FR/EN et coquille validés ; parcours API bloqués faute de PostgreSQL |
-| Commit distinct par étape cohérente | ✔ 7 commits |
+| Commit distinct par étape cohérente | ✔ 8 commits |
 
 ---
 
-## 7. Push — à faire côté utilisateur
+## 7. Push — effectué
 
-**Aucun remote n'est configuré** dans le dépôt (`git remote -v` est vide) et
-aucune URL ne m'a été fournie. La branche n'a donc **pas** été poussée.
+**Dépôt** : https://github.com/bkontao-crypto/Manager-Pro
 
-Une fois le remote configuré, exécuter :
+Le dépôt distant **existait déjà** et contenait ~60 branches, dont les quatre
+branches du projet à des commits différents des nôtres. Aucun écrasement n'a
+été fait :
 
-```bash
-cd Manager-Pro-main
+1. `git fetch origin` puis comparaison. `git merge-base` a confirmé l'absence
+d'ancêtre commun (reconstruction locale depuis l'archive).
+2. `git diff f29837b origin/phase-3-universalite` a montré que notre Phase 0
+était **identique** à l'état distant, à une ligne de `package-lock.json` près
+(`engines.node`). Le travail local prolonge donc bien l'état distant.
+3. `git rebase --onto origin/phase-3-universalite f29837b phase-3-universalite`
+— **sans conflit**.
+4. `main`, `phase-1-performance` et `phase-2-architecture` ont été réalignées
+sur leurs équivalents distants (elles ne portaient aucun commit propre).
+5. `git push origin phase-3-universalite` — **fast-forward** `2cc90f5..db52def`,
+sans `--force`.
 
-# 1. Configurer le remote (une seule fois)
-git remote add origin https://github.com/<compte>/Manager-Pro.git
+Une branche de sauvegarde `backup/phase-3-local-26a1c2c` conserve l'état local
+avant rebase (non poussée).
 
-# 2. Pousser les quatre branches
-git push -u origin main
-git push -u origin phase-1-performance
-git push -u origin phase-2-architecture
-git push -u origin phase-3-universalite
+### Vérification après push
+
+```
+3018823  refs/heads/main
+736c806  refs/heads/phase-1-performance
+c702c40  refs/heads/phase-2-architecture
+db52def  refs/heads/phase-3-universalite
 ```
 
-Si le remote existe déjà sous un autre nom, remplacer `origin` par ce nom.
-Pour ne pousser que la phase 3 :
+Aucun tag n'existe, ni localement ni sur le distant — rien à pousser de ce côté.
 
-```bash
-git push -u origin phase-3-universalite
-```
+### Nettoyage du token
+
+Le token n'a jamais été écrit dans un fichier versionné. Il a été passé via une
+variable d'environnement de shell, et le remote `origin` a été **supprimé** en
+fin d'opération. `git remote -v` est de nouveau vide.
 
 ---
 
