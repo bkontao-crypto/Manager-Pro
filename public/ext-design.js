@@ -161,6 +161,14 @@
 
   /* ---------- 3. Tableau de bord ---------- */
   const E = s => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  /* Phase 3 (universalité) : traduction avec repli sur le texte français d'origine.
+     Script classique chargé avant le module i18n : tant que window.tf n'existe pas, on
+     renvoie le libellé français — l'écran FR ne change pas, et le module émet
+     `langchange` une fois chargé pour re-rendre la vue. */
+  const tr = (key, fr, vars) => {
+    if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
+    return fr;
+  };
   const N = x => Number(x) || 0;
   const LOC = () => { try { return typeof loc === 'function' ? loc() : 'fr-FR'; } catch (e) { return 'fr-FR'; } };
   const money = n => (typeof f === 'function' ? f(n) : new Intl.NumberFormat(LOC()).format(N(n)));
@@ -347,7 +355,7 @@
     return `<div class="dv2">
 ${adText}
 <div class="dv2-head">
-  <div class="dv2-hello"><h1>Bonjour, ${E(first)} 👋</h1><p>Voici un aperçu de l'activité de votre station ${today ? "aujourd'hui" : E(periodTxt)}.</p></div>
+  <div class="dv2-hello"><h1>${E(tr('dash_greeting', 'Bonjour, {{name}} 👋', { name: first }))}</h1><p>${E(today ? tr('dash_intro_today', "Voici un aperçu de l'activité de votre station aujourd'hui.") : tr('dash_intro_period', "Voici un aperçu de l'activité de votre station {{period}}.", { period: periodTxt }))}</p></div>
   <div class="dv2-pills">
     <div class="dv2-pill"><span class="pi" aria-hidden="true">⛽</span>${multi ? `<select aria-label="Station" onchange="chSt(this.value)">${ME.stations.map(s => `<option value="${s.id}" ${String(s.id) === String(SID) ? 'selected' : ''}>${E(s.name)}</option>`).join('')}</select>` : `<div><b>${E(st.name || 'Station')}</b>${place ? `<small>${E(place)}</small>` : ''}</div>`}</div>
     <div class="dv2-pill"><span class="pi" aria-hidden="true">🗓</span><span id="dv2-clock"></span></div>

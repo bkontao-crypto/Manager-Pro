@@ -23,6 +23,15 @@
     } catch (e) { if (!e || !e.stale) toast((e && e.message) || 'Export PDF impossible', 'error'); }
   };
 
+  /* Phase 3 (universalité) : traduction avec repli sur le texte français d'origine.
+     Ces fichiers sont des scripts classiques chargés avant le module i18n : tant que
+     window.tf n'existe pas, on renvoie le libellé français — l'écran FR ne change pas,
+     et le module émet `langchange` une fois chargé pour re-rendre la vue. */
+  const tr = (key, fr, vars) => {
+    if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
+    return fr;
+  };
+
   VM.caisse = async function vCaisseP5() {
     const d = await G('/cash/overview').catch(e => ({ error: e.message }));
     if (d.error) return `<p class="warn">${esc(d.error)}</p>`;
@@ -31,34 +40,34 @@
     const ev = d.events_today || [];
     const reg = d.registers || [];
     const acc = d.accounts || [];
-    return `<h2 style="margin-top:0">Caisse & liquidités — ${esc(d.date)}</h2>
+    return `<h2 style="margin-top:0">${esc(tr('cash_title', 'Caisse & liquidités'))} — ${esc(d.date)}</h2>
       <div class="cards">
-        ${card('Espèces', L.cash)}
-        ${card('Mobile Money', L.mobile_money)}
-        ${card('Banques', L.bank)}
-        ${card('Liquidité totale', L.total)}
-        ${card('Créances clients', (d.receivables || {}).total)}
-        ${card('Dettes fournisseurs', (d.payables || {}).total)}
-        ${card('Position nette', d.net_position)}
-        ${card('Dépenses du jour', (d.expenses_today || {}).total)}
+        ${card(tr('cash_kind_cash', 'Espèces'), L.cash)}
+        ${card(tr('cash_kind_mm', 'Mobile Money'), L.mobile_money)}
+        ${card(tr('cash_kind_bank', 'Banques'), L.bank)}
+        ${card(tr('cash_total_liquidity', 'Liquidité totale'), L.total)}
+        ${card(tr('kpi_receivables', 'Créances clients'), (d.receivables || {}).total)}
+        ${card(tr('kpi_payables', 'Dettes fournisseurs'), (d.payables || {}).total)}
+        ${card(tr('cash_net_position', 'Position nette'), d.net_position)}
+        ${card(tr('cash_expenses_today', 'Dépenses du jour'), (d.expenses_today || {}).total)}
       </div>
-      ${(d.gaps && d.gaps.open_count) ? `<div class="warn">${d.gaps.open_count} écart(s) de caisse non clôturé(s) · ${f(d.gaps.amount)}</div>` : ''}
+      ${(d.gaps && d.gaps.open_count) ? `<div class="warn">${esc(tr('cash_gaps_open', '{{n}} écart(s) de caisse non clôturé(s)', { n: d.gaps.open_count }))} · ${f(d.gaps.amount)}</div>` : ''}
       <div class="bar">
-        ${can('expense.create') ? `<button onclick="addX()">Nouvelle dépense</button>` : ''}
-        ${can('cash.manage') ? `<button class="b2" onclick="addM()">Mouvement de caisse</button>` : ''}
-        <button class="b2" onclick="go('finevents')">Journal finance</button>
-        <button class="b2" onclick="go('cli')">Créances</button>
-        <button class="b2" onclick="go('four')">Dettes four.</button>
-        <button class="b2" onclick="caissePdf()">📄 Export PDF</button>
+        ${can('expense.create') ? `<button onclick="addX()">${esc(tr('cash_new_expense', 'Nouvelle dépense'))}</button>` : ''}
+        ${can('cash.manage') ? `<button class="b2" onclick="addM()">${esc(tr('cash_movement', 'Mouvement de caisse'))}</button>` : ''}
+        <button class="b2" onclick="go('finevents')">${esc(tr('cash_finance_journal', 'Journal finance'))}</button>
+        <button class="b2" onclick="go('cli')">${esc(tr('cash_receivables', 'Créances'))}</button>
+        <button class="b2" onclick="go('four')">${esc(tr('cash_payables_short', 'Dettes four.'))}</button>
+        <button class="b2" onclick="caissePdf()">📄 ${esc(tr('export_pdf', 'Export PDF'))}</button>
       </div>
-      <h3>Caisses</h3>
+      <h3>${esc(tr('cash_registers', 'Caisses'))}</h3>
       <div class="cards">${reg.map(x => `<div class="card"><small>${esc(x.name)}</small><b>${f(x.balance)}</b></div>`).join('') || '<p>—</p>'}</div>
-      <h3>Comptes (MM / banques)</h3>
-      ${T(['Type', 'Nom', 'Solde'], acc.map(a => [esc(a.kind), esc(a.name), f(a.balance)]))}
-      <h3>Dépenses du jour</h3>
-      ${T(['Catégorie', 'Nb', 'Total'], exp.map(e => [esc(e.category), e.n, f(e.total)]))}
-      <h3>Journal financier du jour</h3>
-      ${T(['Type', 'Sens', 'Nb', 'Montant'], ev.map(e => [esc(e.event_type), esc(e.direction), e.n, f(e.total)]))}
+      <h3>${esc(tr('cash_accounts', 'Comptes (MM / banques)'))}</h3>
+      ${T([tr('col_type', 'Type'), tr('col_name', 'Nom'), tr('col_balance', 'Solde')], acc.map(a => [esc(a.kind), esc(a.name), f(a.balance)]))}
+      <h3>${esc(tr('cash_expenses_today', 'Dépenses du jour'))}</h3>
+      ${T([tr('expense_category', 'Catégorie'), tr('col_count', 'Nb'), tr('col_total', 'Total')], exp.map(e => [esc(e.category), e.n, f(e.total)]))}
+      <h3>${esc(tr('cash_journal_today', 'Journal financier du jour'))}</h3>
+      ${T([tr('col_type', 'Type'), tr('col_direction', 'Sens'), tr('col_count', 'Nb'), tr('col_amount', 'Montant')], ev.map(e => [esc(e.event_type), esc(e.direction), e.n, f(e.total)]))}
       <p style="font-size:12px;color:var(--m)">${esc((L.note) || '')}</p>`;
   };
 })();
