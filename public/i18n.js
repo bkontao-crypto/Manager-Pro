@@ -131,6 +131,10 @@ export const DICT = {
     profile_photo_deleted: 'Photo supprimée',
     profile_photo_format: 'Format refusé : PNG ou JPEG uniquement',
     profile_photo_too_big: 'Fichier trop volumineux (2 Mo maximum)',
+    push_notifications_on: 'Notifications : ON',
+    push_enable: 'Activer les notifications',
+    bell_sound_on: 'Son de la cloche : ON',
+    bell_sound_off: 'Son de la cloche : OFF',
     role_superadmin: 'Superadmin · Administrateur principal',
 
     // ---- Groupes de navigation (phase 3) ----
@@ -278,7 +282,31 @@ export const DICT = {
     cash_kind_encaissement: 'Encaissement',
     cash_kind_decaissement: 'Décaissement',
     cash_kind_depot: 'Dépôt bancaire',
-    cash_kind_retrait: 'Retrait'
+    cash_kind_retrait: 'Retrait',
+
+    // ---- Tableau de bord / caisse : compléments (phase 3) ----
+    dash_greeting: 'Bonjour, {{name}} 👋',
+    dash_intro_today: "Voici un aperçu de l'activité de votre station aujourd'hui.",
+    dash_intro_period: "Voici un aperçu de l'activité de votre station {{period}}.",
+    cash_title: 'Caisse & liquidités',
+    cash_kind_cash: 'Espèces',
+    cash_kind_mm: 'Mobile Money',
+    cash_kind_bank: 'Banques',
+    cash_total_liquidity: 'Liquidité totale',
+    cash_net_position: 'Position nette',
+    cash_expenses_today: 'Dépenses du jour',
+    cash_gaps_open: '{{n}} écart(s) de caisse non clôturé(s)',
+    cash_finance_journal: 'Journal finance',
+    cash_receivables: 'Créances',
+    cash_payables_short: 'Dettes four.',
+    cash_registers: 'Caisses',
+    cash_accounts: 'Comptes (MM / banques)',
+    cash_journal_today: 'Journal financier du jour',
+    export_pdf: 'Export PDF',
+    col_name: 'Nom',
+    col_balance: 'Solde',
+    col_count: 'Nb',
+    col_direction: 'Sens'
   },
   en: {
     app_name: 'Manager PRO',
@@ -386,6 +414,10 @@ export const DICT = {
     profile_photo_deleted: 'Photo deleted',
     profile_photo_format: 'Unsupported format: PNG or JPEG only',
     profile_photo_too_big: 'File too large (2 MB maximum)',
+    push_notifications_on: 'Notifications: ON',
+    push_enable: 'Enable notifications',
+    bell_sound_on: 'Bell sound: ON',
+    bell_sound_off: 'Bell sound: OFF',
     role_superadmin: 'Superadmin · Main administrator',
 
     // ---- Navigation groups (phase 3) ----
@@ -533,7 +565,31 @@ export const DICT = {
     cash_kind_encaissement: 'Cash in',
     cash_kind_decaissement: 'Cash out',
     cash_kind_depot: 'Bank deposit',
-    cash_kind_retrait: 'Withdrawal'
+    cash_kind_retrait: 'Withdrawal',
+
+    // ---- Dashboard / cash: additions (phase 3) ----
+    dash_greeting: 'Hello, {{name}} 👋',
+    dash_intro_today: "Here is an overview of your station's activity today.",
+    dash_intro_period: "Here is an overview of your station's activity {{period}}.",
+    cash_title: 'Cash & liquidity',
+    cash_kind_cash: 'Cash',
+    cash_kind_mm: 'Mobile Money',
+    cash_kind_bank: 'Banks',
+    cash_total_liquidity: 'Total liquidity',
+    cash_net_position: 'Net position',
+    cash_expenses_today: "Today's expenses",
+    cash_gaps_open: '{{n}} unresolved cash gap(s)',
+    cash_finance_journal: 'Finance journal',
+    cash_receivables: 'Receivables',
+    cash_payables_short: 'Supplier debts',
+    cash_registers: 'Registers',
+    cash_accounts: 'Accounts (MM / banks)',
+    cash_journal_today: "Today's financial journal",
+    export_pdf: 'Export PDF',
+    col_name: 'Name',
+    col_balance: 'Balance',
+    col_count: 'No.',
+    col_direction: 'Direction'
   }
 };
 

@@ -219,6 +219,13 @@
   };
 
   // Entrée menu utilisateur
+  /* Phase 3 (universalité) : traduction avec repli sur le texte français d'origine. */
+  const tr = (key, fr, vars) => {
+    if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
+    return fr;
+  };
+  const pushLabel = () => enabled() ? '🔔 ' + tr('push_notifications_on', 'Notifications : ON') : '🔔 ' + tr('push_enable', 'Activer les notifications');
+  const bellLabel = () => soundOn() ? '🔊 ' + tr('bell_sound_on', 'Son de la cloche : ON') : '🔇 ' + tr('bell_sound_off', 'Son de la cloche : OFF');
   const prevInit = window.initShell;
   window.initShell = async function () {
     if (typeof prevInit === 'function') await prevInit();
@@ -233,16 +240,16 @@
         if (typeof closeUserMenu === 'function') closeUserMenu();
         if (enabled()) disablePushNotifications();
         else enablePushNotifications();
-        a.textContent = enabled() ? '🔔 Notifications : ON' : '🔔 Activer les notifications';
+        a.textContent = pushLabel();
       };
-      a.textContent = enabled() ? '🔔 Notifications : ON' : '🔔 Activer les notifications';
+      a.textContent = pushLabel();
       um.appendChild(a);
     }
     if (um && !document.getElementById('bell-sound-link')) {
       const b = document.createElement('a');
       b.id = 'bell-sound-link'; b.setAttribute('role', 'menuitem'); b.tabIndex = 0;
-      b.textContent = soundOn() ? '🔊 Son de la cloche : ON' : '🔈 Son de la cloche : OFF';
-      b.onclick = function () { if (typeof closeUserMenu === 'function') closeUserMenu(); smpToggleBellSound(); b.textContent = soundOn() ? '🔊 Son de la cloche : ON' : '🔈 Son de la cloche : OFF'; };
+      b.textContent = bellLabel();
+      b.onclick = function () { if (typeof closeUserMenu === 'function') closeUserMenu(); smpToggleBellSound(); b.textContent = bellLabel(); };
       um.appendChild(b);
     }
     if (um && !document.getElementById('team-usage-link') && typeof ME !== 'undefined' && ME && ME.role === 'ADMIN' && !ME.is_global) {
