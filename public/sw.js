@@ -3,15 +3,7 @@
  * - /api/** → network-only (jamais de cache : auth JWT, données métier)
  * - Navigation HTML → network-first, fallback cache index si offline total
  */
-phase-3-universalite
-const CACHE = 'smp-static-b0555d000db';
-
-employe-ses-creances
-const CACHE = 'smp-static-bff20d6d97f';
-
-const CACHE = 'smp-static-b490d7f0141';
-main
-main
+const CACHE = 'smp-static-b92cf68b9c5';
 
 /* PRECACHE:BEGIN (généré par scripts/build-sw.js — ne pas modifier à la main) */
 const PRECACHE = [
@@ -19,15 +11,9 @@ const PRECACHE = [
   '/boot-1.js?v=c61952ca10',
   '/boot-2.js?v=277386e0ee',
   '/boot-3.js?v=d89d6a1ed9',
-phase-3-universalite
-  '/bundle-app.js?v=5e1de79307',
+  '/bundle-app.js?v=1791ff1424',
   '/bundle-core.js?v=68ffd7e38e',
-  '/bundle-ui.css?v=37fcb79e07',
-  '/ext-loader.js?v=475a424a28',
-  '/bundle-app.js?v=3e9d29781f',
-  '/bundle-core.js?v=2670157a79',
   '/bundle-ui.css?v=94192a41d5',
-main
   '/ext-time24.js?v=8f973e65fd',
   '/i18n.js?v=151610cda1',
   '/icons/icon-192.png',
@@ -107,7 +93,6 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
-
 
 /* Notifications push locales (message depuis la page) */
 self.addEventListener('message', function (event) {
