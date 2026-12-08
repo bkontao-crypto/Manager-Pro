@@ -1,0 +1,130 @@
+name: Fusion phase 3 (temporaire)
+
+# Usage unique. Fusionne main dans phase-3-universalite, reconstruit, teste, puis pousse
+# sur phase-3-universalite seulement. Ne modifie jamais main.
+on:
+  push:
+    branches: [outil-fusion-phase-3]
+    paths: ['.github/workflows/fusion-phase-3.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  fusion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: phase-3-universalite
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fusion, reconstruction et tests
+        shell: bash
+        run: |
+          set +e
+          set -uo pipefail
+          R=/tmp/rapport.txt
+          log(){ echo "$*" | tee -a "$R"; }
+          stop(){ log "ARRET : $*"; exit 1; }
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BASE=2cc90f59c1a2ce4a691cb9b8e24084ae77786543
+          MAIN=3018823c1d022de09c88894ae2be83dfda32ba86
+          HEADB=3760ac0185207d0a04cd8db3ef4046c558ec7b88
+          [ "$(git rev-parse origin/main)" = "$MAIN" ] || stop "main a change depuis le diagnostic"
+          [ "$(git rev-parse HEAD)" = "$HEADB" ] || stop "la branche a change depuis le diagnostic"
+          npm ci >/tmp/npm.log 2>&1 || { tail -20 /tmp/npm.log >>"$R"; stop "npm ci"; }
+          git worktree add -q --detach /tmp/w-main "$MAIN"
+          git worktree add -q --detach /tmp/w-branch "$HEADB"
+          ln -s "$PWD/node_modules" /tmp/w-main/node_modules
+          ln -s "$PWD/node_modules" /tmp/w-branch/node_modules
+          (cd /tmp/w-main && npm run -s test:assets) >/tmp/assets-main.log 2>&1 || { tail -20 /tmp/assets-main.log >>"$R"; stop "fichiers generes de main non conformes a ses sources"; }
+          norm(){ git show "$1:public/index.html" | sed -E 's/\?v=[A-Za-z0-9_-]+//g'; }
+          diff <(norm "$BASE") <(norm "$HEADB") >/tmp/idx.diff || { cat /tmp/idx.diff >>"$R"; stop "index.html de la branche : changements autres que les empreintes"; }
+
+          git merge --no-ff --no-commit origin/main >/tmp/merge.log 2>&1
+          git rev-parse -q --verify MERGE_HEAD >/dev/null || { cat /tmp/merge.log >>"$R"; stop "fusion non demarree"; }
+          CONF=$(git diff --name-only --diff-filter=U)
+          log "Conflits : $(echo $CONF)"
+          for f in $CONF; do
+            case "$f" in
+              public/bundle-app.js|public/bundle-core.js|public/index.html|public/sw.js) git checkout --theirs -- "$f" ;;
+              *) stop "conflit inattendu : $f" ;;
+            esac
+          done
+          npm run -s build >/tmp/build.log 2>&1 || { tail -20 /tmp/build.log >>"$R"; stop "build"; }
+          git add public
+          [ -z "$(git diff --name-only --diff-filter=U)" ] || stop "conflits restants"
+          git grep --cached -nE '^(<<<<<<<|>>>>>>>) ' -- public src scripts test >>"$R" && stop "marqueurs de conflit"
+          git commit -q -m "Fusion de main dans phase-3-universalite (fichiers generes reconstruits)" || stop "commit"
+          npm run -s test:assets >/tmp/assets.log 2>&1 || { tail -20 /tmp/assets.log >>"$R"; stop "test:assets apres fusion"; }
+
+          suite(){ (cd "$1" && for f in test/*static*.js test/*-unit.js; do [ -f "$f" ] || continue; timeout 90 node "$f" >/tmp/t.log 2>&1 || echo "$f"; done) | sort -u; }
+          suite /tmp/w-main >/tmp/f-main
+          suite /tmp/w-branch >/tmp/f-branch
+          suite . >/tmp/f-merge
+          NB=$(ls test/*static*.js test/*-unit.js | sort -u | wc -l)
+          { cat /tmp/f-main; while read -r f; do [ -f "/tmp/w-main/$f" ] || echo "$f"; done </tmp/f-branch; } | sort -u >/tmp/allowed
+          log "Statiques/unitaires : $NB fichiers"
+          log "Echecs sur main : $(echo $(cat /tmp/f-main))"
+          log "Echecs sur la branche : $(echo $(cat /tmp/f-branch))"
+          log "Echecs apres fusion : $(echo $(cat /tmp/f-merge))"
+          NEW=$(comm -23 /tmp/f-merge /tmp/allowed)
+          if [ -n "$NEW" ]; then
+            for f in $NEW; do log "--- $f"; timeout 90 node "$f" 2>&1 | tail -15 >>"$R"; done
+            stop "nouveaux echecs : $(echo $NEW)"
+          fi
+
+          export JWT_SECRET=ci_seulement_0123456789abcdef0123456789abcdef0123456789
+          export ALLOW_DESTRUCTIVE_TESTS=1
+          integ(){
+            PGPASSWORD=postgres psql -h localhost -U postgres -qc "CREATE DATABASE $2" >/dev/null
+            (cd "$1" && export DATABASE_URL="postgres://postgres:postgres@localhost:5432/$2" && npm run -s migrate && node src/setup.js admin MotDePasse123 "Station CI" && timeout 600 npm test) >"/tmp/$2.log" 2>&1
+            echo $?
+          }
+          CM=$(integ /tmp/w-main main_ci)
+          CF=$(integ . merge_ci)
+          for n in main_ci merge_ci; do grep -E '^(✔|✖) test/' "/tmp/$n.log" >"/tmp/$n.res"; done
+          log "Integration main (code $CM) : $(echo $(cat /tmp/main_ci.res))"
+          log "Integration fusion (code $CF) : $(echo $(cat /tmp/merge_ci.res))"
+          if [ -s /tmp/main_ci.res ] && [ ! -s /tmp/merge_ci.res ]; then tail -30 /tmp/merge_ci.log >>"$R"; stop "integration non lancee sur la fusion"; fi
+          NI=$(comm -23 <(grep '^✖' /tmp/merge_ci.res | sort) <(grep '^✖' /tmp/main_ci.res | sort))
+          if [ -n "$NI" ]; then tail -60 /tmp/merge_ci.log >>"$R"; stop "nouveaux echecs d'integration : $(echo $NI)"; fi
+          if [ ! -s /tmp/main_ci.res ]; then log "ATTENTION : integration non executable"; tail -20 /tmp/main_ci.log >>"$R"; fi
+
+          {
+            printf '\n## Phase 3 (FR/EN) : main fusionné dans la branche\n'
+            printf -- '- `main` (`3018823`) fusionné dans `phase-3-universalite` ; fichiers générés reconstruits par `npm run build`.\n'
+            printf -- '- Tests statiques et unitaires : %s fichiers, aucun échec nouveau. Échecs restants : %s\n' "$NB" "$(echo $(cat /tmp/f-merge))"
+            printf -- '- Intégration (PostgreSQL 16 jetable) : main = %s ; fusion = %s\n' "$(echo $(cat /tmp/main_ci.res))" "$(echo $(cat /tmp/merge_ci.res))"
+            printf -- '- Reste : fusion dans `main` (accord du propriétaire), puis contrôle sur le site.\n'
+          } >>docs/ETAT_ACTUEL.md
+          git add docs/ETAT_ACTUEL.md
+          git commit -q -m "docs: etat apres fusion de main dans la phase 3" || stop "commit du suivi"
+          git push origin HEAD:phase-3-universalite >/tmp/push.log 2>&1 || { cat /tmp/push.log >>"$R"; stop "push"; }
+          log "SUCCES : $(git rev-parse HEAD)"
+      - name: Publier le rapport
+        if: always()
+        shell: bash
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin outil-fusion-phase-3
+          git worktree add -q --detach /tmp/outil FETCH_HEAD
+          cp /tmp/rapport.txt /tmp/outil/rapport-fusion.txt 2>/dev/null || echo "Aucun rapport (echec avant la fusion)" >/tmp/outil/rapport-fusion.txt
+          cd /tmp/outil
+          git add rapport-fusion.txt
+          git commit -qm "rapport de fusion"
+          git push -q origin HEAD:outil-fusion-phase-3
