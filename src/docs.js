@@ -22,6 +22,7 @@ function currentGenerator() {
   return u ? (String(u.login || u.full_name || '').trim() || null) : null;
 }
 
+const money = require('./money_format');
 const DEFAULT_GREEN = '#0a6b5c', GREY = '#5b6675', LINE = '#d5dbe2', DEFAULT_SOFT = '#e8f3f0';
 // Les polices PDF standard ne connaissent pas certains caractères : on les remplace pour ne jamais afficher de symboles cassés
 const latin = s => String(s ?? '').replace(/[\u202f\u00a0]/g, ' ').replace(/\u2212/g, '-').replace(/\u0153/g, 'oe').replace(/\u0152/g, 'OE').replace(/[\u{1F000}-\u{1FFFF}\u2190-\u21FF\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]/gu, m => (m === '\u2192' ? '>' : '')).replace(/→/g, '>').replace(/[^\x00-\xff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u20ac]/g, '?');
@@ -82,6 +83,10 @@ async function branding(stationId) {
 }
 
 // sections : {type:'kpis'|'kv'|'table'|'bars'|'text', title, ...}   signatures : [{label, name, function, status, date}]
+/** Devise utilisable pour ce montant : aucune si le libellé la mentionne déjà. */
+const curFor = (b, label) => (b.currency && !String(label ?? '').includes(b.currency) ? b.currency : '');
+const withCur = (v, cur) => (cur ? `${cellText(typeof v === 'string' ? v.trim() : v)} ${cur}` : v);
+
 function buildPdf({ b, title, subtitle, ref, period, sections, signatures = [], landscape, generatedBy }) {
   const author = String(generatedBy ?? currentGenerator() ?? '').trim();   // lu ici (synchrone) : le contexte de la requête est encore actif
   const GREEN = /^#[0-9a-f]{6}$/i.test(b.report_colors?.primary || '') ? b.report_colors.primary : DEFAULT_GREEN;
@@ -133,7 +138,7 @@ function buildPdf({ b, title, subtitle, ref, period, sections, signatures = [], 
             const x = L + j * (bw + 8);
             doc.roundedRect(x, y, bw, 46, 4).fillAndStroke(SOFT, LINE);
             doc.font('Helvetica').fontSize(7.5).fillColor(GREY).text(latin(k.label), x + 6, y + 5, { width: bw - 12, lineBreak: false });
-            doc.font('Helvetica-Bold').fontSize(12).fillColor(REPORT_TEXT).text(txt(k.value), x + 6, y + 17, { width: bw - 12, lineBreak: false });
+            doc.font('Helvetica-Bold').fontSize(12).fillColor(REPORT_TEXT).text(txt(money.isAmount(k.value) && money.isMoneyLabel(k.label) ? withCur(k.value, curFor(b, k.label)) : k.value), x + 6, y + 17, { width: bw - 12, lineBreak: false });
             if (k.note) doc.font('Helvetica').fontSize(6.5).fillColor(GREY).text(latin(k.note), x + 6, y + 34, { width: bw - 12, lineBreak: false });
           });
           doc.y = y + 54; doc.x = L;
@@ -142,7 +147,7 @@ function buildPdf({ b, title, subtitle, ref, period, sections, signatures = [], 
         for (const [k, v] of s.rows) {
           need(16); const y = doc.y;
           doc.font('Helvetica').fontSize(9).fillColor(GREY).text(latin(k), L, y, { width: W * .45 });
-          doc.font('Helvetica-Bold').fontSize(9).fillColor(REPORT_TEXT).text(txt(v), L + W * .47, y, { width: W * .53 });
+          doc.font('Helvetica-Bold').fontSize(9).fillColor(REPORT_TEXT).text(txt(money.isAmount(v) && money.isMoneyLabel(k) ? withCur(v, curFor(b, k)) : v), L + W * .47, y, { width: W * .53 });
           doc.y = Math.max(doc.y, y + 13);
         }
         doc.moveDown(.5);
@@ -152,7 +157,7 @@ function buildPdf({ b, title, subtitle, ref, period, sections, signatures = [], 
           need(16); const y = doc.y;
           doc.font('Helvetica').fontSize(8).fillColor(REPORT_TEXT).text(latin(lab), L, y, { width: W * .28, lineBreak: false });
           doc.rect(L + W * .3, y + 1, Math.max(1, Math.abs(val) / mx * W * .5), 8).fill(val < 0 ? '#b83227' : GREEN);
-          doc.font('Helvetica').fontSize(8).fillColor(GREY).text(txt(val), L + W * .82, y, { width: W * .18, align: 'right', lineBreak: false });
+          doc.font('Helvetica').fontSize(8).fillColor(GREY).text(txt(money.isAmount(val) && money.isMoneyLabel(`${s.title || ''}`) ? withCur(val, curFor(b, s.title)) : val), L + W * .82, y, { width: W * .18, align: 'right', lineBreak: false });
           doc.y = y + 14;
         }
         doc.moveDown(.5);
@@ -208,7 +213,9 @@ function buildPdf({ b, title, subtitle, ref, period, sections, signatures = [], 
             return '';
           });
         }
-        const all = [...s.rows, ...(totalsRow ? [totalsRow] : [])];
+        const shown = r => r.map((v, i) => (money.isMoneyCell(s.head, r, i) ? withCur(v, curFor(b, `${s.head[i]} ${s.title || ''}`)) : v));
+        const body = s.rows.map(shown), foot = totalsRow ? shown(totalsRow) : null;
+        const all = [...body, ...(foot ? [foot] : [])];
         // Largeurs déterministes calculées une fois par tableau : évite que le contenu d'une
         // ligne déplace visuellement les colonnes Total/Statut et conserve les nombres à droite.
         const numericHeader = /(^|\b)(montant|total|prix|co[uû]t|solde|d[eé]bit|cr[eé]dit|quantit[eé]|qte|taux|pourcentage|%|somme|encaiss[eé]|pay[eé]|reste|balance|nombre|n[uú]m[eé]ro|n[u°]°|id)(\b|$)/i;
@@ -239,9 +246,9 @@ function buildPdf({ b, title, subtitle, ref, period, sections, signatures = [], 
           doc.y = y + h; doc.x = L;
         };
         row(s.head, 'head');
-        s.rows.forEach(r => row(r, 'body'));
+        body.forEach(r => row(r, 'body'));
         if (!s.rows.length) { doc.font('Helvetica').fontSize(8.5).fillColor(GREY).text('Aucune donnée sur la période.', L + 3, doc.y + 3); doc.moveDown(.6); }
-        if (totalsRow) row(totalsRow, 'total');
+        if (foot) row(foot, 'total');
         (s.notes || []).forEach(n => { doc.font('Helvetica-Oblique').fontSize(7.5).fillColor(GREY).text(latin(n), L, doc.y + 2, { width: W }); });
         doc.moveDown(.8);
       }
@@ -317,10 +324,23 @@ async function buildXlsx({ b, title, subtitle, ref, sheets }) {
       col.width = Math.min(45, Math.max(11, String(h).length + 2, ...vals.slice(0, 200).map(v => String(cellText(v)).length + 2)));
       if (num) col.alignment = { horizontal: 'right' };
     });
+    const dataEnd = last;
     if (s.sumCols?.length && s.rows.length) {   // totaux par formule SUM : vérifiables dans Excel
       const tr = ws.addRow(s.head.map((_, i) => i === 0 ? 'TOTAL' : ''));
       for (const i of s.sumCols) { const L = ws.getColumn(i + 1).letter; tr.getCell(i + 1).value = { formula: `SUM(${L}${first}:${L}${last})`, result: s.rows.reduce((a, r) => a + (+r[i] || 0), 0) }; }
       tr.font = { bold: true }; tr.eachCell(c => { c.border = { top: { style: 'thin' } }; });
+    }
+    const symbol = String(b.currency || '').replace(/"/g, '');
+    if (symbol) {
+      const totalAt = s.sumCols?.length && s.rows.length ? dataEnd + 1 : 0;
+      s.rows.forEach((r, k) => r.forEach((v, i) => {
+        if (typeof v !== 'number' || !money.isMoneyCell(s.head, r, i)) return;
+        const c = ws.getRow(first + k).getCell(i + 1);
+        c.numFmt = `${Number.isInteger(v) ? '#,##0' : '#,##0.00'} "${symbol}"`;
+      }));
+      if (totalAt) for (const i of s.sumCols) {
+        if (money.isMoneyLabel(s.head[i])) ws.getRow(totalAt).getCell(i + 1).numFmt = `#,##0 "${symbol}"`;
+      }
     }
     (s.notes || []).forEach(n => { const nr = ws.addRow([n]); nr.font = { italic: true, color: { argb: 'FF5B6675' } }; });
     if (b.footer?.forced_signature) { ws.addRow([]); ws.addRow([b.footer.forced_signature]).font = { bold: true, color: { argb: 'FF1F2937' } }; }
