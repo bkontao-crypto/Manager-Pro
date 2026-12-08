@@ -101,29 +101,13 @@ t('Chargement long : le squelette affiche, après 6 s, un message et un bouton R
   assert.ok(/class="sk-wait"[^']*location\.reload\(\)/.test(R('public/app.js')));
   assert.ok(/\.sk-wait \{[^}]*animation: sk-wait-in \.3s ease 6s forwards !important/.test(R('public/app.css')));
 });
-t('Icône d’actualisation : chargeur affiché tant que la page n’est pas reprise, chargé avant app.js', () => {
-  const h = idxHtml(), l = R('public/ext-loader.js');
-  assert.ok(h.indexOf('/ext-loader.js') !== -1 && h.indexOf('/ext-loader.js') < h.indexOf('/app.js"'));
-  assert.ok(/smp-tk/.test(l) && /Actualisation en cours/.test(l) && /el\.remove\(\)/.test(l) && /login-shell/.test(l));
-  assert.ok(/#smp-loader \.smp-ld-ring::before \{[^}]*smp-ld-spin/.test(R('public/app.css')));
-});
 t('Démarrage : lectures indépendantes lancées en parallèle (licence, apparence, thèmes, mouvement) puis consommées une fois', () => {
   const a = R('public/app.js');
   assert.ok(/window\.__pre\[p\]\) \{ const pr = window\.__pre\[p\]; delete window\.__pre\[p\]; return pr; \}/.test(a));
   assert.ok(/prefetchBoot\(\['\/me\/license\/status-message', '\/appearance', '\/me\/preferences\/theme', '\/me\/preferences\/nav-colors', '\/me\/preferences\/motion'\]\)/.test(a));
   assert.ok(a.indexOf('prefetchBoot([') < a.indexOf('showExpiredSubscriptionScreen()'), 'lancées avant la vérification de licence');
 });
-t('Un seul message d’attente : le message du squelette est masqué quand la fenêtre d’actualisation est affichée', () => {
-  assert.ok(/body:has\(#smp-loader\) \.sk-wait \{ display: none; \}/.test(R('public/app.css')));
-});
-t('Fenêtre d’actualisation : aucun détail technique affiché (mesure silencieuse conservée, bouton Recharger après 8 s)', () => {
-  assert.ok(/window\.__apiLog/.test(R('public/app.js')) && /lg\.t1 = performance\.now\(\)/.test(R('public/app.js')));
-  assert.ok(!/diag\(|smp-ld-diag/.test(R('public/ext-loader.js')) && !/smp-ld-diag/.test(R('public/app.css')));
-  assert.ok(/smp-ld-btn/.test(R('public/ext-loader.js')) && /age > 8000\) el\.classList\.add\('slow'\)/.test(R('public/ext-loader.js')));
-});
-t('Fenêtre d’actualisation : réservée aux écrans vides (délai 1,2 s, retirée dès que la page est affichée, .sk-wait prend le relais)', () => {
-  const l = R('public/ext-loader.js');
-  assert.ok(/function shellShown\(\)/.test(l) && /age > 1200/.test(l) && /!document\.querySelector\('\.sk-wait'\)/.test(l));
-  assert.ok(!/DOMContentLoaded', function \(\) \{ build\(\)/.test(l), 'plus d’affichage immédiat à chaque actualisation');
+t('Fenêtre « Actualisation en cours » supprimée (demande du propriétaire)', () => {
+  assert.ok(!/ext-loader/.test(idxHtml()) && !/smp-loader/.test(R('public/app.css')));
 });
 console.log(`\n${ok}/${ok + ko} contrôles réussis.`); process.exit(ko ? 1 : 0);

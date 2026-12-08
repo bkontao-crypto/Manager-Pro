@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-08 : fenêtre « Actualisation en cours » supprimée (`Dossier CHANGELOG/RETRAIT_FENETRE_ACTUALISATION_2026-12-08.md`) ; à contrôler sur le site.
+
 > Ajout 2026-12-05 : « employé = ses seuls chiffres » fusionné dans `main` et mis en ligne (décision du propriétaire, sans essai connecté préalable) — voir `Dossier CHANGELOG/EMPLOYE_CHIFFRES_PERSONNELS_2026-12-05.md`. Reste à vérifier avec de vrais comptes : pompiste, pompiste clôturant, gérant, clôture hors ligne.
 > Ajout 2026-12-05 (après-midi), décisions du propriétaire appliquées et mises en ligne : vente carburant avec avertissement du serveur réparée (`confirm` masqué, ext-sale-shift.js) ; ouverture de quart sans « (0) » quand le solde est masqué ; rôle commun Caissier sans « report.view » (migration 127, attribuable au cas par cas par rôle individuel ou personnalisé) ; menu « Employés » réservé à settings.edit / RH ; situation financière d'un employé réservée à hr.manage / hr.payroll / l'intéressé ; licence de N jours = N jours, jour de début compté (prolongation : à partir de l'échéance). `npm test` (PostgreSQL 16 local) : 9/9 fichiers OK, tests statiques OK. Non vérifié : parcours réel connecté avec de vrais comptes.
 
