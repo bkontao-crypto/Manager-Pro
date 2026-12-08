@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-08 : « Mon espace RH » n'affiche plus « module désactivé » aux employés sans droit RH (`Dossier CHANGELOG/MON_ESPACE_RH_EMPLOYE_2026-12-08.md`) ; à contrôler avec un compte pompiste.
+
 > Ajout 2026-12-08 : fenêtre « Actualisation en cours » supprimée (`Dossier CHANGELOG/RETRAIT_FENETRE_ACTUALISATION_2026-12-08.md`) ; à contrôler sur le site.
 
 > Ajout 2026-12-05 : « employé = ses seuls chiffres » fusionné dans `main` et mis en ligne (décision du propriétaire, sans essai connecté préalable) — voir `Dossier CHANGELOG/EMPLOYE_CHIFFRES_PERSONNELS_2026-12-05.md`. Reste à vérifier avec de vrais comptes : pompiste, pompiste clôturant, gérant, clôture hors ligne.
