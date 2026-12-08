@@ -4,6 +4,8 @@ const express = require('express');
 const { swallow } = require('./safe');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit } = require('./core');
+const { ownOnly } = require('./own_guard');
+const { myEmployeeId } = require('./shift_own_scope');
 const { featureOn, loadContractForUser, needPrincipal } = require('./contracts');
 
 const r = express.Router();
@@ -346,6 +348,7 @@ r.get('/sales/:id/receipt', need('sale.create', 'report.view'), requireModule('r
      WHERE sa.id = $1 AND sa.station_id = $2 AND sa.status = 'valide'`,   // sales n'a pas de deleted_at : l'annulation passe par status
     [+req.params.id, req.sid]
   );
+  if (sale && ownOnly(req) && Number(sale.employee_id) !== await myEmployeeId(pool, req)) throw new HttpError(404, 'Vente introuvable');
   if (!sale) throw new HttpError(404, 'Vente introuvable');
   const { rows: items } = await pool.query(
     `SELECT si.*, p.name AS product_name FROM sale_details si

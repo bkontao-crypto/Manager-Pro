@@ -5,11 +5,12 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit, stockMove, ledger, recordFinancialEvent, canCost, maskCost } = require('./core');
+const { ownOnly, refuseOwnOnly } = require('./own_guard');
 const { applySupplierCredits, applyCustomerCredits } = require('./credits');
 const { recordPriceChange } = require('./product_profile');
 const r = express.Router();
 // Masquage des montants selon les permissions : créances (dus par les clients) et dettes (dues aux fournisseurs)
-const maskRecv = (req, x) => req.user.perms.has('receivable.view') ? x : (Array.isArray(x) ? x.map(i => maskRecv(req, i)) : { ...x, balance: null });
+const maskRecv = (req, x) => req.user.perms.has('receivable.view') && !ownOnly(req) ? x : (Array.isArray(x) ? x.map(i => maskRecv(req, i)) : { ...x, balance: null });
 const maskDebt = (req, x) => req.user.perms.has('debt.view') ? x : (Array.isArray(x) ? x.map(i => maskDebt(req, i)) : { ...x, balance_due: null });
 
 
@@ -602,7 +603,7 @@ r.patch('/customers/:id', need('customer.edit'), body(z.object({
   res.json(n);
 }));
 
-r.get('/customers/:id/history', need('customer.view', 'sale.create'), wrap(async (req, res) => {
+r.get('/customers/:id/history', need('customer.view', 'sale.create'), refuseOwnOnly, wrap(async (req, res) => {
   const id = +req.params.id;
   const { rows: [c] } = await pool.query('SELECT id, name, balance, credit_limit FROM customers WHERE id=$1 AND station_id=$2 AND deleted_at IS NULL', [id, req.sid]);
   if (!c) throw new HttpError(404, 'Client introuvable');
@@ -701,7 +702,7 @@ async function customerActiveDebts(db, station, customerId) {
   return { customer: cu, invoices: invs, globalRemaining };
 }
 
-r.get('/customers/:id/credit-imputations', need('customer.edit', 'receivable.view'), wrap(async (req, res) => {
+r.get('/customers/:id/credit-imputations', need('customer.edit', 'receivable.view'), refuseOwnOnly, wrap(async (req, res) => {
   const id = +req.params.id;
   const d = await customerActiveDebts(pool, req.sid, id);
   const [{ rows: [av] }, { rows: hist }] = await Promise.all([

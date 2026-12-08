@@ -6,6 +6,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit } = require('./core');
+const { ownOnly, refuseOwnOnly } = require('./own_guard');
 const { evaluateCard, consumption } = require('./fleet_logic');
 const { buildFleetInvoiceLines, addDays, canInvoiceMonth } = require('./fleet_invoice_logic');
 
@@ -108,7 +109,7 @@ r.get('/fleet/cards', need('customer.view', 'sale.create'), wrap(async (req, res
   // Période optionnelle (du … au …, jours inclus, heure locale FLEET_TZ) : ajoute `period` à chaque carte (prises, litres, montant, refus).
   // Mêmes règles que le relevé mensuel : seules les prises dont la vente est valide sont comptées. active_only=1 masque les cartes sans activité.
   const DAY = /^\d{4}-\d{2}-\d{2}$/, from = String(req.query.from || ''), to = String(req.query.to || '');
-  const ranged = !!(from || to);
+  const ranged = !!(from || to) && !ownOnly(req);   // montants de toute la station : gestionnaires seulement
   if (ranged) {
     if (!DAY.test(from) || !DAY.test(to)) throw new HttpError(400, 'Période invalide : renseignez la date de début ET la date de fin (AAAA-MM-JJ)');
     if (from > to) throw new HttpError(400, 'La date de début ne peut pas être postérieure à la date de fin');
@@ -214,7 +215,7 @@ r.post('/fleet/authorize', need('sale.create'), body(z.object({
   res.json(result);
 }));
 
-r.get('/fleet/cards/:id/events', need('customer.view'), wrap(async (req, res) => {
+r.get('/fleet/cards/:id/events', need('customer.view'), refuseOwnOnly, wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT e.id, e.kind, e.created_at, e.liters, e.amount, e.odometer_km, e.reasons, e.note, e.sale_id, p.name AS product_name
        FROM fleet_card_events e JOIN fleet_cards c ON c.id = e.card_id LEFT JOIN products p ON p.id = e.product_id
@@ -223,7 +224,7 @@ r.get('/fleet/cards/:id/events', need('customer.view'), wrap(async (req, res) =>
 }));
 
 // Relevé mensuel d'un client : prises par carte (hors ventes annulées), totaux et consommation L/100 km.
-r.get('/fleet/statement', need('customer.view', 'report.view'), wrap(async (req, res) => {
+r.get('/fleet/statement', need('customer.view', 'report.view'), refuseOwnOnly, wrap(async (req, res) => {
   const month = String(req.query.month || new Date().toISOString().slice(0, 7));
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, 'Mois invalide (AAAA-MM)');
   const customerId = Number(req.query.customer_id); if (!customerId) throw new HttpError(400, 'Client requis');
@@ -294,7 +295,7 @@ r.post('/fleet/invoices/generate', need('sale.create', 'customer.edit', 'finance
 }));
 
 // Aperçu des mois à facturer : clients flotte ayant des prises non facturées par mois terminé.
-r.get('/fleet/invoices/pending', need('sale.create', 'customer.edit', 'finance.view'), wrap(async (req, res) => {
+r.get('/fleet/invoices/pending', need('sale.create', 'customer.edit', 'finance.view'), refuseOwnOnly, wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT k.customer_id, cu.name AS customer_name, to_char(date_trunc('month', e.created_at AT TIME ZONE $2), 'YYYY-MM') AS month,
             COUNT(*)::int AS transactions, SUM(e.liters) AS liters, SUM(e.amount) AS amount

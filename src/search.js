@@ -2,6 +2,7 @@
 'use strict';
 const express = require('express');
 const { pool, HttpError, wrap } = require('./core');
+const { ownOnly, myInvoiceSql, myInvoiceParams } = require('./own_guard');
 const { swallow } = require('./safe');
 const r = express.Router();
 
@@ -140,14 +141,16 @@ r.get('/search', wrap(async (req, res) => {
 
   // Factures
   if (has(req, 'sale.create', 'finance.view', 'report.view', 'customer.view')) {
+    const mineP = ownOnly(req) ? await myInvoiceParams(req) : [];
     tasks.push(pool.query(
       `SELECT i.id, i.invoice_no, i.status, i.total_ttc, c.name AS customer
          FROM invoices i
          LEFT JOIN customers c ON c.id = i.customer_id
         WHERE i.station_id = $1
           AND (i.invoice_no ILIKE $2 OR COALESCE(c.name,'') ILIKE $2)
+          ${mineP.length ? 'AND ' + myInvoiceSql(3, 4) : ''}
         ORDER BY i.id DESC LIMIT 6`,
-      [sid, like]
+      [sid, like, ...mineP]
     ).then(({ rows }) => {
       rows.forEach(i => results.push({
         type: 'Facture',
