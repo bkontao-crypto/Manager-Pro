@@ -5,7 +5,7 @@ const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const messaging = read('src/messaging.js');
 const server = read('src/server.js');
 const shifts = read('src/shifts.js');
-const ui = read('public/ext-messaging.js');
+const ui = read('public/ext-alert-config.js');
 const migration = read('migrations/033_alert_threshold_rules.sql');
 const checks = [
   ['migration additive pour seuils et unités', /ADD COLUMN IF NOT EXISTS threshold_value[\s\S]*ADD COLUMN IF NOT EXISTS threshold_unit[\s\S]*ADD COLUMN IF NOT EXISTS threshold_percent/.test(migration)],

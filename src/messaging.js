@@ -1100,7 +1100,14 @@ r.put('/messaging/alert-config', need('settings.edit', 'user.manage'), body(z.ob
   }
   for (const uid of b.copy_user_ids) await assertSameClient(uid, clientId);
 
-  const { rows: [row] } = await pool.query(
+  const values = [clientId, b.station_id ?? null, b.alert_kind, b.notify_employee, b.copy_user_ids,
+    b.active, req.user.id, b.threshold_value ?? null, b.threshold_unit ?? null, b.threshold_percent ?? null, [...new Set(['app', ...b.channels])]];
+  // station_id NULL n'entre pas en conflit dans la contrainte UNIQUE : on met d'abord à jour la règle existante.
+  let { rows: [row] } = await pool.query(
+    `UPDATE alert_notify_config SET notify_employee=$4, copy_user_ids=$5, active=$6, updated_by=$7,
+       threshold_value=$8, threshold_unit=$9, threshold_percent=$10, channels=$11, updated_at=now()
+     WHERE client_id=$1 AND station_id IS NOT DISTINCT FROM $2::bigint AND alert_kind=$3 RETURNING *`, values);
+  if (!row) ({ rows: [row] } = await pool.query(
     `INSERT INTO alert_notify_config
        (client_id, station_id, alert_kind, notify_employee, copy_user_ids, active, updated_by, threshold_value, threshold_unit, threshold_percent, channels)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
@@ -1114,10 +1121,7 @@ r.put('/messaging/alert-config', need('settings.edit', 'user.manage'), body(z.ob
        threshold_percent = EXCLUDED.threshold_percent,
        channels = EXCLUDED.channels,
        updated_at = now()
-     RETURNING *`,
-    [clientId, b.station_id ?? null, b.alert_kind, b.notify_employee, b.copy_user_ids,
-     b.active, req.user.id, b.threshold_value ?? null, b.threshold_unit ?? null, b.threshold_percent ?? null, [...new Set(['app', ...b.channels])]]
-  );
+     RETURNING *`, values));
   await audit(pool, req, 'alertes', `Configuration alerte ${b.alert_kind}`, 'alert_notify_config', row.id, null,
     { alert_kind: b.alert_kind, active: b.active, recipient_count: b.copy_user_ids.length,
       threshold_value: b.threshold_value ?? null, threshold_unit: b.threshold_unit ?? null });

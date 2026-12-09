@@ -6,7 +6,7 @@ const messaging = read('src/messaging.js');
 const shifts = read('src/shifts.js');
 const hr = read('src/hr_v2.js');
 const purchases = read('src/purchases.js');
-const ui = read('public/ext-messaging.js');
+const ui = read('public/ext-alert-config.js');
 const checks = [
   ['le moteur distingue acteur déclencheur et employé concerné', /actorUserId = null[\s\S]*loadContractForUser\(actorUserId \|\| employeeUserId, false\)/.test(messaging)],
   ['le jaugeage incohérent à l’ouverture est raccordé au moteur', /kind: 'counter_anomaly'[\s\S]*metricUnit: 'litres'/.test(shifts)],

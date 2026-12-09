@@ -403,7 +403,6 @@
       '<div class="bar" style="flex-wrap:wrap;gap:8px">' +
       ((can('settings.edit') || can('user.manage')) ? '<button onclick="opsScanNotif()">Scanner</button>' : '') +
       '<button class="b2" onclick="go(\'alertcfg\')">Configurer les alertes</button>' +
-      '<button class="b2" onclick="typeof msgAlertConfigOpen===\'function\'?msgAlertConfigOpen():go(\'alertcfg\')">Messagerie / alertes auto</button>' +
       '<button class="b2" onclick="go(\'direction\')">Vue direction</button>' +
       '</div></div>';
     return '<h2 style="margin-top:0">Alertes</h2>' + base + extra;
