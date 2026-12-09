@@ -126,10 +126,38 @@ function previousMonthWindow(now = new Date()) {
   const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth()-1, 1));
   return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10), label: `${String(start.getUTCMonth()+1).padStart(2,'0')}/${start.getUTCFullYear()}` };
 }
+// Anciens types enregistrés par le préréglage « digest direction » : ramenés aux types réellement gérés.
+const LEGACY_REPORT_TYPES = {
+  direction_digest: ['financial_summary', 'stock_summary', 'operational_alerts'],
+  alerts_summary: ['operational_alerts']
+};
+function normalizeReportTypes(list) {
+  const out = new Set();
+  for (const t of (Array.isArray(list) ? list : [])) for (const x of (LEGACY_REPORT_TYPES[t] || [t])) out.add(x);
+  return [...out];
+}
+// Période du résumé financier selon la fréquence (Mali = UTC) : quotidien = aujourd'hui, hebdomadaire = 7 derniers jours,
+// unique = 30 derniers jours, mensuel = mois précédent complet. `end` est exclusif, `endInclusive` sert à l'affichage.
+function reportWindow(schedule, now = new Date()) {
+  const iso = d => d.toISOString().slice(0, 10);
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const tomorrow = new Date(today); tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const f = schedule && schedule.frequency;
+  if (f === 'daily') return { start: iso(today), end: iso(tomorrow), endInclusive: iso(today), label: 'aujourd’hui' };
+  if (f === 'weekly' || f === 'once') {
+    const n = f === 'weekly' ? 7 : 30;
+    const start = new Date(tomorrow); start.setUTCDate(start.getUTCDate() - n);
+    return { start: iso(start), end: iso(tomorrow), endInclusive: iso(today), label: `${n} derniers jours` };
+  }
+  const m = previousMonthWindow(now);
+  const last = new Date(m.end + 'T00:00:00Z'); last.setUTCDate(last.getUTCDate() - 1);
+  return { start: m.start, end: m.end, endInclusive: iso(last), label: `mois précédent (${m.label})` };
+}
 async function buildDigest(schedule) {
   const sections = [`Rapport programmé : ${schedule.title}`, `Compte client : ${schedule.client_id}${schedule.station_id ? ` · Station ${schedule.station_id}` : ' · Toutes les stations'}`, `Généré le ${new Date().toLocaleString('fr-FR',{timeZone:TZ})}`];
-  const types = schedule.report_types?.length ? schedule.report_types : ['operational_alerts'];
-  const window = previousMonthWindow();
+  const normalized = normalizeReportTypes(schedule.report_types);
+  const types = normalized.length ? normalized : ['operational_alerts'];
+  const window = reportWindow(schedule);
   const sid = schedule.station_id;
   if (types.includes('financial_summary')) {
     const { rows:[f] } = await pool.query(`SELECT
@@ -137,7 +165,7 @@ async function buildDigest(schedule) {
       COALESCE((SELECT SUM(amount) FROM expenses WHERE deleted_at IS NULL AND spent_on >= $1::date AND spent_on < $2::date AND ($3::bigint IS NULL OR station_id=$3)),0)::numeric AS expenses,
       (SELECT COUNT(*)::int FROM sales WHERE status='valide' AND sold_at >= $1::date AND sold_at < $2::date AND ($3::bigint IS NULL OR station_id=$3)) AS sales_count`,[window.start,window.end,sid]);
     const revenue=Number(f.revenue||0), expenses=Number(f.expenses||0);
-    sections.push(`\nSITUATION FINANCIÈRE — ${window.label}`,`Période : ${window.start} au ${window.end}`,`Chiffre d’affaires enregistré : ${revenue.toLocaleString('fr-FR')} FCFA`,`Dépenses enregistrées : ${expenses.toLocaleString('fr-FR')} FCFA`,`Différence indicative (CA - dépenses enregistrées) : ${(revenue-expenses).toLocaleString('fr-FR')} FCFA`,`Ventes validées : ${f.sales_count}`,`Note : cet indicateur n’est pas un bénéfice comptable certifié et n’inclut pas nécessairement tous les coûts, dettes ou ajustements.`);
+    sections.push(`\nSITUATION FINANCIÈRE — ${window.label}`,`Période : ${window.start} au ${window.endInclusive}`,`Chiffre d’affaires enregistré : ${revenue.toLocaleString('fr-FR')} FCFA`,`Dépenses enregistrées : ${expenses.toLocaleString('fr-FR')} FCFA`,`Différence indicative (CA - dépenses enregistrées) : ${(revenue-expenses).toLocaleString('fr-FR')} FCFA`,`Ventes validées : ${f.sales_count}`,`Note : cet indicateur n’est pas un bénéfice comptable certifié et n’inclut pas nécessairement tous les coûts, dettes ou ajustements.`);
   }
   if (types.includes('stock_summary')) {
     const { rows:[st] } = await pool.query(`SELECT COUNT(*)::int AS products, COUNT(*) FILTER (WHERE COALESCE(sk.quantity,0)<=p.min_stock)::int AS low_stock FROM products p LEFT JOIN stock sk ON sk.product_id=p.id WHERE p.active=TRUE AND p.deleted_at IS NULL AND ($1::bigint IS NULL OR p.station_id=$1)`,[sid]);
@@ -180,23 +208,40 @@ async function dispatchDueReports() {
         const {rows:recipients}=await pool.query('SELECT id FROM users WHERE client_id=$1 AND id=ANY($2::bigint[]) AND active AND deleted_at IS NULL',[s.client_id,s.recipient_user_ids]);
         if(!recipients.length) throw new Error('Aucun destinataire actif dans ce compte client.');
         const body=await buildDigest(s);
-        if ((s.delivery_channels||['app']).includes('app')) { const convId=await tx(async c=>{
-          const {rows:[conv]}=await c.query(`INSERT INTO conversations(client_id,title,is_group,created_by) VALUES($1,$2,TRUE,NULL) RETURNING id`,[s.client_id,'Rapport programmé : '+s.title]);
-          for(const u of recipients) await c.query('INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)',[conv.id,u.id]);
-          const sender=Number(recipients[0].id);
-          const {rows:[msg]}=await c.query(`INSERT INTO messages(client_id,conversation_id,sender_id,body,is_system,system_kind,ref_table,ref_id) VALUES($1,$2,$3,$4,TRUE,'scheduled_report','alert_report_schedules',$5) RETURNING id`,[s.client_id,conv.id,sender,body,s.id]);
-          for(const u of recipients) if(Number(u.id)!==sender) await c.query('INSERT INTO message_states(message_id,user_id) VALUES($1,$2)',[msg.id,u.id]);
-        return conv.id;
-        }); require('./realtime').notifyConversation(convId,{system:true}); }
-        if ((s.delivery_channels||['app']).includes('email')) {
-          const emails=(s.email_recipients||[]).filter(x=>typeof x==='string' && x.includes('@'));
-          if (!emails.length) throw new Error('Aucune adresse email valide configurée.');
-          await sendMail({to:emails.join(','),subject:`Manager PRO — ${s.title}`,text:body});
+        const channels=s.delivery_channels||['app'];
+        const errors=[]; let delivered=0;
+        if (channels.includes('app')) {
+          try {
+            const convId=await tx(async c=>{
+              // Une seule conversation par programmation (évite d'en créer une à chaque envoi).
+              const {rows:[prev]}=await c.query(`SELECT conversation_id FROM messages WHERE client_id=$1 AND is_system=TRUE AND system_kind='scheduled_report' AND ref_table='alert_report_schedules' AND ref_id=$2 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`,[s.client_id,s.id]);
+              let cid=prev?Number(prev.conversation_id):null;
+              if(!cid){ const {rows:[conv]}=await c.query(`INSERT INTO conversations(client_id,title,is_group,created_by) VALUES($1,$2,TRUE,NULL) RETURNING id`,[s.client_id,'Rapport programmé : '+s.title]); cid=Number(conv.id); }
+              const {rows:have}=await c.query('SELECT user_id FROM conversation_members WHERE conversation_id=$1',[cid]);
+              const haveIds=new Set(have.map(x=>Number(x.user_id)));
+              for(const u of recipients) if(!haveIds.has(Number(u.id))) await c.query('INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)',[cid,u.id]);
+              const sender=Number(recipients[0].id);
+              const {rows:[msg]}=await c.query(`INSERT INTO messages(client_id,conversation_id,sender_id,body,is_system,system_kind,ref_table,ref_id) VALUES($1,$2,$3,$4,TRUE,'scheduled_report','alert_report_schedules',$5) RETURNING id`,[s.client_id,cid,sender,body,s.id]);
+              // Tous les destinataires (y compris le premier) reçoivent le message comme non lu.
+              for(const u of recipients) await c.query('INSERT INTO message_states(message_id,user_id) VALUES($1,$2)',[msg.id,u.id]);
+              return cid;
+            });
+            require('./realtime').notifyConversation(convId,{system:true});
+            delivered++;
+          } catch(e){ errors.push('Application : '+e.message); }
         }
-        if(s.frequency==='once') await pool.query('UPDATE alert_report_schedules SET active=FALSE,last_sent_at=now(),last_error=NULL,updated_at=now() WHERE id=$1',[s.id]);
-        else { const next=nextRun(s,new Date()); await pool.query('UPDATE alert_report_schedules SET next_run_at=$2,last_sent_at=now(),last_error=NULL,updated_at=now() WHERE id=$1',[s.id,next]); }
+        if (channels.includes('email')) {
+          const emails=(s.email_recipients||[]).filter(x=>typeof x==='string' && x.includes('@'));
+          if (!emails.length) errors.push('E-mail : aucune adresse valide configurée.');
+          else { try { await sendMail({to:emails.join(','),subject:`Manager PRO — ${s.title}`,text:body}); delivered++; } catch(e){ errors.push('E-mail : '+e.message); } }
+        }
+        // Aucun canal n'a abouti : on lève l'erreur (nouvelle tentative différée). Sinon l'échéance avance, même si un canal a échoué (pas de doublon).
+        if(!delivered) throw new Error(errors.join(' | ')||'Aucun canal d’envoi disponible.');
+        const lastErr=errors.length?errors.join(' | ').slice(0,500):null;
+        if(s.frequency==='once') await pool.query('UPDATE alert_report_schedules SET active=FALSE,last_sent_at=now(),last_error=$2,updated_at=now() WHERE id=$1',[s.id,lastErr]);
+        else { const next=nextRun(s,new Date()); await pool.query('UPDATE alert_report_schedules SET next_run_at=$2,last_sent_at=now(),last_error=$3,updated_at=now() WHERE id=$1',[s.id,next,lastErr]); }
         sent++;
-      }catch(e){ failed++; await pool.query('UPDATE alert_report_schedules SET last_error=$2,updated_at=now() WHERE id=$1',[s.id,String(e.message).slice(0,500)]).catch(()=>{}); console.warn(`[rapports-programmes] ${s.id}: ${e.message}`); }
+      }catch(e){ failed++; await pool.query('UPDATE alert_report_schedules SET last_error=$2,next_run_at=now()+interval \'15 minutes\',updated_at=now() WHERE id=$1',[s.id,String(e.message).slice(0,500)]).catch(()=>{}); console.warn(`[rapports-programmes] ${s.id}: ${e.message}`); }
     }
     return {sent,failed};
   } finally { if(locked) await client.query('SELECT pg_advisory_unlock(74120319)').catch(()=>{}); client.release(); }
@@ -245,7 +290,7 @@ r.post('/messaging/report-schedules/preset-direction', need('settings.edit', 'us
       send_time,
       [req.user.id],
       ['operations', 'cash', 'stock', 'staff'],
-      ['direction_digest', 'alerts_summary'],
+      ['financial_summary', 'stock_summary', 'operational_alerts'],
       channels,
       emails,
       due
@@ -255,4 +300,4 @@ r.post('/messaging/report-schedules/preset-direction', need('settings.edit', 'us
   res.status(201).json(row);
 }));
 
-module.exports={r,startScheduler,dispatchDueReports,nextRun,previousMonthWindow,TZ};
+module.exports={r,startScheduler,dispatchDueReports,nextRun,previousMonthWindow,reportWindow,normalizeReportTypes,buildDigest,TZ};
