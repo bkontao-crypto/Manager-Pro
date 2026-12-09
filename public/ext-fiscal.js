@@ -757,7 +757,7 @@
     return `<div>
       <h2 style="margin-top:0">Règles applicables (lecture seule)</h2>
       <p class="muted" style="font-size:13px">${esc(d.note || '')} ${esc(d.disclaimer || DISCLAIMER)}</p>
-      <div class="card" style="margin-bottom:12px">
+      <div class="card card-texte" style="margin-bottom:12px">
         <b>Processus de vérification juridique</b>
         <ol style="margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.45">
           <li>Les taux seedés sont en statut <b>à vérifier</b> tant qu’un professionnel n’a pas confirmé le texte officiel.</li>

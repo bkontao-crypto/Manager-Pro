@@ -35,7 +35,7 @@
   function checkboxes(prefix, keys, values) {
     return keys.map(([k, label]) => {
       const on = values && values[k] !== false;
-      return `<label style="display:flex;align-items:center;gap:8px;margin:4px 0">
+      return `<label class="case-ligne">
         <input type="checkbox" id="${prefix}_${k}" ${on ? 'checked' : ''}> ${esc(label)}
       </label>`;
     }).join('');

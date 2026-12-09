@@ -1496,6 +1496,14 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 8px; }
 .sk-wait { margin: 14px 0; text-align: center; font-size: 14px; color: var(--m, #5b6b8c); opacity: 0; animation: sk-wait-in .3s ease 6s forwards !important; }
 .sk-wait .b2 { margin-left: 8px; }
 @keyframes sk-wait-in { to { opacity: 1; } }
+
+
+
+/* Cartes de texte : le gras reste dans la phrase (« .card b » est réservé aux chiffres) */
+.card.card-texte b { display: inline; font-size: inherit; margin-top: 0; letter-spacing: normal; }
+/* Case à cocher à côté de son libellé, y compris sur téléphone */
+label.case-ligne { display: flex !important; flex-direction: row !important; align-items: center; justify-content: flex-start; gap: 8px; margin: 4px 0; text-align: left; }
+label.case-ligne input[type="checkbox"] { width: auto !important; flex: 0 0 auto; margin: 0; }
 /* ==== /ext-shell.css ==== */
 /* ext-shell.css — menu vertical à sous-menus flottants, barre supérieure contextuelle, écran de connexion.
    Chargé après app.css : les règles ciblent #nav.nav2 pour neutraliser l'ancien menu horizontal (>= 1100 px) sans le supprimer. */

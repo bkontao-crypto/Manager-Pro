@@ -74,7 +74,7 @@
       return '<p class="warn">L’onglet « À venir » n’est pas activé sur votre contrat. Demandez à l’Administrateur Principal de cocher cette autorisation.</p>';
     }
     var cards = ITEMS.map(function (it) {
-      return '<div class="card" style="text-align:left">' +
+      return '<div class="card card-texte" style="text-align:left">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">' +
         '<b>' + esc(it.title) + '</b>' +
         '<span class="tag">À venir</span></div>' +
@@ -88,7 +88,7 @@
     return '<h2 style="margin-top:0">À venir</h2>' +
       '<p class="muted">Fonctionnalités intéressantes qui nécessitent un <b>budget</b> ou un <b>fournisseur externe payant</b>. ' +
       'Lecture seule — rien n’est facturé pour consulter cette page. Les alternatives gratuites listées sont déjà dans votre offre.</p>' +
-      '<div class="cards">' + cards + '</div>' +
+      '<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))">' + cards + '</div>' +
       '<p class="muted" style="font-size:12px;margin-top:14px">L’Administrateur Principal peut masquer cet onglet en décochant « Voir l’onglet À venir » sur le contrat du compte client.</p>';
   }
 
