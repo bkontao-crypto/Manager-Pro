@@ -185,10 +185,26 @@ function validateRule(b) {
   b.delivery_channels = channels;
 }
 
+// Le contenu réel des rapports étant désormais envoyé, l'auteur de la règle doit avoir le droit de consulter ces données.
+const REPORT_PERMS = {
+  financial_summary: ['finance.view', 'report.view'], expenses: ['finance.view', 'report.view'], invoices: ['finance.view', 'report.view'],
+  stock: ['stock.adjust', 'report.view'], stock_summary: ['stock.adjust', 'report.view'], hr_summary: ['hr.manage', 'report.view']
+};
+function assertReportPerms(req, keys) {
+  for (const k of keys) {
+    const need = REPORT_PERMS[k];
+    if (need && !need.some(p => req.user.perms?.has(p))) {
+      const label = (REPORT_CATALOG.find(x => x.key === k) || { label: k }).label;
+      throw new HttpError(403, 'Permission requise pour le rapport « ' + label + ' ».');
+    }
+  }
+}
+
 r.post('/notification-rules', need('settings.edit', 'user.manage'), body(ruleBody), wrap(async (req, res) => {
   const clientId = await requireClientAdmin(req);
   const b = req.body;
   validateRule(b);
+  assertReportPerms(req, b.report_keys);
   let nextRun = null;
   if (b.trigger_event === 'on_schedule') {
     nextRun = computeNextRun({ frequency: b.frequency, scheduled_date: b.scheduled_date, send_time: b.send_time || '08:00' });
@@ -217,6 +233,7 @@ r.put('/notification-rules/:id', need('settings.edit', 'user.manage'), body(rule
   const id = +req.params.id;
   const b = req.body;
   validateRule(b);
+  assertReportPerms(req, b.report_keys);
   let nextRun = null;
   if (b.trigger_event === 'on_schedule') {
     nextRun = computeNextRun({ frequency: b.frequency, scheduled_date: b.scheduled_date, send_time: b.send_time || '08:00' });
@@ -270,22 +287,6 @@ r.delete('/notification-rules/:id', need('settings.edit', 'user.manage'), wrap(a
   res.json({ ok: true });
 }));
 
-// Synthèse chiffrée du jour jointe aux notifications programmées (ventes, quarts ouverts, stocks sous le minimum).
-async function buildDigest(rule) {
-  const params = [rule.client_id]; let stationFilter = '';
-  if (rule.station_id) { params.push(rule.station_id); stationFilter = ` AND s.id = $${params.length}`; }
-  const { rows: [d] } = await pool.query(
-    `WITH st AS (SELECT s.id FROM stations s WHERE s.client_id = $1 AND s.active${stationFilter})
-     SELECT
-       COALESCE((SELECT SUM(total) FROM sales WHERE station_id IN (SELECT id FROM st) AND status = 'valide' AND sold_at::date = current_date), 0) AS sales_today,
-       (SELECT COUNT(*) FROM shifts WHERE station_id IN (SELECT id FROM st) AND status = 'ouvert') AS open_shifts,
-       (SELECT COUNT(*) FROM products p JOIN stock k ON k.product_id = p.id
-         WHERE p.station_id IN (SELECT id FROM st) AND p.deleted_at IS NULL AND p.min_stock > 0 AND k.quantity <= p.min_stock) AS low_stock`, params
-  ).catch(swallow('notification_rules:lecture-regle', { rows: [null] }));
-  if (!d) return '';
-  return `\n\nSynthèse du jour :\n- Ventes enregistrées : ${Math.round(Number(d.sales_today))} FCFA\n- Quarts ouverts : ${d.open_shifts}\n- Produits sous le stock minimum : ${d.low_stock}`;
-}
-
 async function contractAllows(rule) {
   const uid = rule.created_by;
   if (!uid) return true;
@@ -301,10 +302,11 @@ async function deliverRule(rule, { trigger, extra = {} }) {
   const labels = (rule.report_keys || []).map(k => (REPORT_CATALOG.find(x => x.key === k) || { label: k }).label).join(', ');
   const prio = String(rule.priority || 'important').toUpperCase();
   const subject = rule.email_mode === 'custom' && rule.subject_default ? rule.subject_default : `[${prio}] ${rule.name}`;
-  const digest = trigger === 'on_schedule' ? await buildDigest(rule) : '';
+  // Contenu réel des rapports choisis (ou du seul rapport qui a déclenché l'événement).
+  const content = await require('./report_content').buildRuleReports(pool, rule, { onlyKey: extra.reportKey }).catch(swallow('notification_rules:contenu-rapports', ''));
   const text = (rule.email_mode === 'custom' && rule.body_default
     ? rule.body_default
-    : `Règle : ${rule.name}\nPriorité : ${rule.priority}\nRapports : ${labels || '—'}\nDéclencheur : ${(TRIGGERS.find(t => t.id === trigger) || { label: trigger }).label}`) + (extra.note ? `\n\n${extra.note}` : '') + digest;
+    : `Règle : ${rule.name}\nPriorité : ${rule.priority}\nRapports : ${labels || '—'}\nDéclencheur : ${(TRIGGERS.find(t => t.id === trigger) || { label: trigger }).label}`) + (extra.note ? `\n\n${extra.note}` : '') + (content ? `\n\n${content}` : '');
   const result = { app: 0, email: 0, errors: [] };
 
   if (channels.includes('app')) {
@@ -346,7 +348,7 @@ async function fireNotificationRules({ clientId, trigger, reportKey, actorUserId
   let sent = 0;
   for (const rule of rows) {
     if (!(await contractAllows(rule))) continue;
-    const r2 = await deliverRule(rule, { trigger, extra });
+    const r2 = await deliverRule(rule, { trigger, extra: { ...extra, reportKey } });
     sent += r2.app + r2.email;
   }
   return { matched: rows.length, sent };
@@ -401,4 +403,4 @@ r.post('/notification-rules/:id/test', need('settings.edit', 'user.manage'), wra
   res.json({ ok: out.errors.length === 0 && (out.app + out.email) > 0, ...out });
 }));
 
-module.exports = { r, fireNotificationRules, dispatchDueNotificationRules, startNotificationScheduler, computeNextRun, REPORT_CATALOG };
+module.exports = { r, fireNotificationRules, dispatchDueNotificationRules, startNotificationScheduler, computeNextRun, deliverRule, REPORT_CATALOG };

@@ -149,12 +149,22 @@ function reportWindow(schedule, now = new Date()) {
     const start = new Date(tomorrow); start.setUTCDate(start.getUTCDate() - n);
     return { start: iso(start), end: iso(tomorrow), endInclusive: iso(today), label: `${n} derniers jours` };
   }
+  const MONTHS = { quarterly: 3, semester: 6, annual: 12 };
+  if (MONTHS[f]) {
+    const n = MONTHS[f];
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - n, 1));
+    const lastDay = new Date(end); lastDay.setUTCDate(lastDay.getUTCDate() - 1);
+    const mm = d => `${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+    return { start: iso(start), end: iso(end), endInclusive: iso(lastDay), label: `${n} mois précédents (${mm(start)} à ${mm(lastDay)})` };
+  }
   const m = previousMonthWindow(now);
   const last = new Date(m.end + 'T00:00:00Z'); last.setUTCDate(last.getUTCDate() - 1);
   return { start: m.start, end: m.end, endInclusive: iso(last), label: `mois précédent (${m.label})` };
 }
-async function buildDigest(schedule) {
-  const sections = [`Rapport programmé : ${schedule.title}`, `Compte client : ${schedule.client_id}${schedule.station_id ? ` · Station ${schedule.station_id}` : ' · Toutes les stations'}`, `Généré le ${new Date().toLocaleString('fr-FR',{timeZone:TZ})}`];
+// Sections du rapport (sans en-tête ni pied) : réutilisées par les règles de notification.
+async function buildSections(schedule) {
+  const sections = [];
   const normalized = normalizeReportTypes(schedule.report_types);
   const types = normalized.length ? normalized : ['operational_alerts'];
   const window = reportWindow(schedule);
@@ -189,8 +199,11 @@ async function buildDigest(schedule) {
     const filtered=rows.filter(x=> (schedule.categories||[]).includes('operations') || (schedule.categories||[]).includes(categoryByKind[x.kind] || 'operations'));
     sections.push(`\nALERTES OPÉRATIONNELLES (depuis ${new Date(since).toLocaleDateString('fr-FR',{timeZone:TZ})})`,`Total d’alertes : ${filtered.reduce((n,x)=>n+Number(x.count),0)}`,...(filtered.slice(0,30).map(x=>`• ${x.kind || 'alerte'} — ${x.alert_status}: ${x.count}`)));
   }
-  sections.push('\nRapport automatique Manager PRO.');
-  return sections.join('\n');
+  return sections;
+}
+async function buildDigest(schedule) {
+  const head = [`Rapport programmé : ${schedule.title}`, `Compte client : ${schedule.client_id}${schedule.station_id ? ` · Station ${schedule.station_id}` : ' · Toutes les stations'}`, `Généré le ${new Date().toLocaleString('fr-FR',{timeZone:TZ})}`];
+  return [...head, ...(await buildSections(schedule)), '\nRapport automatique Manager PRO.'].join('\n');
 }
 async function dispatchDueReports() {
   const client=await pool.connect(); let locked=false;
@@ -300,4 +313,4 @@ r.post('/messaging/report-schedules/preset-direction', need('settings.edit', 'us
   res.status(201).json(row);
 }));
 
-module.exports={r,startScheduler,dispatchDueReports,nextRun,previousMonthWindow,reportWindow,normalizeReportTypes,buildDigest,TZ};
+module.exports={r,startScheduler,dispatchDueReports,nextRun,previousMonthWindow,reportWindow,normalizeReportTypes,buildSections,buildDigest,TZ};
