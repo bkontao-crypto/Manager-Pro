@@ -6,6 +6,7 @@ const scheduler = read('src/alerts_scheduler.js');
 const server = read('src/server.js');
 const messaging = read('src/messaging.js');
 const ui = read('public/ext-messaging.js');
+const cfgUi = read('public/ext-alert-config.js');
 const hr = read('src/hr_v2.js');
 const migration = read('migrations/034_alert_dedup_index.sql');
 const checks = [
@@ -19,7 +20,7 @@ const checks = [
   ['paies en brouillon détectées par station', /FROM payslips WHERE station_id = \$1 AND status = 'brouillon'/.test(scheduler)],
   ['les règles périodiques passent par le moteur contractuel de notification', /sendSystemAlert\(\{[\s\S]*actorUserId: station\.actor_id/.test(scheduler)],
   ['contrats suspendus ne déclenchent pas d’alertes client', /contract\.suspended[\s\S]*contract_suspended/.test(messaging)],
-  ['unités jours/minutes disponibles dans le formulaire', /value="days"[\s\S]*value="minutes"/.test(ui)],
+  ['unités jours/minutes disponibles dans le formulaire', /\['minutes', 'Minutes'\]/.test(cfgUi) && /\['days', 'Jours'\]/.test(cfgUi)],
   ['retard soumis au seuil en minutes', /'late_arrival'/.test(messaging) && /metricValue: Number\(b\.late_minutes \|\| 0\), metricUnit: 'minutes'/.test(hr)],
   ['déduplication limitée à une fenêtre de 24 heures', /created_at > now\(\) - interval '24 hours'/.test(messaging)],
   ['inactivité filtrée sur les utilisateurs de la station ou son responsable', /user_stations us WHERE us.user_id = users.id AND us.station_id = \$3/.test(scheduler)],

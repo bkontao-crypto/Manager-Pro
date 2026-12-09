@@ -27,7 +27,7 @@ check('canaux : migration 094, enregistrement, envoi externe après l\'alerte in
   assert.match(msg, /channels: require\('\.\/notify_channels'\)\.channelState\(\)/);
 });
 check('écran de configuration : cases canaux, SMS/WhatsApp affichés « désactivé » tant que .env ne les active pas', () => {
-  assert.match(cfgUi, /ac-ch-/); assert.match(cfgUi, /channels: \['app'\]\.concat/); assert.match(cfgUi, /désactivé : /);
+  assert.match(cfgUi, /alertCfgChannel/); assert.match(cfgUi, /channels: \['app'\]\.concat/); assert.match(cfgUi, /Pas encore disponible : /);
 });
 check('disponibilité des canaux : source unique (notify_channels) pour les règles de rapports', () => assert.match(nr, /require\('\.\/notify_channels'\)\.channelState\(\)/));
 check('.env.example documente l\'activation SMS et WhatsApp (désactivés par défaut)', () => { assert.match(env, /SMS_ENABLED=0/); assert.match(env, /WHATSAPP_ENABLED=0/); assert.match(env, /DEFAULT_COUNTRY_CODE/); });

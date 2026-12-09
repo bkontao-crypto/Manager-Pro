@@ -10561,7 +10561,7 @@ window.resetClientData = async function(id) {
   V.msg = ['Messagerie', '*'];
   // Permission affichage : tout utilisateur authentifié non-global ; le backend enforce le contrat
 
-  const state = { presence: {}, conversations: [], current: null, status: null, users: [], alertConfig: null, systemAlerts: [], pendingFiles: [], selecting: false, selected: new Set() };
+  const state = { presence: {}, conversations: [], current: null, status: null, users: [], systemAlerts: [], pendingFiles: [], selecting: false, selected: new Set() };
 
   /* Styles propres à la messagerie (miniatures photo, sélection de discussions, visionneuse) */
   function ensureMsgStyle() {
@@ -11076,21 +11076,6 @@ window.resetClientData = async function(id) {
     }, 20000);
   }
 
-  const alertKinds = [
-    ['cash_variance', 'Écart de caisse / fermeture de quart'],
-    ['shift_close', 'Écart à la clôture d’un quart'],
-    ['counter_anomaly', 'Jaugeage ou compteur incohérent'],
-    ['stock_anomaly', 'Écart de stock'], ['purchase_variance', 'Écart sur facture fournisseur'],
-    ['absence', 'Absence'], ['late_arrival', 'Retard'],
-    ['account_inactive', 'Compte inactif'], ['account_locked', 'Compte bloqué'],
-    ['payroll_anomaly', 'Anomalie de paie'], ['payroll_pending', 'Bulletins de paie en attente'],
-    ['incident_note', 'Note d’incident'], ['license_expiring', 'Licence bientôt expirée'],
-    ['stock_low', 'Stock sous le minimum'], ['backup_failure', 'Échec de sauvegarde'],
-    ['daily_summary', 'Résumé du soir'], ['tank_runout', 'Rupture de cuve prévue'],
-    ['shift_long', 'Quart ouvert trop longtemps'], ['login_unusual', 'Connexion de nuit']
-  ];
-  const thresholdKinds = new Set(['cash_variance', 'shift_close', 'counter_anomaly', 'stock_anomaly', 'purchase_variance', 'late_arrival', 'account_inactive', 'license_expiring', 'tank_runout', 'daily_summary', 'shift_long']);
-
   window.msgAlertCenterOpen = async function () {
     try {
       if (!canManageAlerts()) throw new Error('Permission de consultation des alertes requise.');
@@ -11116,88 +11101,6 @@ window.resetClientData = async function(id) {
     } catch (e) { toast(e.message || 'Impossible de mettre à jour cette alerte.', 'err'); }
   };
 
-  window.msgAlertConfigOpen = async function () {
-    try {
-      if (!canManageAlerts()) throw new Error('Permission de configuration des alertes requise.');
-      state.alertConfig = await G('/messaging/alert-config');
-      const rows = (state.alertConfig.configs || []).map((c, i) => {
-        const kind = alertKinds.find(x => x[0] === c.alert_kind)?.[1] || c.alert_kind;
-        const threshold = c.threshold_value == null ? 'Seuil non défini' : `${c.threshold_value} ${c.threshold_unit || ''}`;
-        return `<div class="card" style="padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>${esc(kind)}</b><div class="muted" style="font-size:12px">${esc(threshold)} · ${(c.copy_user_ids || []).length} destinataire(s) · ${c.active ? 'Active' : 'Désactivée'}</div></div><button class="b2" onclick="msgAlertRuleEdit(${i})">Modifier</button></div></div>`;
-      }).join('') || '<p class="muted">Aucune règle configurée. Créez une règle pour commencer.</p>';
-      modal(`<h3>Alertes automatiques</h3><p class="muted">Choisissez l’événement, au moins un destinataire et, pour les écarts, un seuil positif avec son unité.</p><div id="alert-config-list">${rows}</div><div class="r" style="flex-wrap:wrap"><button class="b2" onclick="closeM()">Fermer</button><button class="b2" onclick="msgReportSchedulesOpen()">Programmer les rapports</button><button class="b1" onclick="msgAlertRuleNew()">Nouvelle règle</button></div>`);
-    } catch (e) { toast(e.message || 'Impossible de charger les règles d’alerte.', 'err'); }
-  };
-
-  window.msgAlertRuleNew = function () { msgAlertRuleForm(null); };
-  window.msgAlertRuleEdit = function (i) { msgAlertRuleForm(state.alertConfig?.configs?.[i] || null); };
-
-  window.msgAlertRuleForm = function (cfg) {
-    if (!canManageAlerts() || !state.alertConfig?.enabled) { toast('Configuration des alertes non autorisée.', 'err'); return; }
-    const kind = cfg?.alert_kind || 'cash_variance';
-    const kindOptions = alertKinds.map(([v, label]) => `<option value="${v}" ${v === kind ? 'selected' : ''}>${esc(label)}</option>`).join('');
-    const users = state.alertConfig.users || [];
-    const selected = new Set((cfg?.copy_user_ids || []).map(Number));
-    const userOptions = users.map(u => `<label style="display:flex;gap:8px;align-items:center;padding:5px 0"><input type="checkbox" class="alert-recipient" value="${Number(u.id)}" ${selected.has(Number(u.id)) ? 'checked' : ''}><span>${esc(u.full_name || u.login)} <small class="muted">${esc(u.role_label || u.role || '')}</small></span></label>`).join('') || '<p class="muted">Aucun utilisateur actif disponible dans ce compte client.</p>';
-    modal(`<h3>${cfg ? 'Modifier la règle' : 'Nouvelle règle d’alerte'}</h3>
-      <label>Type d’alerte<select id="alert-kind">${kindOptions}</select></label>
-      <div id="alert-threshold-fields" style="margin-top:10px">
-        <label>Seuil obligatoire pour les écarts<input id="alert-threshold" type="number" min="0.001" step="0.001" value="${cfg?.threshold_value ?? ''}" placeholder="Ex. 25000"></label>
-        <label>Unité du seuil<select id="alert-unit">
-          <option value="XOF" ${cfg?.threshold_unit === 'XOF' ? 'selected' : ''}>XOF / FCFA</option>
-          <option value="percent" ${cfg?.threshold_unit === 'percent' ? 'selected' : ''}>Pourcentage (%)</option>
-          <option value="litres" ${cfg?.threshold_unit === 'litres' ? 'selected' : ''}>Litres</option>
-          <option value="units" ${cfg?.threshold_unit === 'units' ? 'selected' : ''}>Unités / quantité</option>
-          <option value="days" ${cfg?.threshold_unit === 'days' ? 'selected' : ''}>Jours</option>
-          <option value="minutes" ${cfg?.threshold_unit === 'minutes' ? 'selected' : ''}>Minutes</option>
-          <option value="hours" ${cfg?.threshold_unit === 'hours' ? 'selected' : ''}>Heure d’envoi (1 à 23)</option>
-        </select></label>
-        <label>Seuil complémentaire en pourcentage (facultatif)<input id="alert-threshold-percent" type="number" min="0.001" max="1000" step="0.001" value="${cfg?.threshold_percent ?? ''}" placeholder="Ex. 2.5"></label>
-        <small class="muted">Caisse/facture : XOF ou %. Jaugeage : litres ou %. Stock : unités, litres ou %. Retard : minutes. Inactivité et licence : jours.</small>
-      </div>
-      <div style="margin-top:12px"><b>Destinataires obligatoires</b><div style="max-height:190px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:8px;margin-top:6px">${userOptions}</div></div>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="alert-notify-employee" type="checkbox" ${cfg?.notify_employee ? 'checked' : ''}> Ajouter aussi l’employé concerné (si applicable)</label>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="alert-active" type="checkbox" ${cfg ? (cfg.active ? 'checked' : '') : 'checked'}> Règle active</label>
-      <div class="r"><button class="b2" onclick="msgAlertConfigOpen()">Annuler</button><button id="alert-rule-save" class="b1">Enregistrer</button></div>`);
-    const kindEl = document.getElementById('alert-kind');
-    const thresholdFields = document.getElementById('alert-threshold-fields');
-    const updateThresholdVisibility = () => {
-      if (thresholdFields) thresholdFields.style.display = thresholdKinds.has(kindEl.value) ? 'block' : 'none';
-      const defaults = { cash_variance: 'XOF', shift_close: 'XOF', counter_anomaly: 'litres', stock_anomaly: 'units', purchase_variance: 'XOF', late_arrival: 'minutes', account_inactive: 'days', license_expiring: 'days', tank_runout: 'days', daily_summary: 'hours', shift_long: 'hours' };
-      const allowed = { cash_variance: ['XOF','percent'], shift_close: ['XOF','percent'], purchase_variance: ['XOF','percent'], counter_anomaly: ['litres','percent'], stock_anomaly: ['units','litres','percent'], late_arrival: ['minutes'], account_inactive: ['days'], license_expiring: ['days'], tank_runout: ['days'], daily_summary: ['hours'], shift_long: ['hours'] };
-      const unitEl = document.getElementById('alert-unit');
-      if (unitEl && allowed[kindEl.value] && !allowed[kindEl.value].includes(unitEl.value)) unitEl.value = defaults[kindEl.value];
-    };
-    kindEl?.addEventListener('change', updateThresholdVisibility); updateThresholdVisibility();
-    document.getElementById('alert-rule-save')?.addEventListener('click', async () => {
-      const button = document.getElementById('alert-rule-save');
-      const recipients = Array.from(document.querySelectorAll('.alert-recipient:checked')).map(el => Number(el.value)).filter(Number.isSafeInteger);
-      const edge = thresholdKinds.has(kindEl.value);
-      const rawThreshold = document.getElementById('alert-threshold')?.value;
-      const threshold = rawThreshold === '' ? null : Number(rawThreshold);
-      const unit = document.getElementById('alert-unit')?.value || null;
-      const rawPercent = document.getElementById('alert-threshold-percent')?.value;
-      const percent = rawPercent === '' ? null : Number(rawPercent);
-      if (!recipients.length) { toast('Sélectionnez au moins un destinataire.', 'err'); return; }
-      if (edge && (!(Number.isFinite(threshold) && threshold > 0) || !unit)) { toast('Un seuil positif et son unité sont obligatoires pour ce type d’alerte.', 'err'); return; }
-      if (percent !== null && !(Number.isFinite(percent) && percent > 0 && percent <= 1000)) { toast('Le seuil en pourcentage doit être supérieur à 0 et inférieur ou égal à 1000.', 'err'); return; }
-      button.disabled = true;
-      try {
-        await api('PUT', '/messaging/alert-config', {
-          alert_kind: kindEl.value, station_id: null,
-          notify_employee: !!document.getElementById('alert-notify-employee')?.checked,
-          copy_user_ids: recipients, active: !!document.getElementById('alert-active')?.checked,
-          threshold_value: edge ? threshold : null, threshold_unit: edge ? unit : null,
-          threshold_percent: edge ? percent : null
-        });
-        toast('Règle d’alerte enregistrée.');
-        await msgAlertConfigOpen();
-      } catch (e) { toast(e.message || 'Échec de l’enregistrement.', 'err'); }
-      finally { const current = document.getElementById('alert-rule-save'); if (current) current.disabled = false; }
-    });
-  };
-
-
   window.msgReportSchedulesOpen = async function () {
     try {
       if (!canManageAlerts()) throw new Error('Permission de configuration des alertes requise.');
@@ -11210,7 +11113,7 @@ window.resetClientData = async function(id) {
         const reportLabels=(s.report_types||[]).map(x=>reportNames[x]||x).join(', ');
         return `<div class="card" style="padding:10px;margin:8px 0"><b>${esc(s.title)}</b><div class="muted" style="font-size:12px">${when} · ${time} · ${(s.recipient_user_ids||[]).length} destinataire(s) · ${channels} · ${s.active?'Actif':'Suspendu'}</div><div class="muted" style="font-size:12px">Rapports : ${esc(reportLabels||'—')}</div><div class="muted" style="font-size:12px">Prochaine exécution : ${esc(new Date(s.next_run_at).toLocaleString('fr-FR'))}</div>${s.last_error?`<p class="warn">Dernière erreur : ${esc(s.last_error)}</p>`:''}<div class="r" style="margin-top:6px"><button class="b2" onclick="msgReportScheduleToggle(${Number(s.id)},${!s.active})">${s.active?'Suspendre':'Activer'}</button><button class="b2" onclick="msgReportScheduleDelete(${Number(s.id)})">Supprimer</button></div></div>`;
       }).join('') || '<p class="muted">Aucun rapport programmé.</p>';
-      modal(`<h3>Rapports programmés</h3><p class="muted">Fuseau horaire : Africa/Bamako. Email prioritaire : aucun coût de canal ajouté par l’application, mais votre fournisseur email/SMTP peut appliquer ses propres limites ou tarifs. ${state.reportSchedules.email_configured?'Serveur email configuré.':'Email suspendu : le serveur SMTP doit être configuré avant programmation.'} WhatsApp : Pas dispo actuellement.</p><div style="max-height:55vh;overflow:auto">${rows}</div><div class="r" style="flex-wrap:wrap"><button class="b2" onclick="msgAlertConfigOpen()">Retour</button><button class="b1" onclick="msgReportScheduleNew()">Nouvelle programmation</button></div>`);
+      modal(`<h3>Rapports programmés</h3><p class="muted">Fuseau horaire : Africa/Bamako. Email prioritaire : aucun coût de canal ajouté par l’application, mais votre fournisseur email/SMTP peut appliquer ses propres limites ou tarifs. ${state.reportSchedules.email_configured?'Serveur email configuré.':'Email suspendu : le serveur SMTP doit être configuré avant programmation.'} WhatsApp : Pas dispo actuellement.</p><div style="max-height:55vh;overflow:auto">${rows}</div><div class="r" style="flex-wrap:wrap"><button class="b2" onclick="closeM()">Fermer</button><button class="b1" onclick="msgReportScheduleNew()">Nouvelle programmation</button></div>`);
     } catch(e) { toast(e.message || 'Impossible de charger les programmations.', 'err'); }
   };
   window.msgReportScheduleNew = function () {
@@ -12025,7 +11928,6 @@ window.resetClientData = async function(id) {
       '<div class="bar" style="flex-wrap:wrap;gap:8px">' +
       ((can('settings.edit') || can('user.manage')) ? '<button onclick="opsScanNotif()">Scanner</button>' : '') +
       '<button class="b2" onclick="go(\'alertcfg\')">Configurer les alertes</button>' +
-      '<button class="b2" onclick="typeof msgAlertConfigOpen===\'function\'?msgAlertConfigOpen():go(\'alertcfg\')">Messagerie / alertes auto</button>' +
       '<button class="b2" onclick="go(\'direction\')">Vue direction</button>' +
       '</div></div>';
     return '<h2 style="margin-top:0">Alertes</h2>' + base + extra;
@@ -15146,7 +15048,7 @@ window.resetClientData = async function(id) {
   Object.assign(VM, { stock: vStock, rapports: vRapports });
 })();;
 /* ==== /ext-alert-config.js ==== */
-/* Configuration moderne des alertes / notifications — champs directs + bascule Actif */
+/* Écran « Mes alertes » : réglages communs, puis une ligne Oui / Non par alerte. Enregistrement automatique. */
 (function () {
   'use strict';
   if (typeof V === 'undefined' || typeof VM === 'undefined') return;
@@ -15174,19 +15076,41 @@ window.resetClientData = async function(id) {
     { id: 'backup_failure', label: 'Échec de sauvegarde', desc: 'La sauvegarde automatique a échoué.', needsThreshold: false }
   ];
 
-  var state = { data: null };
+  // Seuils proposés à la première activation (modifiables à l'écran).
+  var DEFAULTS = { cash_variance: 1000, shift_close: 1000, counter_anomaly: 5, stock_anomaly: 5, purchase_variance: 1000, late_arrival: 15, account_inactive: 30, license_expiring: 15, daily_summary: 20, tank_runout: 3, shift_long: 12 };
+  var RECOMMENDED = ['stock_low', 'cash_variance', 'tank_variance', 'shift_long'];
+  var CHANNELS = [['email', 'E-mail'], ['sms', 'SMS'], ['whatsapp', 'WhatsApp']];
+
+  var state = { data: null, common: null, owner: null, queue: Promise.resolve() };
 
   function canManage() {
     return typeof can === 'function' && (can('settings.edit') || can('user.manage'));
   }
-
+  function metaOf(kind) { return ALERT_KINDS.find(function (x) { return x.id === kind; }); }
   function cfgByKind(kind) {
     var list = (state.data && state.data.configs) || [];
     return list.find(function (c) { return c.alert_kind === kind; }) || null;
   }
+  function activeConfigs() {
+    return ALERT_KINDS.map(function (m) { return cfgByKind(m.id); }).filter(function (c) { return c && c.active; });
+  }
+  function signature(c) {
+    return JSON.stringify([(c.copy_user_ids || []).map(Number).sort(), (c.channels || ['app']).slice().sort(), !!c.notify_employee]);
+  }
 
-  function unitsFor(kindMeta) {
-    return kindMeta.units || [];
+  // Réglages communs : repris des alertes actives, sinon le compte connecté.
+  function readCommon() {
+    var active = activeConfigs();
+    var owner = ME ? ME.id : null;
+    if (!active.length && state.common && state.owner === owner) return;
+    var recipients = new Set(), channels = new Set();
+    active.forEach(function (c) {
+      (c.copy_user_ids || []).forEach(function (id) { recipients.add(Number(id)); });
+      (c.channels || []).forEach(function (ch) { if (ch !== 'app') channels.add(ch); });
+    });
+    if (!active.length && ME && (state.data.users || []).some(function (u) { return Number(u.id) === Number(ME.id); })) recipients.add(Number(ME.id));
+    state.owner = owner;
+    state.common = { recipients: recipients, channels: channels, notifyEmp: active.length ? active.some(function (c) { return c.notify_employee; }) : true };
   }
 
   async function load() {
@@ -15194,177 +15118,176 @@ window.resetClientData = async function(id) {
     return state.data;
   }
 
+  function channelsHtml() {
+    var info = state.data.channels || {};
+    var off = [];
+    var html = '<label class="ac-chip"><input type="checkbox" checked disabled> Application</label>';
+    CHANNELS.forEach(function (c) {
+      var i = info[c[0]] || { available: false };
+      var on = state.common.channels.has(c[0]);
+      if (!i.available && !on) { off.push(c[1]); return; }
+      html += '<label class="ac-chip"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="alertCfgChannel(\'' + c[0] + '\', this.checked)"> ' + c[1] + '</label>';
+    });
+    return '<div class="ac-chips">' + html + '</div>' +
+      (off.length ? '<p class="muted ac-note">Pas encore disponible : ' + off.join(', ') + '.</p>' : '');
+  }
+
+  function commonHtml() {
+    var users = state.data.users || [];
+    var active = activeConfigs();
+    var differ = active.length > 1 && active.some(function (c) { return signature(c) !== signature(active[0]); });
+    var recipients = users.map(function (u) {
+      var id = Number(u.id);
+      return '<label class="ac-chip"><input type="checkbox" ' + (state.common.recipients.has(id) ? 'checked' : '') +
+        ' onchange="alertCfgRecipient(' + id + ', this.checked)"> ' + esc(u.full_name || u.login || ('#' + id)) +
+        (u.role_label || u.role ? ' <span class="muted">' + esc(u.role_label || u.role) + '</span>' : '') + '</label>';
+    }).join('');
+    return '<section class="ac-box"><h3>Qui prévenir, et comment ?</h3><p class="muted ac-note">Valable pour toutes les alertes.</p>' +
+      (differ ? '<p class="warn ac-note">Certaines alertes ont des réglages différents. Un changement ici les rend identiques.</p>' : '') +
+      (users.length ? '<div class="ac-chips">' + recipients + '</div>' : '<p class="warn ac-note">Aucun utilisateur disponible. Créez d’abord un compte.</p>') +
+      channelsHtml() +
+      '<label class="ac-chip"><input type="checkbox" ' + (state.common.notifyEmp ? 'checked' : '') + ' onchange="alertCfgEmployee(this.checked)"> Prévenir aussi l’employé concerné</label>' +
+      '</section>';
+  }
+
+  function rowHtml(meta) {
+    var cfg = cfgByKind(meta.id);
+    var on = !!(cfg && cfg.active);
+    var threshold = '';
+    if (on && meta.needsThreshold) {
+      var unit = cfg.threshold_unit || meta.units[0][0];
+      threshold = '<div class="ac-threshold"><label>Seuil <input type="number" min="0" step="any" id="ac-thr-' + meta.id + '" value="' + esc(String(Number(cfg.threshold_value) || DEFAULTS[meta.id])) + '" onchange="alertCfgThreshold(\'' + meta.id + '\')"></label>' +
+        '<select id="ac-unit-' + meta.id + '" aria-label="Unité" onchange="alertCfgThreshold(\'' + meta.id + '\')">' +
+        meta.units.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === unit ? ' selected' : '') + '>' + esc(u[1]) + '</option>'; }).join('') +
+        '</select></div>';
+    }
+    return '<div class="ac-row"><div class="ac-text"><b>' + esc(meta.label) + '</b><span class="muted">' + esc(meta.desc) + '</span></div>' + threshold +
+      '<button type="button" class="ac-switch' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="' + esc(meta.label) + '" onclick="alertCfgToggle(\'' + meta.id + '\')">' + (on ? 'Oui' : 'Non') + '</button></div>';
+  }
+
+  function screenHtml() {
+    return commonHtml() +
+      '<section class="ac-box"><div class="ac-listhead"><b>' + activeConfigs().length + ' alerte(s) active(s) sur ' + ALERT_KINDS.length + '</b>' +
+      '<button type="button" class="b2" onclick="alertCfgRecommended()">Activer les alertes conseillées</button></div>' +
+      ALERT_KINDS.map(rowHtml).join('') + '</section>';
+  }
+
+  function paint() {
+    var root = document.getElementById('ac-root');
+    if (root) root.innerHTML = screenHtml();
+  }
+
   async function vAlertCfg() {
-    if (ME && ME.is_global) {
-      return '<p class="warn">La configuration des alertes station est réservée aux comptes clients.</p>';
-    }
-    if (!canManage()) {
-      return '<p class="warn">Permission settings.edit ou user.manage requise.</p>';
-    }
+    if (ME && ME.is_global) return '<p class="warn">La configuration des alertes station est réservée aux comptes clients.</p>';
+    if (!canManage()) return '<p class="warn">Permission settings.edit ou user.manage requise.</p>';
     try {
       await load();
     } catch (e) {
-      return '<p class="warn">' + esc(e.message || 'Impossible de charger les alertes') + '</p>' +
-        '<p class="muted">Vérifiez que le contrat autorise les alertes automatiques (can_use_auto_alerts).</p>';
+      return '<p class="warn">' + esc(e.message || 'Impossible de charger les alertes') + '</p>';
     }
-    if (state.data && state.data.enabled === false) {
-      return '<p class="warn">Alertes automatiques désactivées par le contrat. Demandez à l’Administrateur Principal d’activer cette option.</p>';
-    }
-
-    var users = state.data.users || [];
-    var html = '<h2 style="margin-top:0">Configuration des alertes</h2>' +
-      '<p class="muted">Pour chaque type d’alerte : renseignez les champs, choisissez les destinataires, puis activez ou désactivez avec le bouton. Les modifications s’enregistrent par alerte.</p>' +
-      '<div class="bar" style="flex-wrap:wrap;gap:8px">' +
-      '<button class="b2" onclick="go(\'alertcfg\')">Actualiser</button>' +
-      '<button class="b2" onclick="go(\'alert\')">Centre d’alertes</button>' +
-      '<button class="b2" onclick="go(\'notifrules\')">Règles notification rapports</button>' +
-      '<button class="b2" onclick="go(\'msg\')">Messagerie</button>' +
-      '</div>';
-
-    ALERT_KINDS.forEach(function (meta) {
-      var cfg = cfgByKind(meta.id);
-      var active = cfg ? !!cfg.active : false;
-      var thr = cfg && cfg.threshold_value != null ? cfg.threshold_value : '';
-      var unit = cfg && cfg.threshold_unit ? cfg.threshold_unit : (meta.units && meta.units[0] ? meta.units[0][0] : '');
-      var notifyEmp = cfg ? !!cfg.notify_employee : true;
-      var selected = new Set((cfg && cfg.copy_user_ids ? cfg.copy_user_ids : []).map(Number));
-      var cardId = 'acard-' + meta.id;
-
-      html += '<div class="alert-cfg-card' + (active ? ' is-active' : '') + '" id="' + cardId + '">' +
-        '<div class="alert-cfg-head">' +
-        '<div class="alert-cfg-titles"><b>' + esc(meta.label) + '</b>' +
-        '<span class="muted" style="font-size:12.5px;display:block;margin-top:4px">' + esc(meta.desc) + '</span></div>' +
-        '<label class="alert-toggle" title="Activer / désactiver">' +
-        '<input type="checkbox" ' + (active ? 'checked' : '') + ' onchange="alertCfgToggle(\'' + meta.id + '\', this.checked)">' +
-        '<span class="alert-toggle-ui"></span>' +
-        '<span class="alert-toggle-label">' + (active ? 'Active' : 'Inactive') + '</span>' +
-        '</label></div>';
-
-      html += '<div class="alert-cfg-body">';
-      if (meta.needsThreshold) {
-        html += '<div class="g alert-cfg-fields">' +
-          '<label>Seuil <input type="number" step="any" min="0" id="thr-' + meta.id + '" value="' + esc(String(thr)) + '" placeholder="Ex. 5000"></label>' +
-          '<label>Unité <select id="unit-' + meta.id + '">';
-        unitsFor(meta).forEach(function (u) {
-          html += '<option value="' + u[0] + '"' + (u[0] === unit ? ' selected' : '') + '>' + esc(u[1]) + '</option>';
-        });
-        html += '</select></label></div>';
-      } else {
-        html += '<p class="muted" style="font-size:12px;margin:0 0 8px">Aucun seuil numérique requis pour ce type.</p>';
-      }
-
-      html += '<label class="alert-cfg-check"><input type="checkbox" id="emp-' + meta.id + '" ' + (notifyEmp ? 'checked' : '') + '> Notifier aussi l’employé concerné (si applicable)</label>';
-
-      var chSel = new Set((cfg && cfg.channels ? cfg.channels : ['app']));
-      var chInfo = (state.data && state.data.channels) || {};
-      var chLab = { app: 'Application', email: 'E-mail', sms: 'SMS', whatsapp: 'WhatsApp' };
-      html += '<div class="alert-cfg-recipients"><b style="font-size:13px">Canaux d’envoi</b><div class="alert-cfg-usergrid">';
-      ['app', 'email', 'sms', 'whatsapp'].forEach(function (ch) {
-        var info = chInfo[ch] || { available: ch === 'app' };
-        html += '<label class="alert-cfg-check"' + (info.available ? '' : ' title="' + esc(info.reason || 'Indisponible') + '"') + '><input type="checkbox" class="ac-ch-' + meta.id + '" value="' + ch + '" ' +
-          (chSel.has(ch) || ch === 'app' ? 'checked ' : '') + (ch === 'app' ? 'disabled ' : '') + '> ' + chLab[ch] +
-          (info.available ? '' : ' <span class="muted">(désactivé : ' + esc(info.reason || 'non configuré') + ')</span>') + '</label>';
-      });
-      html += '</div></div>';
-
-      html += '<div class="alert-cfg-recipients"><b style="font-size:13px">Destinataires</b>';
-      if (!users.length) {
-        html += '<p class="warn" style="font-size:12px">Aucun utilisateur disponible. Créez des comptes utilisateurs d’abord.</p>';
-      } else {
-        html += '<div class="alert-cfg-usergrid">';
-        users.forEach(function (u) {
-          var id = Number(u.id);
-          html += '<label class="alert-cfg-check"><input type="checkbox" class="ac-rec-' + meta.id + '" value="' + id + '" ' +
-            (selected.has(id) ? 'checked' : '') + '> ' + esc(u.login || u.name || ('#' + id)) +
-            (u.role ? ' <span class="muted">(' + esc(u.role) + ')</span>' : '') + '</label>';
-        });
-        html += '</div>';
-      }
-      html += '</div>';
-
-      html += '<div class="bar" style="margin-top:12px;gap:8px;flex-wrap:wrap">' +
-        '<button class="b1" onclick="alertCfgSave(\'' + meta.id + '\')">Enregistrer</button>' +
-        (cfg && cfg.id ? '<span class="muted" style="font-size:12px">ID config : ' + cfg.id + (cfg.updated_at ? ' · maj ' + (typeof dt === 'function' ? dt(cfg.updated_at) : cfg.updated_at) : '') + '</span>' : '') +
-        '</div>';
-
-      html += '</div></div>';
-    });
-
-    return html;
+    if (state.data.enabled === false) return '<p class="warn">Alertes automatiques désactivées par le contrat. Demandez à l’Administrateur Principal d’activer cette option.</p>';
+    readCommon();
+    return '<h2 style="margin-top:0">Mes alertes</h2><p class="muted">Activez ce qui vous intéresse. C’est enregistré automatiquement.</p>' +
+      '<div class="bar"><button type="button" class="b2" onclick="msgReportSchedulesOpen()">Rapports programmés</button></div>' +
+      '<div id="ac-root">' + screenHtml() + '</div>';
   }
 
-  function collectRecipients(kind) {
-    return Array.prototype.slice.call(document.querySelectorAll('.ac-rec-' + kind + ':checked'))
-      .map(function (el) { return Number(el.value); })
-      .filter(Boolean);
-  }
-
-  window.alertCfgSave = async function (kind) {
-    var meta = ALERT_KINDS.find(function (x) { return x.id === kind; });
-    if (!meta) return;
-    var cfg = cfgByKind(kind);
-    var activeEl = document.querySelector('#acard-' + kind + ' .alert-toggle input');
-    var active = activeEl ? !!activeEl.checked : false;
-    var body = {
-      alert_kind: kind,
-      station_id: null,
-      notify_employee: !!(document.getElementById('emp-' + kind) || {}).checked,
-      copy_user_ids: collectRecipients(kind),
-      channels: ['app'].concat(Array.prototype.slice.call(document.querySelectorAll('.ac-ch-' + kind + ':checked')).map(function (el) { return el.value; }).filter(function (v) { return v !== 'app'; })),
-      active: active
-    };
-    if (meta.needsThreshold) {
-      var thrEl = document.getElementById('thr-' + kind);
-      var unitEl = document.getElementById('unit-' + kind);
-      var thr = thrEl ? parseFloat(thrEl.value) : null;
-      body.threshold_value = Number.isFinite(thr) && thr > 0 ? thr : null;
-      body.threshold_unit = unitEl ? unitEl.value : null;
-    }
-    try {
-      await api('PUT', '/messaging/alert-config', body);
-      toast('Configuration « ' + meta.label + ' » enregistrée', 'success');
-      go('alertcfg');
-    } catch (e) {
-      toast(typeof errMsg === 'function' ? errMsg(e) : (e.message || e), 'error');
-    }
-  };
-
-  window.alertCfgToggle = async function (kind, wantActive) {
-    var meta = ALERT_KINDS.find(function (x) { return x.id === kind; });
-    var cfg = cfgByKind(kind);
-    var label = document.querySelector('#acard-' + kind + ' .alert-toggle-label');
-    if (label) label.textContent = wantActive ? 'Active' : 'Inactive';
-    var card = document.getElementById('acard-' + kind);
-    if (card) card.classList.toggle('is-active', wantActive);
-
-    // Si config existe → PATCH rapide
-    if (cfg && cfg.id) {
+  // Les enregistrements sont faits l'un après l'autre, puis l'écran est relu depuis le serveur.
+  function run(task, message) {
+    state.queue = state.queue.then(async function () {
       try {
-        await api('PATCH', '/messaging/alert-config/' + cfg.id + '/active', { active: !!wantActive });
-        toast((wantActive ? 'Activée' : 'Désactivée') + ' : ' + (meta ? meta.label : kind), 'success');
-        await load();
+        await task();
+        if (message) toast(message, 'success');
       } catch (e) {
-        // revert UI
-        var input = document.querySelector('#acard-' + kind + ' .alert-toggle input');
-        if (input) input.checked = !wantActive;
-        if (label) label.textContent = !wantActive ? 'Active' : 'Inactive';
-        if (card) card.classList.toggle('is-active', !wantActive);
         toast(typeof errMsg === 'function' ? errMsg(e) : (e.message || e), 'error');
       }
-      return;
-    }
+      try { await load(); readCommon(); } catch (e) { console.warn('[alertes]', e.message); }
+      paint();
+    });
+    return state.queue;
+  }
 
-    // Pas encore de config : forcer enregistrement avec les champs du formulaire
-    if (wantActive) {
-      toast('Renseignez les champs puis cliquez Enregistrer pour activer cette alerte.', 'info');
+  function commonValues() {
+    return {
+      copy_user_ids: Array.from(state.common.recipients),
+      channels: ['app'].concat(Array.from(state.common.channels)),
+      notify_employee: state.common.notifyEmp
+    };
+  }
+
+  // values : réglages communs ; sans eux, ceux de l'alerte sont conservés.
+  function put(meta, values, threshold, unit) {
+    var cfg = cfgByKind(meta.id) || {};
+    var body = Object.assign({
+      alert_kind: meta.id,
+      station_id: cfg.station_id != null ? Number(cfg.station_id) : null,
+      copy_user_ids: (cfg.copy_user_ids || []).map(Number),
+      channels: cfg.channels || ['app'],
+      notify_employee: !!cfg.notify_employee,
+      active: true
+    }, values || {});
+    if (meta.needsThreshold) {
+      body.threshold_value = threshold || Number(cfg.threshold_value) || DEFAULTS[meta.id];
+      body.threshold_unit = unit || cfg.threshold_unit || meta.units[0][0];
+      body.threshold_percent = cfg.threshold_percent != null ? Number(cfg.threshold_percent) : null;
     }
+    return api('PUT', '/messaging/alert-config', body);
+  }
+
+  function hasRecipient() {
+    if (state.common.recipients.size) return true;
+    toast('Sélectionnez au moins un destinataire.', 'error');
+    paint();
+    return false;
+  }
+
+  window.alertCfgToggle = function (kind) {
+    var meta = metaOf(kind), cfg = cfgByKind(kind);
+    if (!meta) return;
+    if (cfg && cfg.active) {
+      return run(function () { return api('PATCH', '/messaging/alert-config/' + cfg.id + '/active', { active: false }); }, 'Désactivée : ' + meta.label);
+    }
+    if (!hasRecipient()) return;
+    return run(function () { return put(meta, commonValues()); }, 'Activée : ' + meta.label);
   };
 
-  // Remplace l’ancien modal par la page dédiée
-  window.msgAlertConfigOpen = function () {
-    if (typeof go === 'function') go('alertcfg');
-    else toast('Ouvrez le menu Configuration des alertes', 'info');
+  window.alertCfgThreshold = function (kind) {
+    var meta = metaOf(kind);
+    var threshold = Number(document.getElementById('ac-thr-' + kind).value);
+    var unit = document.getElementById('ac-unit-' + kind).value;
+    if (!(Number.isFinite(threshold) && threshold > 0)) { toast('Le seuil doit être supérieur à 0.', 'error'); paint(); return; }
+    return run(function () { return put(meta, null, threshold, unit); }, 'Seuil enregistré');
   };
+
+  // Un réglage commun modifié est appliqué à toutes les alertes actives.
+  function applyCommon() {
+    if (activeConfigs().length && !hasRecipient()) { state.common = null; readCommon(); paint(); return; }
+    var values = commonValues();
+    return run(async function () {
+      for (var i = 0; i < ALERT_KINDS.length; i++) {
+        var cfg = cfgByKind(ALERT_KINDS[i].id);
+        if (cfg && cfg.active) await put(ALERT_KINDS[i], values);
+      }
+    }, activeConfigs().length ? 'Réglages enregistrés' : null);
+  }
+  function setIn(set, value, on) { if (on) set.add(value); else set.delete(value); }
+  window.alertCfgRecipient = function (id, on) { setIn(state.common.recipients, Number(id), on); return applyCommon(); };
+  window.alertCfgChannel = function (channel, on) { setIn(state.common.channels, channel, on); return applyCommon(); };
+  window.alertCfgEmployee = function (on) { state.common.notifyEmp = !!on; return applyCommon(); };
+
+  window.alertCfgRecommended = function () {
+    if (!hasRecipient()) return;
+    var values = commonValues();
+    return run(async function () {
+      for (var i = 0; i < RECOMMENDED.length; i++) {
+        var cfg = cfgByKind(RECOMMENDED[i]);
+        if (!cfg || !cfg.active) await put(metaOf(RECOMMENDED[i]), values);
+      }
+    }, 'Alertes conseillées activées');
+  };
+
+  // Les boutons « Configurer les alertes » des autres écrans ouvrent cette page.
+  window.msgAlertConfigOpen = function () { go('alertcfg'); };
 
   V.alertcfg = ['Config. alertes', 'settings.edit|user.manage'];
   VM.alertcfg = vAlertCfg;

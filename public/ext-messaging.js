@@ -8,7 +8,7 @@
   V.msg = ['Messagerie', '*'];
   // Permission affichage : tout utilisateur authentifié non-global ; le backend enforce le contrat
 
-  const state = { presence: {}, conversations: [], current: null, status: null, users: [], alertConfig: null, systemAlerts: [], pendingFiles: [], selecting: false, selected: new Set() };
+  const state = { presence: {}, conversations: [], current: null, status: null, users: [], systemAlerts: [], pendingFiles: [], selecting: false, selected: new Set() };
 
   /* Styles propres à la messagerie (miniatures photo, sélection de discussions, visionneuse) */
   function ensureMsgStyle() {
@@ -523,21 +523,6 @@
     }, 20000);
   }
 
-  const alertKinds = [
-    ['cash_variance', 'Écart de caisse / fermeture de quart'],
-    ['shift_close', 'Écart à la clôture d’un quart'],
-    ['counter_anomaly', 'Jaugeage ou compteur incohérent'],
-    ['stock_anomaly', 'Écart de stock'], ['purchase_variance', 'Écart sur facture fournisseur'],
-    ['absence', 'Absence'], ['late_arrival', 'Retard'],
-    ['account_inactive', 'Compte inactif'], ['account_locked', 'Compte bloqué'],
-    ['payroll_anomaly', 'Anomalie de paie'], ['payroll_pending', 'Bulletins de paie en attente'],
-    ['incident_note', 'Note d’incident'], ['license_expiring', 'Licence bientôt expirée'],
-    ['stock_low', 'Stock sous le minimum'], ['backup_failure', 'Échec de sauvegarde'],
-    ['daily_summary', 'Résumé du soir'], ['tank_runout', 'Rupture de cuve prévue'],
-    ['shift_long', 'Quart ouvert trop longtemps'], ['login_unusual', 'Connexion de nuit']
-  ];
-  const thresholdKinds = new Set(['cash_variance', 'shift_close', 'counter_anomaly', 'stock_anomaly', 'purchase_variance', 'late_arrival', 'account_inactive', 'license_expiring', 'tank_runout', 'daily_summary', 'shift_long']);
-
   window.msgAlertCenterOpen = async function () {
     try {
       if (!canManageAlerts()) throw new Error('Permission de consultation des alertes requise.');
@@ -563,88 +548,6 @@
     } catch (e) { toast(e.message || 'Impossible de mettre à jour cette alerte.', 'err'); }
   };
 
-  window.msgAlertConfigOpen = async function () {
-    try {
-      if (!canManageAlerts()) throw new Error('Permission de configuration des alertes requise.');
-      state.alertConfig = await G('/messaging/alert-config');
-      const rows = (state.alertConfig.configs || []).map((c, i) => {
-        const kind = alertKinds.find(x => x[0] === c.alert_kind)?.[1] || c.alert_kind;
-        const threshold = c.threshold_value == null ? 'Seuil non défini' : `${c.threshold_value} ${c.threshold_unit || ''}`;
-        return `<div class="card" style="padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>${esc(kind)}</b><div class="muted" style="font-size:12px">${esc(threshold)} · ${(c.copy_user_ids || []).length} destinataire(s) · ${c.active ? 'Active' : 'Désactivée'}</div></div><button class="b2" onclick="msgAlertRuleEdit(${i})">Modifier</button></div></div>`;
-      }).join('') || '<p class="muted">Aucune règle configurée. Créez une règle pour commencer.</p>';
-      modal(`<h3>Alertes automatiques</h3><p class="muted">Choisissez l’événement, au moins un destinataire et, pour les écarts, un seuil positif avec son unité.</p><div id="alert-config-list">${rows}</div><div class="r" style="flex-wrap:wrap"><button class="b2" onclick="closeM()">Fermer</button><button class="b2" onclick="msgReportSchedulesOpen()">Programmer les rapports</button><button class="b1" onclick="msgAlertRuleNew()">Nouvelle règle</button></div>`);
-    } catch (e) { toast(e.message || 'Impossible de charger les règles d’alerte.', 'err'); }
-  };
-
-  window.msgAlertRuleNew = function () { msgAlertRuleForm(null); };
-  window.msgAlertRuleEdit = function (i) { msgAlertRuleForm(state.alertConfig?.configs?.[i] || null); };
-
-  window.msgAlertRuleForm = function (cfg) {
-    if (!canManageAlerts() || !state.alertConfig?.enabled) { toast('Configuration des alertes non autorisée.', 'err'); return; }
-    const kind = cfg?.alert_kind || 'cash_variance';
-    const kindOptions = alertKinds.map(([v, label]) => `<option value="${v}" ${v === kind ? 'selected' : ''}>${esc(label)}</option>`).join('');
-    const users = state.alertConfig.users || [];
-    const selected = new Set((cfg?.copy_user_ids || []).map(Number));
-    const userOptions = users.map(u => `<label style="display:flex;gap:8px;align-items:center;padding:5px 0"><input type="checkbox" class="alert-recipient" value="${Number(u.id)}" ${selected.has(Number(u.id)) ? 'checked' : ''}><span>${esc(u.full_name || u.login)} <small class="muted">${esc(u.role_label || u.role || '')}</small></span></label>`).join('') || '<p class="muted">Aucun utilisateur actif disponible dans ce compte client.</p>';
-    modal(`<h3>${cfg ? 'Modifier la règle' : 'Nouvelle règle d’alerte'}</h3>
-      <label>Type d’alerte<select id="alert-kind">${kindOptions}</select></label>
-      <div id="alert-threshold-fields" style="margin-top:10px">
-        <label>Seuil obligatoire pour les écarts<input id="alert-threshold" type="number" min="0.001" step="0.001" value="${cfg?.threshold_value ?? ''}" placeholder="Ex. 25000"></label>
-        <label>Unité du seuil<select id="alert-unit">
-          <option value="XOF" ${cfg?.threshold_unit === 'XOF' ? 'selected' : ''}>XOF / FCFA</option>
-          <option value="percent" ${cfg?.threshold_unit === 'percent' ? 'selected' : ''}>Pourcentage (%)</option>
-          <option value="litres" ${cfg?.threshold_unit === 'litres' ? 'selected' : ''}>Litres</option>
-          <option value="units" ${cfg?.threshold_unit === 'units' ? 'selected' : ''}>Unités / quantité</option>
-          <option value="days" ${cfg?.threshold_unit === 'days' ? 'selected' : ''}>Jours</option>
-          <option value="minutes" ${cfg?.threshold_unit === 'minutes' ? 'selected' : ''}>Minutes</option>
-          <option value="hours" ${cfg?.threshold_unit === 'hours' ? 'selected' : ''}>Heure d’envoi (1 à 23)</option>
-        </select></label>
-        <label>Seuil complémentaire en pourcentage (facultatif)<input id="alert-threshold-percent" type="number" min="0.001" max="1000" step="0.001" value="${cfg?.threshold_percent ?? ''}" placeholder="Ex. 2.5"></label>
-        <small class="muted">Caisse/facture : XOF ou %. Jaugeage : litres ou %. Stock : unités, litres ou %. Retard : minutes. Inactivité et licence : jours.</small>
-      </div>
-      <div style="margin-top:12px"><b>Destinataires obligatoires</b><div style="max-height:190px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:8px;margin-top:6px">${userOptions}</div></div>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="alert-notify-employee" type="checkbox" ${cfg?.notify_employee ? 'checked' : ''}> Ajouter aussi l’employé concerné (si applicable)</label>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="alert-active" type="checkbox" ${cfg ? (cfg.active ? 'checked' : '') : 'checked'}> Règle active</label>
-      <div class="r"><button class="b2" onclick="msgAlertConfigOpen()">Annuler</button><button id="alert-rule-save" class="b1">Enregistrer</button></div>`);
-    const kindEl = document.getElementById('alert-kind');
-    const thresholdFields = document.getElementById('alert-threshold-fields');
-    const updateThresholdVisibility = () => {
-      if (thresholdFields) thresholdFields.style.display = thresholdKinds.has(kindEl.value) ? 'block' : 'none';
-      const defaults = { cash_variance: 'XOF', shift_close: 'XOF', counter_anomaly: 'litres', stock_anomaly: 'units', purchase_variance: 'XOF', late_arrival: 'minutes', account_inactive: 'days', license_expiring: 'days', tank_runout: 'days', daily_summary: 'hours', shift_long: 'hours' };
-      const allowed = { cash_variance: ['XOF','percent'], shift_close: ['XOF','percent'], purchase_variance: ['XOF','percent'], counter_anomaly: ['litres','percent'], stock_anomaly: ['units','litres','percent'], late_arrival: ['minutes'], account_inactive: ['days'], license_expiring: ['days'], tank_runout: ['days'], daily_summary: ['hours'], shift_long: ['hours'] };
-      const unitEl = document.getElementById('alert-unit');
-      if (unitEl && allowed[kindEl.value] && !allowed[kindEl.value].includes(unitEl.value)) unitEl.value = defaults[kindEl.value];
-    };
-    kindEl?.addEventListener('change', updateThresholdVisibility); updateThresholdVisibility();
-    document.getElementById('alert-rule-save')?.addEventListener('click', async () => {
-      const button = document.getElementById('alert-rule-save');
-      const recipients = Array.from(document.querySelectorAll('.alert-recipient:checked')).map(el => Number(el.value)).filter(Number.isSafeInteger);
-      const edge = thresholdKinds.has(kindEl.value);
-      const rawThreshold = document.getElementById('alert-threshold')?.value;
-      const threshold = rawThreshold === '' ? null : Number(rawThreshold);
-      const unit = document.getElementById('alert-unit')?.value || null;
-      const rawPercent = document.getElementById('alert-threshold-percent')?.value;
-      const percent = rawPercent === '' ? null : Number(rawPercent);
-      if (!recipients.length) { toast('Sélectionnez au moins un destinataire.', 'err'); return; }
-      if (edge && (!(Number.isFinite(threshold) && threshold > 0) || !unit)) { toast('Un seuil positif et son unité sont obligatoires pour ce type d’alerte.', 'err'); return; }
-      if (percent !== null && !(Number.isFinite(percent) && percent > 0 && percent <= 1000)) { toast('Le seuil en pourcentage doit être supérieur à 0 et inférieur ou égal à 1000.', 'err'); return; }
-      button.disabled = true;
-      try {
-        await api('PUT', '/messaging/alert-config', {
-          alert_kind: kindEl.value, station_id: null,
-          notify_employee: !!document.getElementById('alert-notify-employee')?.checked,
-          copy_user_ids: recipients, active: !!document.getElementById('alert-active')?.checked,
-          threshold_value: edge ? threshold : null, threshold_unit: edge ? unit : null,
-          threshold_percent: edge ? percent : null
-        });
-        toast('Règle d’alerte enregistrée.');
-        await msgAlertConfigOpen();
-      } catch (e) { toast(e.message || 'Échec de l’enregistrement.', 'err'); }
-      finally { const current = document.getElementById('alert-rule-save'); if (current) current.disabled = false; }
-    });
-  };
-
-
   window.msgReportSchedulesOpen = async function () {
     try {
       if (!canManageAlerts()) throw new Error('Permission de configuration des alertes requise.');
@@ -657,7 +560,7 @@
         const reportLabels=(s.report_types||[]).map(x=>reportNames[x]||x).join(', ');
         return `<div class="card" style="padding:10px;margin:8px 0"><b>${esc(s.title)}</b><div class="muted" style="font-size:12px">${when} · ${time} · ${(s.recipient_user_ids||[]).length} destinataire(s) · ${channels} · ${s.active?'Actif':'Suspendu'}</div><div class="muted" style="font-size:12px">Rapports : ${esc(reportLabels||'—')}</div><div class="muted" style="font-size:12px">Prochaine exécution : ${esc(new Date(s.next_run_at).toLocaleString('fr-FR'))}</div>${s.last_error?`<p class="warn">Dernière erreur : ${esc(s.last_error)}</p>`:''}<div class="r" style="margin-top:6px"><button class="b2" onclick="msgReportScheduleToggle(${Number(s.id)},${!s.active})">${s.active?'Suspendre':'Activer'}</button><button class="b2" onclick="msgReportScheduleDelete(${Number(s.id)})">Supprimer</button></div></div>`;
       }).join('') || '<p class="muted">Aucun rapport programmé.</p>';
-      modal(`<h3>Rapports programmés</h3><p class="muted">Fuseau horaire : Africa/Bamako. Email prioritaire : aucun coût de canal ajouté par l’application, mais votre fournisseur email/SMTP peut appliquer ses propres limites ou tarifs. ${state.reportSchedules.email_configured?'Serveur email configuré.':'Email suspendu : le serveur SMTP doit être configuré avant programmation.'} WhatsApp : Pas dispo actuellement.</p><div style="max-height:55vh;overflow:auto">${rows}</div><div class="r" style="flex-wrap:wrap"><button class="b2" onclick="msgAlertConfigOpen()">Retour</button><button class="b1" onclick="msgReportScheduleNew()">Nouvelle programmation</button></div>`);
+      modal(`<h3>Rapports programmés</h3><p class="muted">Fuseau horaire : Africa/Bamako. Email prioritaire : aucun coût de canal ajouté par l’application, mais votre fournisseur email/SMTP peut appliquer ses propres limites ou tarifs. ${state.reportSchedules.email_configured?'Serveur email configuré.':'Email suspendu : le serveur SMTP doit être configuré avant programmation.'} WhatsApp : Pas dispo actuellement.</p><div style="max-height:55vh;overflow:auto">${rows}</div><div class="r" style="flex-wrap:wrap"><button class="b2" onclick="closeM()">Fermer</button><button class="b1" onclick="msgReportScheduleNew()">Nouvelle programmation</button></div>`);
     } catch(e) { toast(e.message || 'Impossible de charger les programmations.', 'err'); }
   };
   window.msgReportScheduleNew = function () {
