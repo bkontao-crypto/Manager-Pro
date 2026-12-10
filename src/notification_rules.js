@@ -341,10 +341,11 @@ async function deliverRule(rule, { trigger, extra = {} }) {
 }
 
 /** Événement métier (ex. création d'un rapport) : déclenche les règles actives correspondantes. */
-async function fireNotificationRules({ clientId, trigger, reportKey, actorUserId, extra = {} }) {
+async function fireNotificationRules({ clientId, trigger, reportKey, actorUserId, stationId = null, extra = {} }) {
   const { rows } = await pool.query(
-    `SELECT * FROM notification_rules WHERE client_id = $1 AND active = TRUE AND trigger_event = $2 AND $3 = ANY(report_keys)`,
-    [clientId, trigger, reportKey]);
+    `SELECT * FROM notification_rules WHERE client_id = $1 AND active = TRUE AND trigger_event = $2 AND $3 = ANY(report_keys)
+        AND ($4::bigint IS NULL OR station_id IS NULL OR station_id = $4)`,
+    [clientId, trigger, reportKey, stationId]);
   let sent = 0;
   for (const rule of rows) {
     if (!(await contractAllows(rule))) continue;
