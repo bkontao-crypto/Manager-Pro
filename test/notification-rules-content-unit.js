@@ -56,6 +56,19 @@ const rule = { id: 3, client_id: 1, station_id: null, name: 'Rapport du soir', t
   assert.strictEqual(res.errors.length, 0, res.errors.join('|'));
   assert(/VENTES[\s\S]*FACTURATION/.test(sent.app[0].body), 'message application sans contenu');
   assert(/VENTES[\s\S]*FACTURATION/.test(sent.mails[0].text), 'e-mail sans contenu');
+  // 3b) option « joindre les rapports » : fichiers joints à l'e-mail, texte complet conservé dans le message interne
+  sent.app.length = 0; sent.mails.length = 0;
+  const withFiles = await nr.deliverRule({ ...rule, include_attachments: true, report_keys: ['sales', 'invoices'] }, { trigger: 'on_schedule' });
+  assert.strictEqual(withFiles.errors.length, 0, withFiles.errors.join('|'));
+  const att = sent.mails[0].attachments;
+  assert(Array.isArray(att) && att.length === 2, 'pièces jointes absentes');
+  assert(/^sales_\d{4}-\d{2}-\d{2}\.txt$/.test(att[0].filename) && /VENTES[\s\S]*Gasoil/.test(att[0].content), 'fichier ventes');
+  assert(/FACTURATION/.test(att[1].content), 'fichier factures');
+  assert(!/VENTES/.test(sent.mails[0].text) && /joint à ce message \(2 fichiers\)/.test(sent.mails[0].text), 'le corps de l\u2019e-mail ne doit pas répéter le contenu');
+  assert(/VENTES[\s\S]*FACTURATION/.test(sent.app[0].body), 'message interne sans contenu');
+  sent.mails.length = 0;
+  await nr.deliverRule({ ...rule, include_attachments: false, report_keys: ['sales'] }, { trigger: 'on_schedule' });
+  assert.strictEqual(sent.mails[0].attachments, undefined, 'pièces jointes non demandées');
   // 4) un rapport en erreur n'empêche pas les autres
   const bad = { query: async (s, p) => { if (/GROUP BY category/.test(s)) throw new Error('boom'); return q(s, p); } };
   const mix = await rc.buildRuleReports(bad, { ...rule, report_keys: ['expenses', 'shifts'] });

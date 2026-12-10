@@ -303,10 +303,17 @@ async function deliverRule(rule, { trigger, extra = {} }) {
   const prio = String(rule.priority || 'important').toUpperCase();
   const subject = rule.email_mode === 'custom' && rule.subject_default ? rule.subject_default : `[${prio}] ${rule.name}`;
   // Contenu réel des rapports choisis (ou du seul rapport qui a déclenché l'événement).
-  const content = await require('./report_content').buildRuleReports(pool, rule, { onlyKey: extra.reportKey }).catch(swallow('notification_rules:contenu-rapports', ''));
-  const text = (rule.email_mode === 'custom' && rule.body_default
+  const rc = require('./report_content');
+  const parts = await rc.buildRuleReportParts(pool, rule, { onlyKey: extra.reportKey }).catch(swallow('notification_rules:contenu-rapports', []));
+  const content = rc.joinParts(parts);
+  const head = (rule.email_mode === 'custom' && rule.body_default
     ? rule.body_default
-    : `Règle : ${rule.name}\nPriorité : ${rule.priority}\nRapports : ${labels || '—'}\nDéclencheur : ${(TRIGGERS.find(t => t.id === trigger) || { label: trigger }).label}`) + (extra.note ? `\n\n${extra.note}` : '') + (content ? `\n\n${content}` : '');
+    : `Règle : ${rule.name}\nPriorité : ${rule.priority}\nRapports : ${labels || '—'}\nDéclencheur : ${(TRIGGERS.find(t => t.id === trigger) || { label: trigger }).label}`) + (extra.note ? `\n\n${extra.note}` : '');
+  const text = head + (content ? `\n\n${content}` : '');
+  // Option « joindre les rapports » : un fichier texte par rapport en pièce jointe de l'e-mail (le message interne garde le texte complet).
+  const day = new Date().toISOString().slice(0, 10);
+  const files = rule.include_attachments ? parts.filter(p => p.ok && p.full).map(p => ({ filename: `${p.key}_${day}.txt`, content: p.full, contentType: 'text/plain; charset=utf-8' })) : [];
+  const emailText = files.length ? head + `\n\nLe détail est joint à ce message (${files.length} fichier${files.length > 1 ? 's' : ''}).` : text;
   const result = { app: 0, email: 0, errors: [] };
 
   if (channels.includes('app')) {
@@ -328,7 +335,7 @@ async function deliverRule(rule, { trigger, extra = {} }) {
     if (!unique.length) result.errors.push('E-mail : aucune adresse (ajoutez une adresse ou renseignez l’e-mail des employés)');
     else if (!process.env.SMTP_HOST) result.errors.push('E-mail : serveur SMTP non configuré');
     else for (const to of unique) {
-      try { await sendMail({ to, subject, text: 'Notification Manager PRO\n\n' + text }); result.email++; }
+      try { await sendMail({ to, subject, text: 'Notification Manager PRO\n\n' + emailText, ...(files.length ? { attachments: files } : {}) }); result.email++; }
       catch (e) { result.errors.push(`E-mail ${to} : ${e.message}`); }
     }
   }
