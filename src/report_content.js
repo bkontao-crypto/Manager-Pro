@@ -144,20 +144,25 @@ const BUILDERS = {
 };
 
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const MAX_FILE = 200000;   // caractères par fichier joint
 
-/** Texte des rapports choisis dans la règle (ou du seul rapport qui a déclenché l'événement). */
-async function buildRuleReports(pool, rule, { onlyKey = null } = {}) {
+/** Un élément par rapport choisi : { key, ok, text (tronqué pour le message), full (complet, pour la pièce jointe) }. */
+async function buildRuleReportParts(pool, rule, { onlyKey = null } = {}) {
   const keys = (onlyKey ? [onlyKey] : (rule.report_keys || [])).filter(k => BUILDERS[k]);
-  if (!keys.length) return '';
+  if (!keys.length) return [];
   const stations = await stationsOf(pool, rule);
-  if (!stations.length) return 'Aucune station active : aucun contenu de rapport à joindre.';
+  if (!stations.length) return [{ key: 'aucune_station', ok: false, text: 'Aucune station active : aucun contenu de rapport à joindre.', full: '' }];
   const ctx = { pool, rule, stations, ids: stations.map(s => Number(s.id)), win: windowOf(rule) };
   const parts = [];
   for (const k of keys) {
-    try { parts.push(clip((await BUILDERS[k](ctx)).join('\n'), MAX_SECTION)); }
-    catch (e) { console.warn(`[notification-rules] contenu « ${k} » : ${e.message}`); parts.push(`⚠ Rapport « ${k} » momentanément indisponible.`); }
+    try { const full = (await BUILDERS[k](ctx)).join('\n'); parts.push({ key: k, ok: true, text: clip(full, MAX_SECTION), full: clip(full, MAX_FILE) }); }
+    catch (e) { console.warn(`[notification-rules] contenu « ${k} » : ${e.message}`); parts.push({ key: k, ok: false, text: `⚠ Rapport « ${k} » momentanément indisponible.`, full: '' }); }
   }
-  return clip(parts.join('\n\n'), MAX_TOTAL);
+  return parts;
 }
+const joinParts = parts => clip(parts.map(p => p.text).join('\n\n'), MAX_TOTAL);
 
-module.exports = { buildRuleReports, BUILDERS, windowOf };
+/** Texte des rapports choisis dans la règle (ou du seul rapport qui a déclenché l'événement). */
+async function buildRuleReports(pool, rule, opts = {}) { return joinParts(await buildRuleReportParts(pool, rule, opts)); }
+
+module.exports = { buildRuleReports, buildRuleReportParts, joinParts, BUILDERS, windowOf };
