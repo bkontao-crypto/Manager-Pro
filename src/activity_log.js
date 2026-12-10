@@ -72,7 +72,11 @@ async function record(req, res) {
 /** À monter après l'authentification et le contrôle de station. */
 function middleware(req, res, next) {
   if (VERB[String(req.method).toUpperCase()]) {
-    res.on('finish', () => { record(req, res).catch(e => console.warn('[journal d\'activité] non enregistré :', e && e.message)); });
+    res.on('finish', () => {
+      record(req, res).catch(e => console.warn('[journal d\'activité] non enregistré :', e && e.message));
+      // Règles de notification « création / modification / approbation » : jamais bloquant pour l'opération métier.
+      try { require('./rule_events').observe(req, res); } catch (e) { console.warn('[notification-rules] événement non traité :', e && e.message); }
+    });
   }
   next();
 }
