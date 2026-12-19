@@ -72,8 +72,9 @@ async function loadSources(sid, to) {
         WHERE l.station_id=$1 AND l.kind='credit' AND l.ref_table='shifts' AND sh.shift_date<=$2::date GROUP BY 1,2`),
     q(`SELECT cp.id, ${day('cp.paid_at::date')} AS day, cp.customer_id, cp.amount::float AS amount, cp.method
          FROM customer_payments cp JOIN customers c ON c.id=cp.customer_id WHERE c.station_id=$1 AND cp.paid_at::date<=$2::date`),
-    q(`SELECT customer_id, SUM(amount)::float AS amount FROM customer_ledger WHERE station_id=$1 AND kind='solde_initial' AND occurred_at::date<=$2::date GROUP BY 1`),
-    q(`SELECT l.id, ${day('l.occurred_at::date')} AS day, l.customer_id, (-l.amount)::float AS amount FROM customer_ledger l WHERE l.station_id=$1 AND l.kind='avoir' AND l.occurred_at::date<=$2::date`),
+    // Audit performance (phase 3) : plage de dates au lieu de ::date (index utilisable sur occurred_at).
+    q(`SELECT customer_id, SUM(amount)::float AS amount FROM customer_ledger WHERE station_id=$1 AND kind='solde_initial' AND occurred_at < $2::date + 1 GROUP BY 1`),
+    q(`SELECT l.id, ${day('l.occurred_at::date')} AS day, l.customer_id, (-l.amount)::float AS amount FROM customer_ledger l WHERE l.station_id=$1 AND l.kind='avoir' AND l.occurred_at < $2::date + 1`),
     q(`SELECT i.id, i.invoice_no AS no, ${day("COALESCE(i.issued_on, i.created_at::date)")} AS day, i.total_ht::float AS ht, i.total_tax::float AS tax, i.total_ttc::float AS ttc
          FROM invoices i WHERE i.station_id=$1 AND i.sale_id IS NULL AND COALESCE(i.source,'') <> 'fleet' AND i.status IN ('emise','partielle','payee') AND COALESCE(i.issued_on, i.created_at::date)<=$2::date`),
     q(`SELECT ip.id, ${day('ip.paid_at::date')} AS day, ip.method, ip.amount::float AS amount, i.customer_id, (i.sale_id IS NOT NULL OR i.source = 'fleet') AS linked
