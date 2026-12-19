@@ -137,6 +137,21 @@ function verify(html) {
   return problems;
 }
 
+// Audit performance (phase 4) : minification des bundles (esbuild, sans renommage des
+// identifiants de haut niveau — les scripts partagent des globals entre eux).
+// Repli sans minification si esbuild est absent (le build reste possible).
+let esbuild = null;
+try { esbuild = require('esbuild'); } catch (_) { esbuild = null; }
+function minify(code, loader) {
+  if (!esbuild) return code;
+  try {
+    return esbuild.transformSync(code, { loader, minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false, legalComments: 'none' }).code;
+  } catch (e) {
+    console.warn('[build-bundle] minification ignorée (' + loader + ') : ' + e.message);
+    return code;
+  }
+}
+
 function build() {
   const out = {};
   for (const [name, files] of BUNDLES) {
@@ -144,9 +159,9 @@ function build() {
       const body = fs.readFileSync(fileOf(u), 'utf8');
       return '/* ==== ' + u + ' ==== */\n' + body.replace(/\s*$/, '');
     });
-    out[name] = parts.join(';\n') + '\n';
+    out[name] = minify(parts.join(';\n') + '\n', 'js');
   }
-  out['ui.css'] = CSS_FILES.map(u => '/* ==== ' + u + ' ==== */\n' + fs.readFileSync(fileOf(u), 'utf8').replace(/\s*$/, '')).join('\n') + '\n';
+  out['ui.css'] = minify(CSS_FILES.map(u => '/* ==== ' + u + ' ==== */\n' + fs.readFileSync(fileOf(u), 'utf8').replace(/\s*$/, '')).join('\n') + '\n', 'css');
   return out;
 }
 

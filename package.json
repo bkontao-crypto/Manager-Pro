@@ -230,6 +230,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "jsdom": "^24.1.0"
   }
 }

@@ -364,9 +364,20 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
     const d = await G('/admin/licenses/dashboard');
     return (d && d.pending_renewal_requests) || [];
   }
+  // Audit performance (phase 4) : une seule requête /messaging/unread en vol à la fois,
+  // partagée entre la cloche et les toasts (elles appelaient la même route 2×/min).
+  let __unreadInFlight = null, __unreadAt = 0, __unreadData = null;
+  function GUnread() {
+    const now = Date.now();
+    if (__unreadData && now - __unreadAt < 2000) return Promise.resolve(__unreadData);
+    if (__unreadInFlight) return __unreadInFlight;
+    __unreadInFlight = G('/messaging/unread').then(r => { __unreadData = r; __unreadAt = Date.now(); return r; })
+      .finally(() => { __unreadInFlight = null; });
+    return __unreadInFlight;
+  }
   // Source unique pour le compteur ET le contenu de la cloche : le chiffre affiché correspond toujours à ce que la fenêtre liste.
   async function bellItems() {
-    const unread = await G('/messaging/unread').catch(() => []);
+    const unread = await GUnread().catch(() => []);
     const messages = Array.isArray(unread) ? unread : [];
     let platform = [], alerts = [];
     if (ME && ME.is_global) platform = await platformNotifs().catch(() => []);
@@ -437,7 +448,7 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
   async function refreshUnreadMessageToasts() {
     if (!TK) return;
     try {
-      const rows = await G('/messaging/unread');
+      const rows = await GUnread();
       const unreadIds = new Set((Array.isArray(rows) ? rows : []).map(x => Number(x.message_id)));
       // Les messages lus sont retirés immédiatement de la file et de l’historique anti-doublon.
       for (const id of [...messageToastQueued]) if (!unreadIds.has(id)) messageToastQueued.delete(id);
@@ -632,8 +643,11 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
     const sc = document.getElementById('top-shortcuts'); if (sc) sc.innerHTML = shortcutsHtml();
     if (typeof updateThemeToggleBtn === 'function') updateThemeToggleBtn();
     tick(); if (!window.__shellClock) window.__shellClock = setInterval(tick, 1000);   // date et heure mises à jour sans rechargement
-    refreshBell(); if (!window.__shellBell) window.__shellBell = setInterval(refreshBell, 60000);
-    refreshUnreadMessageToasts(); if (!window.__messageUnreadToasts) window.__messageUnreadToasts = setInterval(refreshUnreadMessageToasts, 60000);
+    // Audit performance (phase 4) : pas de polling quand l'onglet est caché (batterie, charge serveur).
+    const pollBell = () => { if (!document.hidden) refreshBell(); };
+    const pollToasts = () => { if (!document.hidden) refreshUnreadMessageToasts(); };
+    refreshBell(); if (!window.__shellBell) window.__shellBell = setInterval(pollBell, 60000);
+    refreshUnreadMessageToasts(); if (!window.__messageUnreadToasts) window.__messageUnreadToasts = setInterval(pollToasts, 60000);
     applyBrand();
     if (typeof refreshTenantBrand === 'function') refreshTenantBrand();
   };
