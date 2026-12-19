@@ -333,6 +333,9 @@ app.use('/api', require('./finance'));
 app.use('/api', require('./catalog'));
 app.use('/api', require('./search')); // Recherche globale
 app.use('/api', require('./reports'));
+// Audit performance (phase 3) : cache court des réponses agrégées, invalidé sur toute écriture /api.
+app.use('/api', require('./response_cache').invalidateOnWrite);
+app.use('/api', require('./dashboard_bootstrap'));
 app.use('/api', require('./profitability').r); // Marge, résultat de gestion et rapport complet du compte client (période libre, exports)
 app.use('/api', require('./premium').r); // Modules abonnement activables
 app.use('/api/accounting', require('./accounting'));  // Comptabilité OHADA (module contractuel : accounting)
