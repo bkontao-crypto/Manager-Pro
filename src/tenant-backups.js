@@ -33,7 +33,7 @@ async function schema(client) {
   for (const f of fks) if (tables.has(f.child)&&tables.has(f.parent)) tables.get(f.child).fks.push(f);
   return tables;
 }
-async function scopedRows(client, clientId, {platform=false}={}) {
+async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
   const tables = await schema(client), selected = new Map();
   const add = (name, rows) => { if (!rows.length) return false; if (!selected.has(name)) selected.set(name,new Map()); const dest=selected.get(name), t=tables.get(name); let changed=false; for(const row of rows){const key=JSON.stringify(t.pk.map(k=>row[k])); if(!dest.has(key)){dest.set(key,row);changed=true;}} return changed; };
   if (platform) {
@@ -53,7 +53,7 @@ async function scopedRows(client, clientId, {platform=false}={}) {
     const c = (await client.query('SELECT * FROM public.clients WHERE id=$1',[clientId])).rows;
     if (!c.length) throw new HttpError(404,'Client introuvable.'); add('clients',c);
     for (const t of tables.values()) {
-      if (EXCLUDE.has(t.name) || ['clients','users','stations'].includes(t.name)) continue;
+      if (EXCLUDE.has(t.name) || keep?.has(t.name) || ['clients','users','stations'].includes(t.name)) continue;
       if ((t.cols.includes('client_id') || t.cols.includes('station_id')) && !t.pk.length) throw new HttpError(409, `Sauvegarde isolée refusée : la table ${t.name} n'a pas de clé primaire exploitable.`);
       if (!t.pk.length) continue;
       const cond=[]; const vals=[];
@@ -71,7 +71,7 @@ async function scopedRows(client, clientId, {platform=false}={}) {
         const ids=[...rowsMap.values()].map(x=>x[pt.pk[0]]).filter(x=>x!==null&&x!==undefined);
         if(!ids.length) continue;
         for(const child of tables.values()){
-          if(EXCLUDE.has(child.name)) continue;
+          if(EXCLUDE.has(child.name) || keep?.has(child.name)) continue;
           if(child.fks.some(f=>f.parent===parent&&f.parent_col===pt.pk[0]) && !child.pk.length) throw new HttpError(409, `Sauvegarde isolée refusée : la table dépendante ${child.name} n'a pas de clé primaire exploitable.`);
           for(const fk of child.fks.filter(f=>f.parent===parent&&f.parent_col===pt.pk[0])){
             // Les sessions et tables globales sont volontairement exclues. La sélection par FK
@@ -166,6 +166,54 @@ async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
   }
   return { restored: true, restored_tables: tableNames.length, deferred_links: plan.deferred.length };
 }
+// ── Suppression définitive d'un compte client (Super Admin) ─────────────────────────────────────
+// Factures de la plateforme : conservées (clé étrangère SET NULL), elles ne sont pas des données du client.
+const KEEP_ON_DELETE = new Set(['platform_invoices']);
+const DELETE_PHRASE = 'SUPPRIMER DEFINITIVEMENT CE CLIENT';
+const REF_RE = /stored_files:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+const chunks = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+/** Identifiants des fichiers stockés (photos, logos, pièces jointes) cités dans un ensemble de valeurs. */
+function storedFileIds(...values) {
+  const ids = new Set();
+  for (const v of values) for (const m of JSON.stringify(v ?? null).matchAll(REF_RE)) ids.add(m[1].toLowerCase());
+  return [...ids];
+}
+/** Supprime TOUTES les lignes du client (fiche, stations, comptes, données) dans la transaction `c`. Ne touche à aucun autre client. */
+async function purgeClientRows(c, id) {
+  const live = await schema(c);
+  const data = await scopedRows(c, id, { keep: KEEP_ON_DELETE });
+  const names = Object.keys(data.tables);
+  const plan = planOrder(names, names.flatMap(n => live.get(n).fks), (t, col) => !!live.get(t)?.nullable.has(col));
+  // Fichiers stockés : références trouvées dans les lignes du client et dans ses réglages propres (bandeau, publicité).
+  const settings = (await c.query(`SELECT key,value FROM public.app_settings WHERE key LIKE 'client\\_%\\_' || $1::text`, [String(id)])).rows;
+  const fileIds = storedFileIds(data.tables, settings.map(x => x.value));
+  await c.query(`DELETE FROM public.user_sessions WHERE user_id IN (SELECT id FROM public.users WHERE client_id=$1 AND COALESCE(is_global,false)=false)`, [id]);
+  // 1. Casser les boucles de clés étrangères (colonne optionnelle mise à NULL), 2. supprimer enfants puis parents.
+  for (const d of plan.deferred) {
+    const t = live.get(d.child), rows = data.tables[d.child]?.rows || []; if (!t || !t.pk.length || !rows.length) continue;
+    if (t.pk.length === 1) for (const part of chunks(rows.map(r => r[t.pk[0]]), 2000)) await c.query(`UPDATE public.${ident(d.child)} SET ${ident(d.child_col)}=NULL WHERE ${ident(t.pk[0])} = ANY($1)`, [part]);
+    else for (const row of rows) await c.query(`UPDATE public.${ident(d.child)} SET ${ident(d.child_col)}=NULL WHERE ${pkWhere(t)}`, t.pk.map(k => row[k]));
+  }
+  const counts = {};
+  for (const name of plan.order) {
+    const t = live.get(name), rows = data.tables[name]?.rows || []; if (!rows.length) continue;
+    if (!t.pk.length) throw new HttpError(409, `Suppression refusée : la table ${name} n'a pas de clé primaire exploitable.`);
+    if (t.pk.length === 1) for (const part of chunks(rows.map(r => r[t.pk[0]]), 2000)) await c.query(`DELETE FROM public.${ident(name)} WHERE ${ident(t.pk[0])} = ANY($1)`, [part]);
+    else for (const row of rows) await c.query(`DELETE FROM public.${ident(name)} WHERE ${pkWhere(t)}`, t.pk.map(k => row[k]));
+    counts[name] = rows.length;
+  }
+  // Lignes liées sans clé étrangère (clé client_id seule) et réglages propres au client.
+  for (const tn of ['error_log', 'license_reminders', 'usage_detail']) {
+    const r = await c.query(`DELETE FROM public.${ident(tn)} WHERE client_id=$1`, [id]).catch(() => null);
+    if (r?.rowCount) counts[tn] = (counts[tn] || 0) + r.rowCount;
+  }
+  if (settings.length) { await c.query(`DELETE FROM public.app_settings WHERE key LIKE 'client\\_%\\_' || $1::text`, [String(id)]); counts.app_settings = settings.length; }
+  // Dernière vérification : plus aucune ligne de la fiche client.
+  if ((await c.query('SELECT 1 FROM public.clients WHERE id=$1', [id])).rowCount) throw new HttpError(409, 'Suppression incomplète : la fiche client existe encore. Aucune donnée modifiée.');
+  let freed = 0, files = 0;
+  if (fileIds.length) { const r = await c.query(`DELETE FROM public.stored_files WHERE id = ANY($1::uuid[]) RETURNING file_size`, [fileIds]); files = r.rowCount; freed = r.rows.reduce((s, x) => s + Number(x.file_size || 0), 0); }
+  return { deleted_rows: Object.values(counts).reduce((a, b) => a + b, 0), deleted_tables: Object.keys(counts).length, deleted_files: files, freed_file_bytes: freed };
+}
 async function logOperation({clientId=null,scope,kind,status,fileName=null,size=null,error=null,actorId}){try{await pool.query(`INSERT INTO backup_logs(kind,status,file_name,file_size,error_message,finished_at,meta) VALUES ($1,$2,$3,$4,$5,now(),$6::jsonb)`,[kind,status,fileName,size,error,JSON.stringify({scope,client_id:clientId,actor_id:actorId})]);}catch(e){console.warn('[tenant-backup] journal:',e.message);}}
 
 r.get('/admin/clients/:id/isolated-backups',needGlobal,wrap(async(req,res)=>{const id=Number(req.params.id);if(!Number.isInteger(id)||id<1)throw new HttpError(400,'Identifiant client invalide.');const {rowCount}=await pool.query('SELECT 1 FROM clients WHERE id=$1',[id]);if(!rowCount)throw new HttpError(404,'Client introuvable.');res.json({client_id:id,backups:listFiles('client',id)});}));
@@ -173,6 +221,41 @@ r.post('/admin/clients/:id/isolated-backups',needGlobal,wrap(async(req,res)=>{co
 r.get('/admin/clients/:id/isolated-backups/:name',needGlobal,wrap(async(req,res)=>{const id=Number(req.params.id),name=String(req.params.name);if(!NAME.test(name)||!name.startsWith(`smp-client-${id}-`))throw new HttpError(400,'Nom de fichier invalide pour ce client.');const file=path.join(CLIENT_DIR(id),name);if(!fs.existsSync(file))throw new HttpError(404,'Sauvegarde introuvable.');res.download(file,name);}));
 r.post('/admin/clients/:id/isolated-restore',needGlobal,express.raw({type:['application/gzip','application/x-gzip','application/octet-stream','application/json','text/json','text/plain'],limit:Math.max(1,Math.min(200,+(process.env.RESTORE_MAX_MB||100)))*1024*1024}),wrap(async(req,res)=>{if(process.env.CLIENT_RESTORE_ENABLED!=='1')throw new HttpError(403,'Restauration client désactivée par sécurité. Activez CLIENT_RESTORE_ENABLED=1 uniquement après validation sur une base de test.');await verifyPassword(req,req.headers['x-superadmin-password']);const id=Number(req.params.id);if(!Number.isInteger(id)||id<1)throw new HttpError(400,'Identifiant client invalide.');const buf=req.body;if(!Buffer.isBuffer(buf)||buf.length<2)throw new HttpError(400,'Fichier de sauvegarde absent ou vide.');const pkg=parsePackageBuffer(buf,'client');if(Number(pkg.client?.id)!==id)throw new HttpError(400,`Cette archive appartient au client ${pkg.client?.id ?? 'inconnu'}, pas au client ${id}.`);const safety=await createPackage('client',id);await logOperation({clientId:id,scope:'client',kind:'client-backup',status:'ok',fileName:safety.name,size:safety.size,actorId:req.user.id});const c=await pool.connect();let result;try{await c.query('BEGIN');result=await applyPackage(c,pkg,id);await c.query('COMMIT');}catch(e){await c.query('ROLLBACK').catch(()=>{});await logOperation({clientId:id,scope:'client',kind:'client-restore',status:'failed',fileName:null,size:buf.length,error:e.message,actorId:req.user.id});throw e;}finally{c.release();}await logOperation({clientId:id,scope:'client',kind:'client-restore',status:'ok',fileName:null,size:buf.length,actorId:req.user.id});await audit(pool,req,'maintenance',`Restauration isolée du client ${id}; sauvegarde de sécurité ${safety.name}`);await pool.query('UPDATE user_sessions SET revoked_at=now() WHERE user_id IN (SELECT id FROM users WHERE client_id=$1)',[id]).catch(()=>{});res.json({ok:true,client_id:id,safety_backup:safety.name,...result,note:'Restauration du périmètre client terminée. Les utilisateurs, stations et contrat existants ont été conservés.'});}));
 r.post('/admin/clients/:id/isolated-reset',needGlobal,wrap(async(req,res)=>{if(process.env.CLIENT_RESET_ENABLED!=='1')throw new HttpError(403,'Réinitialisation client désactivée par sécurité. Configurez CLIENT_RESET_ENABLED=1 après test isolé.');await verifyPassword(req,req.body?.superadmin_password);if(req.body?.confirmation!=='REINITIALISER CE CLIENT')throw new HttpError(400,'Saisissez exactement REINITIALISER CE CLIENT.');const id=Number(req.params.id);if(!Number.isInteger(id)||id<1)throw new HttpError(400,'Identifiant client invalide.');const {rowCount}=await pool.query('SELECT 1 FROM clients WHERE id=$1',[id]);if(!rowCount)throw new HttpError(404,'Client introuvable.');const b=await createPackage('client',id);const c=await pool.connect();let result;try{await c.query('BEGIN');await c.query("SELECT set_config('station_manager.audited_client_reset','on',true)");const pkg=readPackage(path.join(CLIENT_DIR(id),b.name));result=await applyPackage(c,pkg,id,{reset:true});await audit(c,req,'maintenance',`Réinitialisation isolée du client ${id}; sauvegarde préalable ${b.name}`,'clients',id,null,{backup:b.name,scope:'client',reset:true});await c.query('COMMIT');}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}await logOperation({clientId:id,scope:'client',kind:'client-reset',status:'ok',fileName:b.name,size:b.size,actorId:req.user.id});res.json({ok:true,client_id:id,backup:b.name,...result});}));
+r.post('/admin/clients/:id/permanent-delete', needGlobal, wrap(async (req, res) => {
+  if (process.env.CLIENT_DELETE_ENABLED !== '1') throw new HttpError(403, 'Suppression définitive désactivée par sécurité. Configurez CLIENT_DELETE_ENABLED=1 après essai sur une base de test.');
+  await verifyPassword(req, req.body?.superadmin_password);
+  const id = Number(req.params.id); if (!Number.isInteger(id) || id < 1) throw new HttpError(400, 'Identifiant client invalide.');
+  if (req.body?.confirmation !== DELETE_PHRASE) throw new HttpError(400, `Saisissez exactement ${DELETE_PHRASE}.`);
+  const { rows: [cl] } = await pool.query('SELECT id,name,code FROM clients WHERE id=$1', [id]);
+  if (!cl) throw new HttpError(404, 'Client introuvable.');
+  if (String(req.body?.client_name || '').trim() !== String(cl.name || '').trim()) throw new HttpError(400, 'Le nom du client saisi ne correspond pas : suppression refusée.');
+  if ((await pool.query('SELECT 1 FROM users WHERE client_id=$1 AND is_global=true LIMIT 1', [id])).rowCount || Number(req.user.client_id) === id) throw new HttpError(409, 'Ce compte contient un compte Super Admin : suppression refusée.');
+  // Archive finale (hors transaction) : seule trace des données après suppression ; téléchargée par le Super Admin.
+  const b = await createPackage('client', id);
+  const c = await pool.connect(); let result;
+  try {
+    await c.query('BEGIN');
+    await c.query("SELECT set_config('station_manager.audited_client_reset','on',true)");
+    await c.query("SELECT set_config('station_manager.audited_client_delete','on',true)");
+    result = await purgeClientRows(c, id);
+    await audit(c, { sid: null, user: req.user, ip: req.ip }, 'maintenance', `Suppression définitive du client ${id} (${cl.name}); archive finale ${b.name}`, 'clients', id, { name: cl.name, code: cl.code }, { archive: b.name, ...result });
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    await logOperation({ clientId: id, scope: 'client', kind: 'client-delete', status: 'failed', fileName: b.name, error: e.message, actorId: req.user.id });
+    throw e;
+  } finally { c.release(); }
+  await logOperation({ clientId: id, scope: 'client', kind: 'client-delete', status: 'ok', fileName: b.name, size: b.size, actorId: req.user.id });
+  // Ne garder que l'archive finale : les anciennes sauvegardes de ce client occupent du disque pour rien.
+  let removed = 0; for (const f of listFiles('client', id)) if (f.name !== b.name) { try { fs.rmSync(path.join(CLIENT_DIR(id), f.name), { force: true }); removed++; } catch {} }
+  res.json({ ok: true, client_id: id, archive: b.name, archive_size: b.size, old_backups_removed: removed, ...result });
+}));
+r.get('/admin/deleted-clients/:id/archives/:name', needGlobal, wrap(async (req, res) => {
+  const id = Number(req.params.id), name = String(req.params.name);
+  if (!Number.isInteger(id) || id < 1 || !NAME.test(name) || !name.startsWith(`smp-client-${id}-`)) throw new HttpError(400, 'Nom de fichier invalide pour ce client.');
+  const file = path.join(CLIENT_DIR(id), name); if (!fs.existsSync(file)) throw new HttpError(404, 'Archive introuvable.');
+  res.download(file, name);
+}));
 r.get('/admin/maintenance/platform-backup-history',needGlobal,wrap(async(_req,res)=>{const {rows}=await pool.query(`SELECT id,kind,status,file_name,file_size,error_message,email_sent,email_error,started_at,finished_at,meta FROM backup_logs WHERE meta->>'scope'='platform' ORDER BY started_at DESC LIMIT 50`);res.json({backups:listFiles('platform'),logs:rows});}));
 r.get('/admin/clients/:id/isolated-backup-history',needGlobal,wrap(async(req,res)=>{const id=Number(req.params.id);const {rowCount}=await pool.query('SELECT 1 FROM clients WHERE id=$1',[id]);if(!rowCount)throw new HttpError(404,'Client introuvable.');const {rows}=await pool.query(`SELECT id,kind,status,file_name,file_size,error_message,email_sent,email_error,started_at,finished_at,meta FROM backup_logs WHERE meta->>'scope'='client' AND meta->>'client_id'=$1 ORDER BY started_at DESC LIMIT 50`,[String(id)]);res.json({backups:listFiles('client',id),logs:rows});}));
 r.get('/admin/maintenance/platform-backups',needGlobal,wrap(async(_req,res)=>res.json({backups:listFiles('platform')})));
