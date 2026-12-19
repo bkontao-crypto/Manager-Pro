@@ -6,7 +6,21 @@ const jwt = require('jsonwebtoken');
 types.setTypeParser(1700, parseFloat); // NUMERIC → nombre
 types.setTypeParser(20, v => parseInt(v, 10)); // BIGINT → nombre
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+// Pool réglé (audit performance, phase 1) : valeurs surchargeables par l'environnement.
+// Le défaut de pg (max 10, sans timeout) saturait dès que le tableau de bord lançait
+// ses requêtes en parallèle. Les défauts ci-dessous restent prudents pour Neon.
+const envNum = (k, d) => { const v = Number(process.env[k]); return Number.isFinite(v) && v > 0 ? v : d; };
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: envNum('PG_POOL_MAX', 20),
+  idleTimeoutMillis: envNum('PG_IDLE_TIMEOUT_MS', 30000),
+  connectionTimeoutMillis: envNum('PG_CONNECTION_TIMEOUT_MS', 5000),
+  statement_timeout: envNum('PG_STATEMENT_TIMEOUT_MS', 15000),
+  query_timeout: envNum('PG_QUERY_TIMEOUT_MS', 20000),
+  keepAlive: true,
+  application_name: process.env.PG_APP_NAME || 'manager-pro'
+});
+pool.on('error', e => console.error('[pg pool] erreur de connexion inactive :', e && e.message));
 const fl = n => Math.round((+n || 0) * 100) / 100;
 const f3 = n => Math.round((+n || 0) * 1000) / 1000;
 

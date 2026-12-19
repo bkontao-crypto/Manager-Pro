@@ -22,6 +22,18 @@ app.use(helmet({ contentSecurityPolicy: { useDefaults: true, directives: {
   'upgrade-insecure-requests': null
 } } }));
 app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : false }));
+// Compression gzip des réponses (audit performance, phase 1) : les JSON de l'API partaient en clair.
+// Les flux SSE (text/event-stream) et les réponses déjà compressées sont exclus.
+const compression = require('compression');
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => {
+    if (req.headers['x-no-compression']) return false;
+    const ct = String(res.getHeader('Content-Type') || '');
+    if (ct.includes('text/event-stream')) return false;
+    return compression.filter(req, res);
+  }
+}));
 // D2 (audit 2026-11-03) : limitation de débit globale par IP, avant toute lecture de corps. 0 = désactivée.
 // Réglage : RATE_LIMIT_IP_MAX (défaut 600 requêtes/minute/IP : plusieurs postes d'une même station partagent une IP).
 const rateLimit = require('express-rate-limit');
