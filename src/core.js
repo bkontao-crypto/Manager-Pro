@@ -48,8 +48,13 @@ const auth = wrap(async (req, res, next) => {
   let p;
   try { p = jwt.verify((req.headers.authorization || '').replace(/^Bearer /, ''), process.env.JWT_SECRET); }
   catch { throw new HttpError(401, 'Non authentifié'); }
+  // Audit performance (phase 2) : identité, session et permissions en UNE requête (json_agg)
+  // au lieu de deux allers-retours séquentiels. Mêmes contrôles, mêmes données.
   const { rows: [u] } = await pool.query(
-    `SELECT u.id, u.login, u.is_global, u.client_id, u.active, r.code AS role, s.revoked_at, s.expires_at
+    `SELECT u.id, u.login, u.is_global, u.client_id, u.active, r.code AS role, s.revoked_at, s.expires_at,
+            (SELECT COALESCE(json_agg(p.code), '[]'::json)
+               FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id JOIN roles r2 ON r2.id = rp.role_id
+              WHERE r2.code = r.code OR (u.is_global AND r2.code = 'ADMIN')) AS perms
        FROM users u JOIN roles r ON r.id = u.role_id JOIN user_sessions s ON s.id = $2 AND s.user_id = u.id
       WHERE u.id = $1 AND u.deleted_at IS NULL`, [p.uid, p.sid]);
   if (!u || !u.active || u.revoked_at || u.expires_at < new Date()) throw new HttpError(401, 'Session invalide ou expirée');
@@ -58,10 +63,7 @@ const auth = wrap(async (req, res, next) => {
   if ((u.is_global && u.role !== 'SUPERADMIN') || (!u.is_global && u.role === 'SUPERADMIN')) {
     throw new HttpError(403, 'Configuration du rôle incohérente. Faites corriger le compte par le Superadmin.');
   }
-  const { rows } = await pool.query(
-    `SELECT p.code FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id JOIN roles r ON r.id = rp.role_id
-      WHERE r.code = $1 OR ($2::boolean AND r.code = 'ADMIN')`, [u.role, !!u.is_global]);   // le Super Admin garde au minimum les droits ADMIN
-  const perms = new Set(rows.map(x => x.code));
+  const perms = new Set(Array.isArray(u.perms) ? u.perms : []);
   // L'administrateur local d'un compte client détient toujours le droit opérationnel Fiscalité, même si la base n'a pas
   // (ou plus) cette ligne dans role_permissions : le verrou réel reste l'autorisation du contrat posée par le Superadmin.
   if (!u.is_global && u.role === 'ADMIN') perms.add('fiscal.access');
@@ -94,25 +96,30 @@ const station = wrap(async (req, res, next) => {
   if (!sid) throw new HttpError(400, 'En-tête X-Station-Id requis');
   // Vérifie l'affectation, l'état actif et l'appartenance au même client.
   // Un compte historique sans client_id reste limité aux stations explicitement affectées.
-  const { rows: [acc] } = await pool.query(
-    `SELECT st.suspended_at
-       FROM user_stations us
-       JOIN stations st ON st.id = us.station_id
-       JOIN users u ON u.id = us.user_id
-      WHERE us.user_id = $1 AND us.station_id = $2
-        AND st.active = true
-        AND (u.client_id IS NULL OR st.client_id = u.client_id)`,
-    [req.user.id, sid]
-  );
+  // Audit performance (phase 2) : accès station et plafonds de permissions en parallèle
+  // (une seule latence au lieu de deux allers-retours séquentiels).
+  const [accRes, capsRes] = await Promise.all([
+    pool.query(
+      `SELECT st.suspended_at
+         FROM user_stations us
+         JOIN stations st ON st.id = us.station_id
+         JOIN users u ON u.id = us.user_id
+        WHERE us.user_id = $1 AND us.station_id = $2
+          AND st.active = true
+          AND (u.client_id IS NULL OR st.client_id = u.client_id)`,
+      [req.user.id, sid]
+    ),
+    pool.query('SELECT permission_code FROM station_permission_caps WHERE station_id=$1 AND allowed=false', [sid])
+      .catch(swallow('core:86', { rows: [] }))
+  ]);
+  const acc = accRes.rows[0];
   if (!acc) throw new HttpError(403, 'Accès à cette station refusé');
   // Station suspendue par le gérant : seule la levée de suspension (et la lecture de l'identité, pour l'écran station) reste accessible.
   const liftingOrReading = (req.method === 'PATCH' && /^\/stations\/\d+\/suspension\/?$/.test(req.path)) || (req.method === 'GET' && req.path === '/stations/current');
   if (acc.suspended_at && !liftingOrReading) throw new HttpError(403, 'Accès à cette station suspendu par le gérant. Le gérant peut le rétablir depuis la fiche station.');
   req.sid = sid;
   // Plafond de permissions par station : il réduit les droits effectifs, sans modifier le rôle global.
-  const { rows: caps } = await pool.query(
-    'SELECT permission_code FROM station_permission_caps WHERE station_id=$1 AND allowed=false', [sid]
-  ).catch(swallow('core:86', { rows: [] }));
+  const caps = capsRes.rows;
   if (caps.length) for (const c of caps) req.user.perms.delete(c.permission_code);
   next();
 });

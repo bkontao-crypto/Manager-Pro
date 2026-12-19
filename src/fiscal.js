@@ -431,6 +431,7 @@ r.put('/admin/clients/:id/fiscal', need('user.manage'), body(z.object({
       ct.features, features);
     return features;
   });
+  try { require('./contracts').invalidateContractCache(clientId); } catch (_) { /* cache facultatif */ }
   res.json({ features: out, disclaimer: DISCLAIMER });
 }));
 

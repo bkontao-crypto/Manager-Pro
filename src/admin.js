@@ -520,6 +520,7 @@ r.post('/admin/clients/:id/access', need('user.manage'), body(z.object({
       'client_contracts', ct.id, { access_revoked: ct.access_revoked }, { access_revoked: req.body.revoked, note: req.body.note || null });
     return { client_id: +req.params.id, access_revoked: req.body.revoked };
   });
+  try { require('./contracts').invalidateContractCache(+req.params.id); } catch (_) { /* cache facultatif */ }
   res.json(out);
 }));
 

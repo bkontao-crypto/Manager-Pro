@@ -149,7 +149,8 @@ app.use('/api', async (req, res, next) => {
   try {
     if (!req.user || req.user.is_global) return next();
     const path = req.path || '';
-    const contract = await loadContractForUser(req.user.id, false);
+    // Audit performance (phase 2) : client_id déjà résolu par auth (req.user.client_id).
+    const contract = await loadContractForUser(req.user.id, false, req.user.client_id);
     req.contract = contract;
     // Exception C2 : un ADMIN local peut envoyer le formulaire de renouvellement
     // via la messagerie support même lorsque le contrat est expiré/suspendu.
