@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-19 : suppression définitive d'un compte client par le Super Admin, pour libérer du stockage (`Dossier CHANGELOG/SUPPRESSION_DEFINITIVE_CLIENT_2026-12-19.md`), migration 128, drapeau `CLIENT_DELETE_ENABLED` (désactivé par défaut). Testé sur PostgreSQL 16 local (`test/client-permanent-delete.js`) ; interface non vue dans un navigateur ; non essayé en production.
+
 > Ajout 2026-12-09 : écran « Mes alertes » simplifié (`Dossier CHANGELOG/ALERTES_ECRAN_SIMPLIFIE_2026-12-09.md`), branche `alertes-ecran-simplifie` ; à essayer avec un compte réel avant fusion.
 
 > Ajout 2026-12-08 (nuit) : affichage corrigé sur « À venir », « Fiscalité · Règles » et « Config. Dashboard » (`Dossier CHANGELOG/AFFICHAGE_TROIS_ECRANS_2026-12-08.md`) ; à contrôler sur le site.

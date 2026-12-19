@@ -74,7 +74,7 @@ r.get('/admin/maintenance/backup-status', needPrincipal, wrap(async (_req, res) 
     email_attachment_max_mb: Math.max(1, Math.min(20, +(process.env.BACKUP_EMAIL_ATTACH_MAX_MB || 10))),
     restore_enabled: process.env.RESTORE_ENABLED === '1' && process.env.RESTORE_TARGET_ISOLATED === '1',
     restore_blocked_reason: 'La restauration SQL complète exige RESTORE_ENABLED=1 et RESTORE_TARGET_ISOLATED=1. Elle remplace tout le schéma public : cible de reprise isolée uniquement.',
-    global_reset_enabled: false, global_reset_blocked_reason: 'La réinitialisation globale est suspendue : l’ancienne implémentation effaçait les données opérationnelles des clients, contrairement au cahier des charges A5.', client_restore_enabled: process.env.CLIENT_RESTORE_ENABLED === '1', client_reset_enabled: process.env.CLIENT_RESET_ENABLED === '1', platform_restore_enabled: process.env.PLATFORM_RESTORE_ENABLED === '1',
+    global_reset_enabled: false, global_reset_blocked_reason: 'La réinitialisation globale est suspendue : l’ancienne implémentation effaçait les données opérationnelles des clients, contrairement au cahier des charges A5.', client_restore_enabled: process.env.CLIENT_RESTORE_ENABLED === '1', client_reset_enabled: process.env.CLIENT_RESET_ENABLED === '1', client_delete_enabled: process.env.CLIENT_DELETE_ENABLED === '1', platform_restore_enabled: process.env.PLATFORM_RESTORE_ENABLED === '1',
     restore_max_mb: Math.floor(MAX_RESTORE_BYTES / 1024 / 1024) });
 }));
 
