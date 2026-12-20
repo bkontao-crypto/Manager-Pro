@@ -31,6 +31,8 @@
     "test:security": "node test/security.js",
     "test:licenses": "node test/licenses.js",
     "test:client-account": "node test/client-account.js",
+    "test:client-permanent-delete": "node test/client-permanent-delete.js",
+    "test:client-permanent-delete-static": "node test/client-permanent-delete-static.js",
     "test:branding": "node test/branding-permissions.js",
     "test:ui-shell": "node test/ui-shell/ui-shell.test.js",
     "test:restore": "node scripts/ci-restore-test.js",
