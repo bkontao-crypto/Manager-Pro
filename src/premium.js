@@ -111,7 +111,8 @@ r.post('/admin/clients/:id/apply-pack', needPrincipal, body(z.object({
     [clientId, pack.code, JSON.stringify(features), pack.max_users, pack.max_stations, req.user.id]
   );
   await audit(pool, req, 'abonnements', `Pack ${pack.code} appliqué client #${clientId}`, 'client_contracts', clientId, null, { pack: pack.code });
-  const { loadContract } = require('./contracts');
+  const { loadContract, invalidateContractCache } = require('./contracts');
+  invalidateContractCache(clientId);
   res.json({ ok: true, pack: pack.code, license: await loadContract(clientId) });
 }));
 

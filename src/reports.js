@@ -593,9 +593,11 @@ r.get('/audit', need('audit.view'), wrap(async (req, res) => {
 }));
 
 r.get('/notifications', wrap(async (req, res) => {
+  // Audit performance (phase 3) : colonnes utiles seulement, limite plus basse, filtre serveur.
+  const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 30));
   const { rows } = await pool.query(
-    'SELECT * FROM notifications WHERE station_id = $1 ORDER BY id DESC LIMIT 100',
-    [req.sid]
+    'SELECT id, level, kind, message, ref_table, ref_id, read_at, created_at FROM notifications WHERE station_id = $1 ORDER BY id DESC LIMIT $2',
+    [req.sid, limit]
   );
 
   // A-04 : notifications sensibles (écarts de caisse, paie, RH, contrat) réservées aux gestionnaires.

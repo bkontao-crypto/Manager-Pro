@@ -170,12 +170,30 @@ function mergeFeatures(raw) {
 }
 
 /** Charge le contrat du client de l'utilisateur (null si admin global ou sans client). */
-async function loadContractForUser(userId, isGlobal) {
+async function loadContractForUser(userId, isGlobal, knownClientId) {
   if (isGlobal) return { is_principal: true, unrestricted: true };
-  const { rows: [u] } = await pool.query('SELECT client_id FROM users WHERE id = $1', [userId]);
-  if (!u || !u.client_id) return { is_principal: false, unrestricted: true, client_id: null, note: 'Sans client lié — comportement historique' };
-  return loadContract(u.client_id);
+  // Audit performance (phase 2) : le client_id est déjà résolu par le middleware auth (req.user.client_id).
+  // On ne relit la table users que si l'appelant ne le fournit pas.
+  let clientId = knownClientId;
+  if (clientId === undefined) {
+    const { rows: [u] } = await pool.query('SELECT client_id FROM users WHERE id = $1', [userId]);
+    clientId = u ? u.client_id : null;
+  }
+  if (!clientId) return { is_principal: false, unrestricted: true, client_id: null, note: 'Sans client lié — comportement historique' };
+  return loadContract(clientId);
 }
+
+// ---------- Cache mémoire court du contrat par client (audit performance, phase 2) ----------
+// TTL 30 s + invalidation explicite sur toute mutation (contrat, client, licence, accès).
+// Une suspension ou une révocation est donc visible immédiatement (invalidation) et au pire
+// après 30 s (TTL). Le cache ne contient que des données de contrat, jamais de session.
+const CONTRACT_TTL_MS = (() => { const v = Number(process.env.CONTRACT_CACHE_TTL_MS); return Number.isFinite(v) && v >= 0 ? v : 30000; })();
+const contractCache = new Map();
+function invalidateContractCache(clientId) {
+  if (clientId == null) contractCache.clear();
+  else contractCache.delete(Number(clientId));
+}
+function contractCacheStats() { return { size: contractCache.size, ttl_ms: CONTRACT_TTL_MS }; }
 
 /** Calcule expires_at à partir d'un début + durée. */
 // Décision du propriétaire (2026-12-05) : une licence de N jours dure exactement N jours, le jour de début compté
@@ -250,6 +268,17 @@ async function recordLicenseHistory(c, {
 }
 
 async function loadContract(clientId) {
+  const key = Number(clientId);
+  if (CONTRACT_TTL_MS > 0) {
+    const hit = contractCache.get(key);
+    if (hit && hit.expires > Date.now()) return hit.value;
+  }
+  const value = await loadContractUncached(clientId);
+  if (CONTRACT_TTL_MS > 0) contractCache.set(key, { value, expires: Date.now() + CONTRACT_TTL_MS });
+  return value;
+}
+
+async function loadContractUncached(clientId) {
   const { rows: [row] } = await pool.query(
     `SELECT c.id AS client_id, c.name AS client_name, c.status AS client_status, c.owner_user_id,
             c.manager_name, c.contact_email, c.contact_phone, c.code,
@@ -281,8 +310,11 @@ async function loadContract(clientId) {
   const license_status = licenseStatusOf({ ...row, contract_status: status }, now);
   const features = mergeFeatures(row.features);
   const suspended = !!row.access_revoked || row.client_status === 'suspendu' || status === 'suspendu' || status === 'expire' || license_status === 'EXPIREE' || license_status === 'SUSPENDUE';
-  const stations_used = await countClientStations(clientId);
-  const users_used = await countClientUsers(clientId);
+  // Audit performance (phase 2) : les deux comptages en parallèle (une seule latence).
+  const [stations_used, users_used] = await Promise.all([
+    countClientStations(clientId),
+    countClientUsers(clientId)
+  ]);
   const maxS = row.max_stations;
   const maxU = row.max_users;
   const days_left = row.is_indefinite ? null : daysRemaining(row.expires_at || (row.end_date ? row.end_date + 'T23:59:59Z' : null), now);
@@ -394,6 +426,12 @@ function requireFeature(key) {
 
 // ---------- Routes Admin Principal ----------
 const r = express.Router();
+// Audit performance (phase 2) : toute mutation passant par ce routeur invalide le cache de contrat.
+// (suspension, révocation, renouvellement, limites, features… visibles immédiatement)
+r.use((req, res, next) => {
+  if (req.method !== 'GET') res.on('finish', () => invalidateContractCache());
+  next();
+});
 
 r.get('/admin/clients', needPrincipal, wrap(async (req, res) => {
   const { rows } = await pool.query(
@@ -1718,7 +1756,8 @@ r.get('/me/license/history', wrap(async (req, res) => {
 /** Message d'expiration / avertissement pour le client courant */
 r.get('/me/license/status-message', wrap(async (req, res) => {
   if (req.user.is_global) return res.json({ status: 'UNRESTRICTED' });
-  const contract = await loadContractForUser(req.user.id, false);
+  // Audit performance (phase 2) : réutilise le contrat déjà chargé par le middleware.
+  const contract = req.contract || await loadContractForUser(req.user.id, false, req.user.client_id);
   if (!contract || contract.unrestricted) return res.json({ status: 'UNRESTRICTED' });
   const thresholds = await getWarningThresholds();
   const status = contract.license_status || licenseStatusOf(contract, new Date(), thresholds[0] || 30);
@@ -1943,6 +1982,8 @@ module.exports = {
   r,
   loadContract,
   loadContractForUser,
+  invalidateContractCache,
+  contractCacheStats,
   featureOn,
   requireFeature,
   needPrincipal,

@@ -22,6 +22,18 @@ app.use(helmet({ contentSecurityPolicy: { useDefaults: true, directives: {
   'upgrade-insecure-requests': null
 } } }));
 app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : false }));
+// Compression gzip des réponses (audit performance, phase 1) : les JSON de l'API partaient en clair.
+// Les flux SSE (text/event-stream) et les réponses déjà compressées sont exclus.
+const compression = require('compression');
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => {
+    if (req.headers['x-no-compression']) return false;
+    const ct = String(res.getHeader('Content-Type') || '');
+    if (ct.includes('text/event-stream')) return false;
+    return compression.filter(req, res);
+  }
+}));
 // D2 (audit 2026-11-03) : limitation de débit globale par IP, avant toute lecture de corps. 0 = désactivée.
 // Réglage : RATE_LIMIT_IP_MAX (défaut 600 requêtes/minute/IP : plusieurs postes d'une même station partagent une IP).
 const rateLimit = require('express-rate-limit');
@@ -137,7 +149,8 @@ app.use('/api', async (req, res, next) => {
   try {
     if (!req.user || req.user.is_global) return next();
     const path = req.path || '';
-    const contract = await loadContractForUser(req.user.id, false);
+    // Audit performance (phase 2) : client_id déjà résolu par auth (req.user.client_id).
+    const contract = await loadContractForUser(req.user.id, false, req.user.client_id);
     req.contract = contract;
     // Exception C2 : un ADMIN local peut envoyer le formulaire de renouvellement
     // via la messagerie support même lorsque le contrat est expiré/suspendu.
@@ -320,6 +333,9 @@ app.use('/api', require('./finance'));
 app.use('/api', require('./catalog'));
 app.use('/api', require('./search')); // Recherche globale
 app.use('/api', require('./reports'));
+// Audit performance (phase 3) : cache court des réponses agrégées, invalidé sur toute écriture /api.
+app.use('/api', require('./response_cache').invalidateOnWrite);
+app.use('/api', require('./dashboard_bootstrap'));
 app.use('/api', require('./profitability').r); // Marge, résultat de gestion et rapport complet du compte client (période libre, exports)
 app.use('/api', require('./premium').r); // Modules abonnement activables
 app.use('/api/accounting', require('./accounting'));  // Comptabilité OHADA (module contractuel : accounting)

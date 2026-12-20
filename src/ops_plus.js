@@ -15,9 +15,10 @@ r.get('/dashboard/jour', need('report.view', 'finance.view'), wrap(async (req, r
   const q = (sql, p) => pool.query(sql, p).then(x => x.rows);
 
   const [sales, fuel, exp, low, cash, open, gaps, leavePend, drafts, alerts, period] = await Promise.all([
-    q("SELECT COALESCE(SUM(total),0) AS total, COUNT(*)::int AS n FROM sales WHERE station_id=$1 AND status='valide' AND kind='produits' AND sold_at::date=$2::date", [s, day]),
+    // Audit performance (phase 3) : plages de dates au lieu de ::date (index utilisable sur sold_at / closed_at).
+    q("SELECT COALESCE(SUM(total),0) AS total, COUNT(*)::int AS n FROM sales WHERE station_id=$1 AND status='valide' AND kind='produits' AND sold_at >= $2::date AND sold_at < $2::date + 1", [s, day]),
     q(`SELECT COALESCE(SUM(m.liters),0) AS liters, COALESCE(SUM(m.amount),0) AS amount FROM meter_readings m
-       JOIN shifts sh ON sh.id=m.shift_id WHERE sh.station_id=$1 AND sh.status='ferme' AND sh.closed_at::date=$2::date`, [s, day]),
+       JOIN shifts sh ON sh.id=m.shift_id WHERE sh.station_id=$1 AND sh.status='ferme' AND sh.closed_at >= $2::date AND sh.closed_at < $2::date + 1`, [s, day]),
     q('SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE station_id=$1 AND deleted_at IS NULL AND spent_on=$2::date', [s, day]),
     q('SELECT p.name, st.quantity, p.min_stock FROM products p JOIN stock st ON st.product_id=p.id WHERE p.station_id=$1 AND p.deleted_at IS NULL AND st.quantity<=p.min_stock LIMIT 20', [s]),
     q('SELECT id, name, balance FROM cash_registers WHERE station_id=$1 AND active', [s]),
@@ -29,11 +30,14 @@ r.get('/dashboard/jour', need('report.view', 'finance.view'), wrap(async (req, r
     q(`SELECT status FROM payroll_periods WHERE station_id=$1 AND month=date_trunc('month', $2::date)::date`, [s, day]).catch(swallow('ops_plus:payroll_periods', []))
   ]);
 
-  let contract = null;
-  try {
-    const { loadContractForUser } = require('./contracts');
-    contract = await loadContractForUser(req.user.id, req.user.is_global);
-  } catch (e) { ignored('ops_plus:contrat', e); }
+  // Audit performance (phase 3) : réutilise le contrat déjà chargé par le middleware.
+  let contract = req.contract || null;
+  if (!contract) {
+    try {
+      const { loadContractForUser } = require('./contracts');
+      contract = await loadContractForUser(req.user.id, req.user.is_global, req.user.client_id);
+    } catch (e) { ignored('ops_plus:contrat', e); }
+  }
 
   const alertsList = [];
   if (open.length) alertsList.push({ level: 'info', type: 'shift', message: `${open.length} quart(s) ouvert(s)` });

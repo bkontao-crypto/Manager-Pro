@@ -160,14 +160,36 @@ async function getSetting(station, key) {
 r.get('/appearance', wrap(async (req, res) => {
   const { rows: [st] } = await pool.query('SELECT s.id, s.name, s.tagline, s.address, s.phone, s.email, s.currency, s.tax_id, s.latitude::float AS latitude, s.longitude::float AS longitude, s.photo_path IS NOT NULL AS has_logo, s.banner_path IS NOT NULL AS has_banner, s.banner_title, s.banner_style, s.banner_legibility, s.client_id, c.name AS client_name FROM stations s LEFT JOIN clients c ON c.id = s.client_id WHERE s.id = $1', [req.sid]);
   const { rows: pm } = await pool.query('SELECT pm.code, pm.label, pm.kind, pm.account_id, ma.name AS account_name, COALESCE(ma.active, FALSE) AS account_active FROM payment_methods pm LEFT JOIN money_accounts ma ON ma.id = pm.account_id WHERE pm.station_id = $1 AND pm.active ORDER BY pm.kind, pm.label', [req.sid]);
-  const footer = { ...(await getSetting(req.sid, 'footer')) };
-  try { const { rows: [ct] } = await pool.query('SELECT c.forced_signature FROM client_contracts c JOIN stations s ON s.client_id = c.client_id WHERE s.id = $1', [req.sid]); if (ct?.forced_signature && String(ct.forced_signature).trim()) footer.forced_signature = String(ct.forced_signature).trim(); } catch (_) { /* contrat absent */ }
-  res.json({ theme: await getSetting(req.sid, 'theme'), nav_colors: await getSetting(req.sid, 'nav_colors'), footer, station: { ...st, currency: st.currency.trim() }, expense_categories: await getSetting(req.sid, 'expense_categories'), payment_methods: pm, fuel_amount_entry_allowed: await getSetting(req.sid, 'fuel_amount_entry_allowed') });
+  // Audit performance (phase 3) : les 6 lectures de paramètres et la signature en parallèle
+  // (8 requêtes séquentielles → 1 latence).
+  const [footerRaw, theme, nav_colors, expense_categories, fuel_amount_entry_allowed, ctRes] = await Promise.all([
+    getSetting(req.sid, 'footer'),
+    getSetting(req.sid, 'theme'),
+    getSetting(req.sid, 'nav_colors'),
+    getSetting(req.sid, 'expense_categories'),
+    getSetting(req.sid, 'fuel_amount_entry_allowed'),
+    pool.query('SELECT c.forced_signature FROM client_contracts c JOIN stations s ON s.client_id = c.client_id WHERE s.id = $1', [req.sid]).catch(() => ({ rows: [] }))
+  ]);
+  const footer = { ...footerRaw };
+  const ct = ctRes.rows[0];
+  if (ct?.forced_signature && String(ct.forced_signature).trim()) footer.forced_signature = String(ct.forced_signature).trim();
+  res.json({ theme, nav_colors, footer, station: { ...st, currency: st.currency.trim() }, expense_categories, payment_methods: pm, fuel_amount_entry_allowed });
 }));
 r.get('/settings', need('settings.edit', 'hr.manage', 'appearance.manage'), wrap(async (req, res) => {
-  const out = {}; for (const k of Object.keys(KEYS)) out[k] = await getSetting(req.sid, k);
-  const { rows: pm } = await pool.query('SELECT code, label, kind, account_id, active FROM payment_methods WHERE station_id = $1 ORDER BY code', [req.sid]);
-  res.json({ ...out, payment_methods: pm });
+  // Audit performance (phase 3) : une seule requête pour tous les paramètres (N+1 → 1).
+  const keys = Object.keys(KEYS);
+  const [rowsRes, pmRes] = await Promise.all([
+    pool.query('SELECT key, value FROM settings WHERE station_id = $1 AND key = ANY($2::text[])', [req.sid, keys]),
+    pool.query('SELECT code, label, kind, account_id, active FROM payment_methods WHERE station_id = $1 ORDER BY code', [req.sid])
+  ]);
+  const byKey = new Map(rowsRes.rows.map(x => [x.key, x.value]));
+  const out = {};
+  for (const k of keys) {
+    const d = KEYS[k].def;
+    const v = byKey.get(k);
+    out[k] = v !== undefined ? (d && typeof d === 'object' && !Array.isArray(d) ? { ...d, ...v } : v) : d;
+  }
+  res.json({ ...out, payment_methods: pmRes.rows });
 }));
 r.put('/settings/:key', wrap(async (req, res) => {
   const k = KEYS[req.params.key];
@@ -520,6 +542,7 @@ r.post('/admin/clients/:id/access', need('user.manage'), body(z.object({
       'client_contracts', ct.id, { access_revoked: ct.access_revoked }, { access_revoked: req.body.revoked, note: req.body.note || null });
     return { client_id: +req.params.id, access_revoked: req.body.revoked };
   });
+  try { require('./contracts').invalidateContractCache(+req.params.id); } catch (_) { /* cache facultatif */ }
   res.json(out);
 }));
 

@@ -264,13 +264,24 @@
 
   async function dash() {
     const [a, b] = range(P), [pa, pb] = prevRange(a, b);
-    const [d, dp, ovRaw, dailyRaw, jour] = await Promise.all([
-      G(`/dashboard?from=${a}&to=${b}`),
-      G(`/dashboard?from=${pa}&to=${pb}`).catch(() => null),
-      G(`/dashboard/overview?from=${a}&to=${b}&pfrom=${pa}&pto=${pb}${(a === b && a === isoDay(new Date())) ? '&recent=all' : ''}`).catch(() => null),
-      G(`/dashboard/daily?from=${a}&to=${b}`).catch(() => []),
-      G('/dashboard/jour').catch(() => null)
-    ]);
+    // Audit performance (phase 3) : un seul appel consolidé (cache 20 s côté serveur),
+    // avec repli sur les 5 appels d'origine si l'endpoint n'est pas disponible.
+    let d, dp, ovRaw, dailyRaw, jour;
+    try {
+      const bs = await G(`/dashboard/bootstrap?from=${a}&to=${b}&pfrom=${pa}&pto=${pb}${(a === b && a === isoDay(new Date())) ? '&recent=all' : ''}`);
+      if (bs && bs.dashboard) {
+        d = bs.dashboard; dp = bs.previous; ovRaw = bs.overview; dailyRaw = bs.daily; jour = bs.jour;
+      }
+    } catch (_) { /* repli ci-dessous */ }
+    if (!d) {
+      [d, dp, ovRaw, dailyRaw, jour] = await Promise.all([
+        G(`/dashboard?from=${a}&to=${b}`),
+        G(`/dashboard?from=${pa}&to=${pb}`).catch(() => null),
+        G(`/dashboard/overview?from=${a}&to=${b}&pfrom=${pa}&pto=${pb}${(a === b && a === isoDay(new Date())) ? '&recent=all' : ''}`).catch(() => null),
+        G(`/dashboard/daily?from=${a}&to=${b}`).catch(() => []),
+        G('/dashboard/jour').catch(() => null)
+      ]);
+    }
     const ov = ovRaw || { tanks: [], recent_sales: [], tx_count: d.sales_count, prev_tx_count: null };
     const daily = Array.isArray(dailyRaw) ? dailyRaw : [];
     const dFirst = daily.length ? daily[0].day : a, dLast = daily.length ? daily[daily.length - 1].day : b;

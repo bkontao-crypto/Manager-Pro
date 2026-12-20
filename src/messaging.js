@@ -376,7 +376,8 @@ r.get('/messaging/unread', wrap(async (req, res) => {
     // Le Superadmin ne reçoit ici que les conversations de support dont il est membre.
     tenantFilter = 'AND COALESCE(c.is_support, FALSE) = TRUE';
   } else {
-    const clientId = await clientIdOf(req.user.id);
+    // Audit performance (phase 2) : client_id déjà résolu par auth (req.user.client_id).
+    const clientId = req.user.client_id !== undefined ? req.user.client_id : await clientIdOf(req.user.id);
     params.push(clientId);
     tenantFilter = 'AND c.client_id = $2';
   }
