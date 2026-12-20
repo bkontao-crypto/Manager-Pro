@@ -72,7 +72,7 @@ const BUNDLES = [
     '/ext-help.js', '/ext-sidebar-pub.js', '/ext-about.js', '/ext-aide-demo.js',
     '/ext-calc.js', '/ext-offline-sales.js', '/ext-offline-close.js', '/qr-decoder.js',
     '/ext-qr-scan.js', '/ext-quart-view.js', '/ext-pompiste-home.js',
-    '/pwa.js'
+    '/pwa.js', '/ext-vitals.js'
   ]]
 ];
 

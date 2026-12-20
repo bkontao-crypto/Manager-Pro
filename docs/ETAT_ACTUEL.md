@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-20 : performance, phases 0 (instrumentation : `X-Response-Time`, `Server-Timing`, journal `[perf]`, Web Vitals) et 5 (route groupée `GET /me/preferences`), sur la branche `perf/phases-0-5-6` depuis `main` `aab2748`. Détail, preuves et limites : `Dossier CHANGELOG/PERF_PHASES_0_5_6_2026-12-20.md`. Testé sur PostgreSQL 16 local : `npm test` 9/10 (échecs `ui.js` connus), tests statiques OK ; navigateur et production non essayés. **Décisions attendues du propriétaire** : (1) sortir `migrate` du démarrage (le `Dockerfile` le lance encore) ; (2) `bcrypt` natif ; (3) migration de suppression de 17 index redondants ; (4) découpage du frontend par étapes. **Prochaine tâche** : après validation, déployer, lire `[perf-summary]` / `[vitals]` dans les journaux, puis traiter les décisions ci-dessus une par une.
+
 > Ajout 2026-12-19 : suppression définitive d'un compte client par le Super Admin, pour libérer du stockage (`Dossier CHANGELOG/SUPPRESSION_DEFINITIVE_CLIENT_2026-12-19.md`), migration 128, drapeau `CLIENT_DELETE_ENABLED` (désactivé par défaut). Testé sur PostgreSQL 16 local (`test/client-permanent-delete.js`) ; interface non vue dans un navigateur ; non essayé en production.
 
 > Ajout 2026-12-09 : écran « Mes alertes » simplifié (`Dossier CHANGELOG/ALERTES_ECRAN_SIMPLIFIE_2026-12-09.md`), branche `alertes-ecran-simplifie` ; à essayer avec un compte réel avant fusion.
