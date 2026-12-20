@@ -83,6 +83,21 @@ async function canPersonalizeForUser(req) {
   return !!(req.user && req.user.id && req.user.active !== false);
 }
 
+// Phase 5 (audit performance) : thème, couleurs du menu et animations en UNE requête (avant : 3 appels au démarrage).
+// Mêmes formes de valeurs que les trois routes unitaires, qui restent disponibles (compatibilité).
+priv.get('/me/preferences', wrap(async (req, res) => {
+  const allowed = await canPersonalizeForUser(req);
+  const { rows } = await pool.query("SELECT key, value FROM user_preferences WHERE user_id=$1 AND key IN ('theme','nav_colors','motion')", [req.user.id]).catch(swallow('auth:prefs', { rows: [] }));
+  const by = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  const nav = require('./nav_colors').navColorsSchema.safeParse(by.nav_colors || {});
+  res.json({
+    allowed,
+    theme: by.theme || { mode: 'light', primary: '#0a6b5c', secondary: '#647184' },
+    nav_colors: nav.success ? nav.data : { sidebar: null, header: null },
+    motion: by.motion?.mode || 'subtle'
+  });
+}));
+
 priv.get('/me/preferences/theme', wrap(async (req, res) => {
   const allowed = await canPersonalizeForUser(req);
   const { rows: [x] } = await pool.query("SELECT value FROM user_preferences WHERE user_id=$1 AND key='theme'", [req.user.id]).catch(swallow('auth:72', { rows: [] }));

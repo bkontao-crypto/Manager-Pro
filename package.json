@@ -54,6 +54,7 @@
     "build": "node scripts/build-bundle.js && node scripts/build-assets.js && node scripts/build-sw.js",
     "test:assets": "node scripts/build-assets.js --check && node scripts/build-bundle.js --check && node scripts/build-sw.js --check",
     "test:performance-budget": "node test/performance-budget-static.js",
+    "test:perf-phase0-5": "node test/perf-phase0-5-static.js",
     "test:responsive-v3-module": "node test/responsive-v3-module-static.js",
     "test:i18n-module": "node test/i18n-module-static.js",
     "test:i18n-shell": "node test/ext-shell-i18n-static.js",

@@ -21,6 +21,8 @@ const pool = new Pool({
   application_name: process.env.PG_APP_NAME || 'manager-pro'
 });
 pool.on('error', e => console.error('[pg pool] erreur de connexion inactive :', e && e.message));
+// Phase 0 (audit performance) : comptage des requêtes SQL par requête HTTP (désactivable : PERF_METRICS=0).
+require('./metrics').instrumentPool(pool);
 const fl = n => Math.round((+n || 0) * 100) / 100;
 const f3 = n => Math.round((+n || 0) * 1000) / 1000;
 

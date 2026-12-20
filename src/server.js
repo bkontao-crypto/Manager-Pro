@@ -65,6 +65,12 @@ const jsonSmall = express.json({ limit: process.env.JSON_BODY_LIMIT_DEFAULT || '
 const jsonBig = express.json({ limit: '16mb' });   // JSON/base64 : imports et pièces jointes (limite fichier 10 Mo côté route)
 app.use((req, res, next) => (BIG_BODY.test(req.path) ? jsonBig : jsonSmall)(req, res, next));
 app.use(require('./phone').phoneMiddleware);   // téléphones : format international (+223 par défaut)
+// Phase 0 (audit performance) : en-têtes X-Response-Time / Server-Timing, compteur SQL, journal des requêtes lentes.
+// Monté APRÈS la lecture du corps : le contexte de comptage doit envelopper les routes, pas le flux entrant.
+const metrics = require('./metrics');
+metrics.startSummary();
+app.use('/api', metrics.middleware);
+app.post('/api/metrics/vitals', metrics.vitalsHandler);   // Web Vitals du navigateur : public, journal seulement
 
 // Compression gzip des fichiers texte statiques (décision 2026-11-21) : module Node natif, sans dépendance.
 const staticGzip = require('./static_gzip');
@@ -127,7 +133,7 @@ app.use('/api', auth);              // tout ce qui suit exige un jeton valide
 app.use('/api', require('./docs').generatorMiddleware);   // « Généré par : identifiant » sur tous les PDF produits pendant la requête
 if (envInt('RATE_LIMIT_USER_MAX', 600) > 0) {   // D2 : plafond par utilisateur connecté (défaut 400/minute)
   app.use('/api', rateLimit({ windowMs: 60 * 1000, max: envInt('RATE_LIMIT_USER_MAX', 600), standardHeaders: true, legacyHeaders: false, message: limitMsg,
-    skip: req => /^\/(messaging\/stream|health)/.test(req.path) || (req.method === 'GET' && /^\/me\/preferences\//.test(req.path)),
+    skip: req => /^\/(messaging\/stream|health)/.test(req.path) || (req.method === 'GET' && /^\/me\/preferences(\/|$)/.test(req.path)),
     handler: (req, res, _next, opts) => { logRateLimit('user', req.user && req.user.id ? req.user.id : req.ip, req); res.status(opts.statusCode).json(limitMsg); },
     keyGenerator: (req) => (req.user && req.user.id ? 'u:' + req.user.id : 'ip:' + req.ip) }));
 }

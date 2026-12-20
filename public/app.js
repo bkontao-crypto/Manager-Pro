@@ -1193,7 +1193,15 @@ async function boot() {
   if (!ME.is_global && ME.stations && ME.stations.length) {
     // Même règle de choix de station que plus bas (SID d'un autre compte jamais conservé), appliquée plus tôt pour pouvoir lancer les lectures en parallèle.
     if (!SID || !ME.stations.find(s => s.id == SID)) SID = ME.stations[0].id;
-    prefetchBoot(['/me/license/status-message', '/appearance', '/me/preferences/theme', '/me/preferences/nav-colors', '/me/preferences/motion']);
+    prefetchBoot(['/me/license/status-message', '/appearance']);
+    // Phase 5 : préférences personnelles en un seul appel ; les consommateurs existants continuent de lire les trois routes unitaires.
+    if (window.__pre) {
+      const prefsPr = api('GET', '/me/preferences'); prefsPr.catch(() => {});
+      window.__pre['/me/preferences/theme'] = prefsPr.then(r => ({ allowed: r.allowed, theme: r.theme }));
+      window.__pre['/me/preferences/nav-colors'] = prefsPr.then(r => ({ nav_colors: r.nav_colors }));
+      window.__pre['/me/preferences/motion'] = prefsPr.then(r => ({ motion: r.motion }));
+      ['theme', 'nav-colors', 'motion'].forEach(k => window.__pre['/me/preferences/' + k].catch(() => {}));
+    }
   }
   if (!ME.is_global && typeof window.showExpiredSubscriptionScreen === 'function') {
     const blockedByExpiredLicense = await window.showExpiredSubscriptionScreen();
