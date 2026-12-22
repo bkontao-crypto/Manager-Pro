@@ -884,7 +884,7 @@ async function vPompes() {
     + '<p style="color:var(--m)">Chaque compteur est lié au produit de votre choix. Utilisez « Corriger index » pour rectifier une erreur de saisie (action journalisée dans l\'audit).</p>';
 }
 async function fuelOpts() { return (await G('/products')).filter(p => p.category == 'CARBURANT').map(p => [p.id, p.name]); }
-async function addPump() { const fo = await fuelOpts(); form('Nouvelle pompe', [['number', 'Numéro', 'number'], ['name', 'Nom'], ['location', 'Emplacement'], ['p1', 'Compteur 1 → produit', 's', fo], ['p2', 'Compteur 2 → produit', 's', [['', 'Aucun (1 compteur)'], ...fo]]], {}, async d => { const counters = [{ counter_number: 1, product_id: +d.p1 }]; if (d.p2) counters.push({ counter_number: 2, product_id: +d.p2 }); await Po('/pumps', { number: d.number, name: d.name, location: d.location, counters }); closeM(); go('pompes'); }); }
+async function addPump() { const fo = await fuelOpts(); form('Nouvelle pompe', [['number', 'Numéro', 'number'], ['name', 'Nom'], ['location', 'Emplacement'], ['p1', 'Compteur 1 → produit', 's', fo], ['i1', 'Compteur 1 → index initial', 'number'], ['p2', 'Compteur 2 → produit', 's', [['', 'Aucun (1 compteur)'], ...fo]], ['i2', 'Compteur 2 → index initial', 'number']], { i1: 0, i2: 0 }, async d => { if (d.i1 < 0 || (d.p2 && d.i2 < 0)) throw new Error('L\'index initial ne peut pas être négatif'); const counters = [{ counter_number: 1, product_id: +d.p1, current_index: d.i1 }]; if (d.p2) counters.push({ counter_number: 2, product_id: +d.p2, current_index: d.i2 }); await Po('/pumps', { number: d.number, name: d.name, location: d.location, counters }); closeM(); go('pompes'); }); }
 async function editPump(id) {
   const p = PU.find(x => x.id == id), fo = await fuelOpts();
   const c1 = (p.counters || []).find(c => c.counter_number == 1), c2 = (p.counters || []).find(c => c.counter_number == 2);
@@ -892,12 +892,14 @@ async function editPump(id) {
     ['status', 'Statut', 's', [['active', 'Actif'], ['inactive', 'Inactif'], ['maintenance', 'En maintenance']]],
     ['p1', 'Compteur 1 → produit', 's', fo],
     ['p2', 'Compteur 2 → produit', 's', c2 ? fo : [['', 'Aucun (1 compteur)'], ...fo]],
+    ...(c2 ? [] : [['i2', 'Compteur 2 → index initial (si ajouté)', 'number']]),
     ['reason', 'Motif de la modification (facultatif)']];
-  const v = { number: p.number, name: p.name, location: p.location || '', status: p.status, p1: c1 ? c1.product_id : '', p2: c2 ? c2.product_id : '', reason: '' };
+  const v = { number: p.number, name: p.name, location: p.location || '', status: p.status, p1: c1 ? c1.product_id : '', p2: c2 ? c2.product_id : '', i2: 0, reason: '' };
   form('Modifier la pompe ' + esc(p.name), fs, v, async d => {
     const counters = [];
     if (d.p1 && (!c1 || +d.p1 !== Number(c1.product_id))) counters.push({ counter_number: 1, product_id: +d.p1 });
-    if (d.p2 && (!c2 || +d.p2 !== Number(c2.product_id))) counters.push({ counter_number: 2, product_id: +d.p2 });
+    if (d.p2 && !c2 && d.i2 < 0) throw new Error('L\'index initial ne peut pas être négatif');
+    if (d.p2 && (!c2 || +d.p2 !== Number(c2.product_id))) counters.push({ counter_number: 2, product_id: +d.p2, ...(c2 ? {} : { current_index: d.i2 }) });
     await api('PATCH', '/pumps/' + id, { number: d.number, name: d.name, location: d.location, status: d.status, counters, reason: d.reason || undefined });
     closeM(); toast('Pompe modifiée', 'success'); go('pompes');
   });

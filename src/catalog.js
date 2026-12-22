@@ -178,7 +178,7 @@ r.patch('/pumps/:pumpId', need('settings.edit'), body(z.object({
   name: z.string().trim().min(1).optional(),
   location: z.string().trim().optional(),
   status: z.enum(['active', 'inactive', 'maintenance']).optional(),
-  counters: z.array(z.object({ counter_number: z.number().int().positive(), product_id: z.number().int() })).optional(),
+  counters: z.array(z.object({ counter_number: z.number().int().positive(), product_id: z.number().int(), current_index: z.number().min(0).optional() })).optional(),
   reason: z.string().trim().max(500).optional(),
 })), wrap(async (req, res) => {
   const b = req.body;
@@ -205,8 +205,8 @@ r.patch('/pumps/:pumpId', need('settings.edit'), body(z.object({
       const { rows: [np] } = await c.query('SELECT id, name FROM products WHERE id = $1 AND station_id = $2', [k.product_id, req.sid]);
       if (!np) throw new HttpError(400, 'Produit inconnu pour le compteur ' + k.counter_number);
       if (!cur || cur.product_id !== np.id) await assertFuelProduct(c, np.id, req.sid, k.counter_number);
-      if (!cur) {   // ajout d'un compteur (ex. 2e compteur), index de départ 0
-        const { rows: [nc] } = await c.query('INSERT INTO pump_counters(pump_id, counter_number, product_id, current_index) VALUES ($1,$2,$3,0) RETURNING id', [old.id, k.counter_number, np.id]);
+      if (!cur) {   // ajout d'un compteur (ex. 2e compteur), avec son index initial (0 par défaut)
+        const { rows: [nc] } = await c.query('INSERT INTO pump_counters(pump_id, counter_number, product_id, current_index) VALUES ($1,$2,$3,$4) RETURNING id', [old.id, k.counter_number, np.id, k.current_index ?? 0]);
         await c.query('INSERT INTO pump_counter_history(counter_id, product_id, changed_by) VALUES ($1,$2,$3)', [nc.id, np.id, req.user.id]);
         ca['compteur_' + k.counter_number] = np.name; cb['compteur_' + k.counter_number] = null;
       } else if (Number(cur.product_id) !== Number(np.id)) {
