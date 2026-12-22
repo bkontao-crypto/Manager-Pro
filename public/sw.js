@@ -3,7 +3,7 @@
  * - /api/** → network-only (jamais de cache : auth JWT, données métier)
  * - Navigation HTML → network-first, fallback cache index si offline total
  */
-const CACHE = 'smp-static-b97c4cbae0f';
+const CACHE = 'smp-static-bb8fd4e562a';
 
 /* PRECACHE:BEGIN (généré par scripts/build-sw.js — ne pas modifier à la main) */
 const PRECACHE = [
@@ -11,7 +11,7 @@ const PRECACHE = [
   '/boot-1.js?v=c61952ca10',
   '/boot-2.js?v=277386e0ee',
   '/boot-3.js?v=d89d6a1ed9',
-  '/bundle-app.js?v=98d86c8218',
+  '/bundle-app.js?v=8ee9b82898',
   '/bundle-core.js?v=bd14dc6858',
   '/bundle-ui.css?v=43a895f78e',
   '/ext-time24.js?v=8f973e65fd',

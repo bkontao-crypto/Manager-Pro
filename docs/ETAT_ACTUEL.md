@@ -9,7 +9,7 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-22 (3) : manuel du 20/12/2026 (203 pages) et liens d’aide rebranchés, branche `manuel-v1-11-31`, non fusionnée (`Dossier CHANGELOG/MANUEL_V1_11_31_LIENS_AIDE_2026-12-22.md`). Version téléphone attendue. **Prochaine tâche** : contrôle par le propriétaire, puis fusion.
+> Ajout 2026-12-22 (3) : manuel du 20/12/2026 (203 pages) et liens d’aide rebranchés, branche `manuel-v1-11-31`, non fusionnée (`Dossier CHANGELOG/MANUEL_V1_11_31_LIENS_AIDE_2026-12-22.md`). Version téléphone ajoutée. **Prochaine tâche** : contrôle par le propriétaire, puis fusion.
 
 > Ajout 2026-12-22 (2) : la banderole d’en-tête a sur toutes les pages la taille de celle de l’Accueil (`public/ext-banner.css`), branche `banderole-meme-taille`, non fusionnée. Mesuré en navigateur à 1366, 820 et 390 px. La fiche client et les droits en français sont fusionnés dans `main` (PR #51). **Prochaine tâche** : contrôle par le propriétaire, puis fusion.
 
