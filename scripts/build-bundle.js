@@ -44,7 +44,7 @@ const BUNDLES = [
   ['core', ['/app.js', '/ext-core.js', '/ext-fin.js']],
   // Le reste de l'interface, dans l'ordre exact de index.html.
   ['app', [
-    '/ext-hr-v2.js', '/ext-sectioned-form.js', '/ext-contracts.js', '/ext-roles.js',
+    '/droits-labels.js', '/ext-hr-v2.js', '/ext-sectioned-form.js', '/ext-contracts.js', '/ext-roles.js',
     '/ext-ops.js', '/ext-p3.js', '/ext-finance-p4.js', '/ext-p5.js',
     '/ext-p6.js', '/ext-p7.js', '/ext-p8.js', '/ext-p9.js', '/ext-p10.js',
     '/ext-p11.js', '/ext-p12.js', '/ext-premium.js', '/ext-improvements.js',

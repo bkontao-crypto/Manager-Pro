@@ -16,3 +16,9 @@ Branche `fiche-client-nouvelle-presentation` (non fusionnée dans `main`).
 - Navigateur (1472 et 390 px), Super Admin : pas de débordement ni d'erreur JavaScript.
 - Compte client : 403 sur la liste des comptes et sur le logo.
 - Non vérifié : site en production, mode sombre, Android.
+
+## Droits du contrat en français simple (même branche)
+- Un seul dictionnaire : `public/droits-labels.js` (codes techniques inchangés, affichage seul).
+- Utilisé par : fiche Super Admin (« Ce que le contrat permet »), colonne « Modules » des licences, export PDF de situation, page « Abonnement » de l'administrateur du compte client (nouveau bloc « Ce que votre abonnement permet »).
+- Une fonction n'est listée que si elle est activée et qu'aucun de ses codes n'est coupé.
+- Vérifié : tous les codes par défaut ont un libellé ; écrans Super Admin (1472 px) et client (390 px) ; PDF ; `npm test` 9/10 (mêmes 3 échecs `ui.js`) ; aucun nouvel échec des tests statiques. La colonne « Modules » des licences n'a pas été vue à l'écran.

@@ -5,6 +5,7 @@ const { swallow } = require('./safe');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit } = require('./core');
 const files = require('./files');
+const DroitsContrat = require('../public/droits-labels');
 
 const DEFAULT_FEATURES = {
   // Par defaut TOUT est actif (sauf fiscalite). Le Super Admin desactive explicitement.
@@ -1910,14 +1911,10 @@ r.get('/admin/clients/:id/situation.pdf', needPrincipal, wrap(async (req, res) =
   if (!users.length) doc.font('Helvetica').fontSize(9).text('Aucun utilisateur rattache.');
 
   section('5. Modules et autorisations');
-  for (const k of Object.keys(features).filter(k => k !== 'modules')) {
-    const v = features[k];
-    if (typeof v === 'boolean') line(k, v ? 'Active' : 'Desactive');
-  }
-  doc.moveDown(0.2);
-  doc.font('Helvetica-Bold').fontSize(10).text('Modules :');
-  for (const [k, v] of Object.entries(modules)) {
-    doc.font('Helvetica').fontSize(9).text('  - ' + k + ' : ' + (v ? 'active' : 'desactive'));
+  for (const g of DroitsContrat.familles(features)) {
+    doc.moveDown(0.2);
+    doc.font('Helvetica-Bold').fontSize(10).text(g.titre.replace(/’/g, "'"));
+    for (const l of g.libelles) doc.font('Helvetica').fontSize(9).text('  - ' + l.replace(/’/g, "'"));
   }
 
   section('6. Sauvegardes (preuves disponibles)');
