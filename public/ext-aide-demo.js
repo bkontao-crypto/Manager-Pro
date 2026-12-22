@@ -7,7 +7,8 @@
  *  - Seules quelques lectures de configuration sans donnée métier sont autorisées (profil, apparence, notifications…).
  *  - Réservé aux administrateurs de station ; rien n'est conservé : recharger la page quitte le mode démonstration. */
 (function () {
-  const MANUAL = '/manuel/Manuel_Utilisation_Manager_Pro.pdf?v=10';
+  const MANUAL = '/manuel/Manuel_Utilisation_Manager_Pro.pdf?v=11';
+  const MANUAL_TEL = '/manuel/Manuel_Utilisation_Manager_Pro_Telephone.pdf?v=11';
   const state = { active: false, realFetch: null, lastToast: 0 };
 
   /* ===================== Données d'exemple (station fictive) ===================== */
@@ -160,19 +161,142 @@
   setInterval(() => { if (state.active && (typeof ME === 'undefined' || !ME || typeof TK === 'undefined' || !TK)) { state.active = false; banner(); removeGuard(); } }, 2000);
 
   /* ===================== Aide : manuel, chapitres et boutons « ? » ===================== */
-  /* Pagination du manuel v9 (compte client, 77 pages) — à mettre à jour si le PDF change. */
+  /* Pagination du manuel du 20/12/2026 (logiciel 1.11.31, 203 pages, signets du PDF) — à mettre à jour si le PDF change. */
+  // [titre, page version ordinateur, page version téléphone]
   const CHAPTERS = [
-    ['Bienvenue et mode d\'emploi du guide', 3], ['Présentation de Manager Pro', 6], ['Premiers pas : installer, accéder et se connecter', 7], ['Découvrir l\'écran et ses boutons', 10], ['Le tableau de bord et ses indicateurs', 12],
-    ['Le quart de service : ouvrir et clôturer', 15], ['Les ventes : carburant et produits', 19], ['Pompes et compteurs', 23], ['Produits et stocks', 25], ['Cuves et jaugeage', 27],
-    ['Fournisseurs, achats et bons de commande', 29], ['Clients, crédit, avoirs et facturation', 32], ['Cartes flotte et facture mensuelle', 34], ['Caisse, dépenses, Mobile Money et trésorerie', 36],
-    ['Employés, ressources humaines et paie', 40], ['Alertes et notifications', 43], ['Rapports, exports et fin de journée', 45], ['Agrégats et marges : le Rapport client & marges', 49],
-    ['Comptabilité', 51], ['La Fiscalité : un assistant guidé', 52], ['La calculatrice', 53], ['Stations, carte et géolocalisation', 55], ['Le logo, l\'identité et le bandeau de la station', 57],
-    ['La clé d\'accès : comment l\'utiliser', 60], ['La signature personnalisée', 61], ['Les couleurs du menu et de l\'en-tête', 62], ['Abonnement et licence', 64],
-    ['Utiliser Manager Pro sur téléphone et hors ligne', 65], ['L\'aide intégrée et le mode démo', 67], ['Mon profil et la sécurité des comptes', 68],
-    ['Routine quotidienne et bonnes pratiques', 70], ['Problèmes fréquents et solutions', 71], ['Glossaire : les mots du site expliqués', 73], ['Compléments de novembre 2026 (raccourcis, ouverture de quart, identifiant…)', 76]
+    ['1. Présentation de Station Manager Pro', 5, 7],
+    ['2. Rôles, permissions et accès', 6, 9],
+    ['3. Se connecter et premiers pas', 7, 11],
+    ['4. Naviguer dans l\'application', 9, 14],
+    ['5. Tableau de bord', 10, 17],
+    ['5.1 Pilotage direction', 10, 17],
+    ['5.2 Tableau de bord', 12, 22],
+    ['5.3 Mon tableau de bord', 13, 27],
+    ['5.4 Vue consolidée', 15, 32],
+    ['5.5 Vue par station', 17, 37],
+    ['5.6 Fin de journée', 18, 42],
+    ['6. Exploitation', 21, 47],
+    ['6.1 Ventes', 21, 47],
+    ['6.2 Facturation', 23, 52],
+    ['6.3 Prix du jour', 25, 57],
+    ['6.4 Caisse et dépenses', 26, 61],
+    ['6.5 Jour J', 28, 66],
+    ['6.6 Quarts de service', 30, 70],
+    ['6.7 Pompes et compteurs', 32, 75],
+    ['6.8 Cuves et jaugeage', 33, 80],
+    ['6.9 Historique des compteurs', 35, 85],
+    ['6.10 Gestion des QR Codes', 37, 89],
+    ['6.11 Produits et stock', 39, 94],
+    ['6.12 Gestion des stocks', 41, 99],
+    ['6.13 Prévision de rupture', 43, 104],
+    ['6.14 Transferts de stock', 44, 108],
+    ['6.15 Bon de commande', 46, 112],
+    ['6.16 Risque des quarts', 48, 117],
+    ['6.17 Clôture période', 49, 121],
+    ['6.18 Alertes', 51, 126],
+    ['6.19 Rapprochement', 53, 131],
+    ['7. Gestion commerciale', 55, 136],
+    ['7.1 Clients', 55, 136],
+    ['7.2 Cartes flotte', 57, 141],
+    ['7.3 Fidélité', 59, 146],
+    ['7.4 Espace client', 60, 150],
+    ['7.5 Fournisseurs et achats', 62, 154],
+    ['7.6 Achats', 64, 159],
+    ['7.7 Vendeurs & commissions', 66, 164],
+    ['8. Ressources humaines', 68, 168],
+    ['8.1 Employés', 68, 168],
+    ['8.2 Tableau RH', 70, 173],
+    ['8.3 Gestion RH', 72, 178],
+    ['8.4 Alertes RH', 73, 183],
+    ['8.5 Rapports RH', 75, 187],
+    ['8.6 Audit RH', 77, 192],
+    ['8.7 Mon espace RH', 78, 197],
+    ['8.8 Présences', 80, 201],
+    ['8.9 Congés', 81, 205],
+    ['8.10 Heures sup.', 83, 210],
+    ['8.11 Planning', 84, 214],
+    ['8.12 Équipes', 86, 218],
+    ['8.13 Contrats', 87, 223],
+    ['8.14 Documents RH', 89, 227],
+    ['8.15 Compétences', 90, 231],
+    ['8.16 Formations', 92, 236],
+    ['8.17 Évaluations', 93, 240],
+    ['8.18 Sanctions & récompenses', 95, 245],
+    ['8.19 Contrôle paie', 97, 250],
+    ['8.20 Périodes paie', 98, 254],
+    ['8.21 Règles de paie', 100, 259],
+    ['8.22 Déclarations', 101, 264],
+    ['8.23 Activation paie', 103, 268],
+    ['9. Finance & rapports', 105, 273],
+    ['9.1 Trésorerie', 105, 273],
+    ['9.2 Créances & dettes', 107, 278],
+    ['9.3 Commissions Mobile Money', 109, 283],
+    ['9.4 Journal finance', 111, 288],
+    ['9.5 Rapport client & marges', 113, 293],
+    ['9.6 Rapports financiers', 115, 298],
+    ['9.7 Contrôles financiers', 117, 303],
+    ['9.8 Rapports', 118, 308],
+    ['9.9 Exports', 120, 312],
+    ['9.10 Archivage mensuel', 122, 317],
+    ['9.11 Imports Excel', 123, 321],
+    ['10. Comptabilité', 126, 326],
+    ['10.1 Comptabilité', 126, 326],
+    ['11. La Fiscalité', 128, 331],
+    ['11.1 Fiscalité', 128, 331],
+    ['11.2 Fiscalité · Profil', 130, 336],
+    ['11.3 Estimation fiscale', 131, 340],
+    ['11.4 Fiscalité · Modules', 133, 345],
+    ['11.5 Fiscalité · Périodes', 135, 350],
+    ['11.6 Fiscalité · Dashboard', 137, 355],
+    ['11.7 Fiscalité · Échéances', 139, 360],
+    ['11.8 Fiscalité · Pièces', 141, 365],
+    ['11.9 Fiscalité · Journal', 143, 370],
+    ['11.10 Fiscalité · Règles', 145, 375],
+    ['11.11 Fiscalité · Complétude', 147, 380],
+    ['11.12 Fiscalité · Activité', 148, 384],
+    ['11.13 Fiscalité · Année', 150, 389],
+    ['11.14 Fiscalité · Stockage', 152, 394],
+    ['12. Messagerie', 154, 399],
+    ['12.1 Messagerie', 154, 399],
+    ['13. Administration', 156, 404],
+    ['13.1 Utilisateurs', 156, 404],
+    ['13.2 Rôles de mon équipe', 157, 408],
+    ['13.3 Diffusion de messages', 159, 413],
+    ['13.4 Paramètres station', 161, 417],
+    ['13.5 Config. Dashboard', 162, 421],
+    ['13.6 Modules RH', 164, 425],
+    ['13.7 Licence & modules', 166, 430],
+    ['13.8 Mes stations', 167, 434],
+    ['13.9 Carte des stations', 169, 439],
+    ['13.10 Journal d\'audit', 171, 443],
+    ['13.11 Audit filtré', 172, 448],
+    ['14. Mon profil & aide', 174, 452],
+    ['14.1 Mon profil', 174, 452],
+    ['14.2 Premiers pas', 176, 457],
+    ['14.3 Manuel & aide', 178, 462],
+    ['14.4 Besoin d\'aide', 179, 467],
+    ['15. Autres écrans', 181, 471],
+    ['15.1 Abonnement', 181, 471],
+    ['15.2 Synthèse hebdo', 183, 476],
+    ['15.3 Justificatifs', 184, 480],
+    ['15.4 File hors-ligne', 186, 484],
+    ['15.5 À venir', 187, 488],
+    ['15.6 Config. alertes', 189, 492],
+    ['15.7 Règles notification', 190, 497],
+    ['15.8 Santé alertes auto', 192, 502],
+    ['15.9 A propos de Manager PRO', 194, 507],
+    ['Annexe A — Matrice écrans × rôles', 196, 511],
+    ['Annexe B — Permissions de chaque rôle', 198, 514],
+    ['Annexe C — Glossaire', 199, 516],
+    ['Annexe D — Dépannage général', 200, 518],
+    ['Annexe E — Index des fonctionnalités', 201, 519],
+    ['Annexe F — Contact et assistance', 203, 522]
   ];
-  const HELP = { quart: 15, clot: 17, ventes: 19, pompes: 23, prod: 25, stock: 25, cuves: 27, four: 29, cli: 32, flotte: 34, caisse: 36, treso: 37, mmcomm: 38, emp: 40, alert: 43, alertcfg: 43, notifrules: 43, rapports: 45, eod: 46, profit: 49, compta: 51, fiscalhub: 52, calc: 53, stations: 55, carte: 55, onboard: 7, aide: 67, teamroles: 5, roles: 5, dash: 12, offlineq: 65, moi: 68, licence: 64, factures: 32, bcommande: 30, achats: 29, vendeurs: 32, dettes: 36, jour: 15, histcompteurs: 23, reconcile: 47, ctrlfin: 36, exports: 45, archive: 45, imports: 45, param: 62, settings_hub: 62, rhdash: 40, rh: 40, rhatt: 40, rhleaves: 40, rhctl: 40, fiscal: 52, fiscalest: 52, fiscaldash: 52, msg: 68, audit: 71, fidelite: 32 };
-  const manualUrl = page => MANUAL + (page ? '#page=' + page : '');
+  const HELP = { quart: 30, clot: 30, ventes: 21, pompes: 32, prod: 39, stock: 41, cuves: 33, four: 62, cli: 55, flotte: 57, caisse: 26, treso: 105, mmcomm: 109, emp: 68, alert: 51, alertcfg: 189, notifrules: 190, alerthealth: 192, rapports: 118, eod: 18, profit: 113, compta: 126, fiscalhub: 128, fiscal: 130, fiscal2: 133, fiscal3: 135, fiscalest: 131, fiscaldash: 137, fiscaldl: 139, fiscalcheck: 141, fiscalaudit: 143, fiscalrulesview: 145, fiscalscore: 147, fiscalactivity: 148, fiscalyear: 150, fiscalstorage: 152, stations: 167, carte: 169, onboard: 176, aide: 178, besoin_aide: 179, teamroles: 157, roles: 6, dash: 12, direction: 10, moidash: 13, consolidee: 15, parstation: 17, offlineq: 186, moi: 174, licence: 166, subscription: 181, factures: 23, prixjour: 25, jour: 28, bcommande: 46, achats: 64, vendeurs: 66, dettes: 107, histcompteurs: 35, qrcodes: 37, previsions: 43, transferts: 44, risque: 48, periodlock: 49, reconcile: 53, fidelite: 59, espaceclient: 60, ctrlfin: 117, fin: 115, finevents: 111, exports: 120, archive: 122, imports: 123, param: 156, msgroles: 159, settings_hub: 161, dashcfg: 162, rhsettings: 164, audit: 171, auditx: 172, synthese: 183, justificatifs: 184, avenir: 187, apropos: 194, msg: 154, rhdash: 70, rh: 72, rhalerts: 73, rhr: 75, audrh: 77, rhme: 78, rhatt: 80, rhleaves: 81, rhot: 83, rhsched: 84, rhteams: 86, rhcontracts: 87, rhdocs: 89, rhskills: 90, rhtrain: 92, rheval: 93, rhdisc: 95, rhctl: 97, rhperiods: 98, rhrules: 100, declarations: 101, act: 103 };
+  // Les pages demandées (HELP, MODAL_HELP) sont celles de la version ordinateur ; sur téléphone elles sont converties.
+  const isPhone = () => Math.min(window.innerWidth, window.screen.width, window.screen.height) <= 600;
+  const pageFor = (page, phone) => { const c = phone && CHAPTERS.find(x => x[1] === page); return c ? c[2] : page; };
+  const manualUrl = (page, phone = isPhone()) => (phone ? MANUAL_TEL : MANUAL) + (page ? '#page=' + pageFor(page, phone) : '');
   window.openManual = page => window.open(manualUrl(page), '_blank', 'noopener');
 
   function helpButton(k) {
@@ -186,7 +310,7 @@
       ttl.after(b);
     }
     b.hidden = false; b.dataset.page = String(page);
-    b.title = 'Aide : chapitre correspondant du manuel (page ' + page + ')';
+    b.title = 'Aide : chapitre correspondant du manuel (page ' + pageFor(page, isPhone()) + ')';
     b.onclick = () => openManual(page);
   }
   if (typeof window.go === 'function') {
@@ -194,7 +318,7 @@
     window.go = async function (k, a) { const r = await prevGo.call(this, k, a); try { helpButton(k); } catch (_) { /* aide facultative */ } return r; };
   }
   // « ? » dans les fenêtres difficiles (ouverture de quart, vente de carburant, correction d'index, commande)
-  const MODAL_HELP = [[/Ouverture de quart/i, 16], [/Vente (de|d.un) carburant|vente carburant/i, 19], [/Corriger index/i, 23], [/Nouvelle commande|Commande fournisseur|Achat/i, 30], [/Clôture/i, 17], [/Dépense/i, 36], [/Nouveau client|Client/i, 32]];
+  const MODAL_HELP = [[/Ouverture de quart/i, 30], [/Vente (de|d.un) carburant|vente carburant/i, 21], [/Corriger index/i, 32], [/Nouvelle commande|Commande fournisseur|Achat/i, 46], [/Clôture/i, 30], [/Dépense/i, 26], [/Nouveau client|Client/i, 55]];
   function decorateModal() {
     const m = document.getElementById('m'); if (!m || m.querySelector('.help-q')) return;
     const h = m.querySelector('h3, h2'); if (!h) return;
@@ -209,7 +333,8 @@
 
   /* ===================== Page « Manuel d'utilisation & aide » (menu Mon profil & aide) ===================== */
   async function vAide() {
-    const rows = CHAPTERS.map(([t, pg]) => `<tr><td>${esc(t)}</td><td>page ${pg}</td><td><button class="b2" onclick="openManual(${pg})">Ouvrir</button></td></tr>`).join('');
+    const phone = isPhone();
+    const rows = CHAPTERS.map(([t, pg, tel]) => `<tr><td>${esc(t)}</td><td>page ${phone ? tel : pg}</td><td><button class="b2" onclick="openManual(${pg})">Ouvrir</button></td></tr>`).join('');
     const demoCard = isAdmin() ? `<div class="card" style="text-align:left;margin-top:14px">
         <h3 style="margin-top:0">🧪 Mode démonstration</h3>
         <p style="color:var(--m);font-size:13px">Pour former un nouvel employé <b>sans toucher aux vraies données</b> : une station fictive (« Badialan 3 ») avec pompes, produits, clients, fournisseurs et employés d'exemple.
@@ -219,7 +344,8 @@
     return `<h2 style="margin-top:0">Manuel d'utilisation & aide</h2>
       <div class="card" style="text-align:left">
         <p style="margin-top:0">Le guide complet de Manager Pro, en français simple, avec des images de l'écran.</p>
-        <a class="btn" href="${MANUAL}" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;border-radius:10px;background:var(--p);color:var(--on-p);text-decoration:none;font-weight:600">📘 Ouvrir le manuel d'utilisation (PDF)</a>
+        <a class="btn" href="${phone ? MANUAL_TEL : MANUAL}" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;border-radius:10px;background:var(--p);color:var(--on-p);text-decoration:none;font-weight:600">📘 Ouvrir le manuel d'utilisation (PDF)</a>
+        <p style="font-size:13px"><a href="${phone ? MANUAL : MANUAL_TEL}" target="_blank" rel="noopener">Ouvrir la version ${phone ? 'ordinateur' : 'téléphone'}</a></p>
         <p style="color:var(--m);font-size:13px">Astuce : le bouton « ? » en haut de certaines pages (Quarts, Clôture, Ventes, Pompes, Achats…) ouvre directement le bon chapitre.</p>
       </div>
       <h3 style="margin:18px 0 8px">Aller directement à un chapitre</h3>
