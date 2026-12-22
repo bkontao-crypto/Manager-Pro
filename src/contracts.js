@@ -4,6 +4,7 @@ const express = require('express');
 const { swallow } = require('./safe');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit } = require('./core');
+const files = require('./files');
 
 const DEFAULT_FEATURES = {
   // Par defaut TOUT est actif (sauf fiscalite). Le Super Admin desactive explicitement.
@@ -440,9 +441,11 @@ r.get('/admin/clients', needPrincipal, wrap(async (req, res) => {
             ct.contract_type, ct.status AS contract_status, ct.max_stations, ct.max_users,
             ct.can_create_station, ct.can_manage_users, ct.start_date, ct.end_date,
             ct.starts_at, ct.expires_at, ct.is_indefinite, ct.duration_value, ct.duration_unit,
-            ct.features,
+            ct.features, c.created_at,
             (SELECT COUNT(*)::int FROM stations s WHERE s.client_id = c.id AND s.active) AS stations_count,
-            (SELECT COUNT(*)::int FROM users x WHERE x.client_id = c.id AND x.deleted_at IS NULL) AS users_count
+            (SELECT COUNT(*)::int FROM users x WHERE x.client_id = c.id AND x.deleted_at IS NULL) AS users_count,
+            (SELECT COUNT(*)::int FROM users x WHERE x.client_id = c.id AND x.deleted_at IS NULL AND x.active) AS active_users_count,
+            (SELECT COUNT(*)::int FROM stations s WHERE s.client_id = c.id AND s.active AND s.created_at >= date_trunc('month', now())) AS stations_new_month
      FROM clients c
      LEFT JOIN client_contracts ct ON ct.client_id = c.id
      LEFT JOIN users u ON u.id = c.owner_user_id
@@ -459,6 +462,18 @@ r.get('/admin/clients', needPrincipal, wrap(async (req, res) => {
       features: mergeFeatures(r.features)
     };
   }));
+}));
+
+/** Logo de la fiche client : photo de la première station active du client qui en a une (Super Admin). */
+r.get('/admin/clients/:id/logo', needPrincipal, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Identifiant client invalide');
+  const { rows: [st] } = await pool.query(
+    `SELECT photo_path FROM stations WHERE client_id = $1 AND photo_path IS NOT NULL ORDER BY active DESC, id LIMIT 1`, [id]);
+  const buf = st ? await files.read(st.photo_path) : null;
+  if (!buf) throw new HttpError(404, 'Aucune image');
+  res.set('Content-Type', await files.typeOf(st.photo_path)).set('Cache-Control', 'private, max-age=60')
+    .set('X-Content-Type-Options', 'nosniff').send(buf);
 }));
 
 /** Vue consolidée de la plateforme : clients, stations et licences, Super Admin uniquement. */

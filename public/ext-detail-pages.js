@@ -418,6 +418,52 @@
     }
   };
 
+  // Fiche « compte client » du Super Admin : en-tête, badge de licence, cartes et tableau administratif.
+  const CP_ICONS = {
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+    warn: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
+    ok: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    trend: '<path d="m3 17 6-6 4 4 8-8M15 7h6v6"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    store: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6M9 20v-6h6v6"/>',
+    users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"/>',
+    doc: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',
+    down: '<path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>',
+    chart: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
+    box: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    hist: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+    save: '<path d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
+  };
+  const cpIcon = n => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CP_ICONS[n]}</svg>`;
+  // Badge de licence : même code d'état que le serveur ; la jauge montre le temps restant sur la fenêtre d'alerte de 30 jours.
+  const CP_LIC = {
+    ACTIVE: ['ok', 'Licence à jour'], INDEFINIE: ['ok', 'Sans expiration'],
+    EXPIRANT_BIENTOT: ['bad', 'Renouvellement requis'], EXPIREE: ['bad', 'Renouvellement requis'], SUSPENDUE: ['bad', 'Accès suspendu']
+  };
+  function cpBadge(state, days) {
+    const [tone, text] = CP_LIC[state] || ['off', 'Licence à vérifier'];
+    const pct = state === 'EXPIRANT_BIENTOT' && Number.isFinite(days) ? Math.max(4, Math.min(100, Math.round(days / 30 * 100))) : (tone === 'ok' || state === 'EXPIREE' || state === 'SUSPENDUE' ? 100 : 0);
+    return `<div class="cp-lic cp-lic-${tone}">${cpIcon(tone === 'ok' ? 'ok' : 'warn')}<span>${escv(state)} • ${escv(text)}</span><span class="cp-gauge" aria-hidden="true"><i style="width:${pct}%"></i></span></div>`;
+  }
+  const cpDate = x => x ? new Date(x).toLocaleDateString('fr-FR') : '—';
+  const cpStat = (icon, label, value, sub, dot) => `<div class="cp-stat"><div class="cp-stat-top">${cpIcon(icon)}<small>${escv(label)}</small><span class="cp-dot cp-dot-${dot}">${dot === 'cal' || dot === 'clock' ? cpIcon(dot) : ''}</span></div><b>${value}</b><em>${escv(sub)}</em></div>`;
+  const cpSwitch = (pane, label, on) => `<button type="button" class="cp-row" data-detail-tab="admin-client-detail" data-pane="${pane}" title="Ouvrir le réglage"><span class="cp-sw ${on ? 'is-on' : ''}" aria-hidden="true"></span><span>${escv(label)}</span><span class="cp-state">${on ? 'Activé' : 'Désactivé'}</span></button>`;
+  async function cpLogo(id) {
+    try {
+      const r = await fetch('/api/admin/clients/' + id + '/logo', { headers: { Authorization: 'Bearer ' + TK }, cache: 'no-store' });
+      if (!r.ok) return '';
+      if (window.__clientLogoUrl) URL.revokeObjectURL(window.__clientLogoUrl);
+      return (window.__clientLogoUrl = URL.createObjectURL(await r.blob()));
+    } catch (_) { return ''; }
+  }
+  window.cpFilter = function (input) {
+    const q = input.value.trim().toLowerCase();
+    input.closest('.cp-info').querySelectorAll('tbody tr').forEach(tr => { tr.hidden = !!q && !tr.textContent.toLowerCase().includes(q); });
+  };
+
   VM.clientdetail = async function () {
     detailStyle();
     if (!(ME && ME.is_global)) return '<p class="warn">Cette interface est réservée au Super Admin.</p>';
@@ -448,7 +494,15 @@
     const enabledModules = flags.length
       ? flags.map(k => `<span class="tag">${esc(k)}</span>`).join(' ')
       : 'Aucun module déclaré';
-    const overview = `<div class="cards">${card('Statut de licence', tag)}${card('Début du contrat', esc(date(contract.starts_at || contract.start_date || c.starts_at || c.start_date)))}${card('Fin du contrat', contract.is_indefinite || c.is_indefinite ? 'Sans expiration' : esc(date(contract.expires_at || contract.end_date || c.expires_at || c.end_date)))}${card('Stations actives', esc(c.stations_count ?? '—'))}${card('Utilisateurs', esc(c.users_count ?? users.length))}</div><div class="card" style="text-align:left;margin-top:12px"><h3>Informations administratives</h3><div class="detail-grid"><p><b>Client</b><br>${esc(c.name || '—')}</p><p><b>Code</b><br>${esc(c.code || '—')}</p><p><b>Contact / responsable déclaré</b><br>${esc(c.manager_name || '—')}</p><p><b>Administrateur local (identifiant)</b><br>${esc(c.owner_login || '—')}</p><p><b>E-mail</b><br>${esc(c.contact_email || '—')}</p><p><b>Téléphone</b><br>${esc(c.contact_phone || '—')}</p><p><b>Statut organisation</b><br>${esc(c.status || '—')}</p><p><b>Type de contrat</b><br>${esc(contract.contract_type || c.contract_type || '—')}</p></div><h3>Modules déclarés</h3><div>${enabledModules}</div></div><div class="detail-actions" style="margin-top:12px"><button class="b2" onclick="downloadClientSituationPdf(${id})">Exporter PDF situation</button><button onclick="clEdit(${id})">Modifier le contrat</button><button class="b2" onclick="clRenew(${id})">Renouveler</button><button class="b2" onclick="clExtend(${id})">Prolonger</button><button class="b2" onclick="clSetExpiry(${id})">Modifier l’échéance</button><button class="b2" onclick="clApplyPack(${id})">Gérer le pack</button><button class="b2" onclick="go('clients')">Retour aux clients</button></div>`;
+    const startsAt = contract.starts_at || contract.start_date || c.starts_at || c.start_date;
+    const endsAt = contract.expires_at || contract.end_date || c.expires_at || c.end_date;
+    const indefinite = contract.is_indefinite || c.is_indefinite;
+    const days = c.days_remaining == null ? NaN : Number(c.days_remaining);
+    const left = indefinite ? 'Sans échéance' : !Number.isFinite(days) ? 'Échéance' : days > 0 ? `Expire dans ${days} jour${days > 1 ? 's' : ''}` : 'Échéance atteinte';
+    const info = [['Client', c.name], ['Code', c.code], ['Contact / responsable', c.manager_name], ['Administrateur local (identifiant)', c.owner_login], ['E-mail', c.contact_email], ['Téléphone', c.contact_phone], ['Statut organisation', c.status], ['Type de contrat', contract.contract_type || c.contract_type]];
+    const overview = `<div class="cp-stats">${cpStat('trend', 'Statut de licence', tag, left, /ACTIVE|INDEFINIE/.test(state) ? 'green' : 'red')}${cpStat('cal', 'Début du contrat', escv(cpDate(startsAt)), 'Date d’effet', 'cal')}${cpStat('cal', 'Fin du contrat', indefinite ? 'Sans expiration' : escv(cpDate(endsAt)), 'Échéance', 'clock')}${cpStat('store', 'Stations actives', escv(c.stations_count ?? '—'), '+' + (c.stations_new_month || 0) + ' ce mois', 'grey')}${cpStat('users', 'Utilisateurs actifs', escv(c.active_users_count ?? c.users_count ?? users.length), '', 'blue')}</div>
+      <div class="card cp-info"><div class="cp-info-head"><h3>${cpIcon('doc')} Informations administratives</h3><div class="cp-tools"><input type="search" placeholder="Rechercher" aria-label="Rechercher dans les informations" oninput="cpFilter(this)"><button class="b2" onclick="downloadClientSituationPdf(${id})">${cpIcon('down')} Exporter</button><button class="b2" onclick="clEdit(${id})">${cpIcon('gear')} Paramètres</button></div></div>${T(info.map(x => x[0]), [info.map(x => esc(x[1] || '—'))])}</div>
+      <div class="card" style="text-align:left;margin-top:12px"><h3>Modules déclarés</h3><div>${enabledModules}</div></div><div class="detail-actions" style="margin-top:12px"><button onclick="clEdit(${id})">Modifier le contrat</button><button class="b2" onclick="clRenew(${id})">Renouveler</button><button class="b2" onclick="clExtend(${id})">Prolonger</button><button class="b2" onclick="clSetExpiry(${id})">Modifier l’échéance</button><button class="b2" onclick="clApplyPack(${id})">Gérer le pack</button></div>`;
     const contractHtml = `<div class="card" style="text-align:left"><h3>Contrat et abonnement</h3><div class="detail-grid"><p><b>Statut</b><br>${tag}</p><p><b>Début</b><br>${esc(date(contract.starts_at || contract.start_date || c.starts_at || c.start_date))}</p><p><b>Fin</b><br>${contract.is_indefinite || c.is_indefinite ? 'Sans expiration' : esc(date(contract.expires_at || contract.end_date || c.expires_at || c.end_date))}</p><p><b>Durée</b><br>${esc([contract.duration_value || c.duration_value, contract.duration_unit || c.duration_unit].filter(Boolean).join(' ') || '—')}</p><p><b>Limite utilisateurs</b><br>${esc(contract.max_users ?? c.max_users ?? quotas.users?.max ?? '—')}</p><p><b>Limite stations</b><br>${esc(contract.max_stations ?? c.max_stations ?? quotas.stations?.max ?? '—')}</p></div><div class="detail-actions"><button onclick="clEdit(${id})">Modifier le contrat</button><button class="b2" onclick="clRenew(${id})">Renouveler</button><button class="b2" onclick="clExtend(${id})">Prolonger</button><button class="b2" onclick="clSetExpiry(${id})">Modifier l’échéance</button></div></div><h3>Historique des abonnements et licences</h3>${T(['Date','Opération','Administrateur','Note'], history.map(x => [dt(x.performed_at), esc(x.operation || x.action || '—'), esc(x.admin_login || '—'), esc(x.note || x.reason || '')]))}`;
     const usersHtml = '<p class="detail-meta">Seuls les administrateurs locaux du client sont affichés. Les autres comptes (gérant, comptable, caissier, pompiste…) sont gérés par l’administrateur local.</p>' + `<div class="detail-actions" style="margin:8px 0"><button class="b2" onclick="clientRescueAdmin(${id})">Créer un administrateur local de secours</button></div><p class="detail-meta">À utiliser si le compte administrateur local est perdu ou inutilisable : un nouveau compte est créé (aucun compte existant n’est promu).</p>` + T(['Nom','Identifiant','Rôle / fonction','Statut','Dernière connexion','Session active'], users.map(u => [`<a href="#" onclick="event.stopPropagation();go('clientuserdetail','${id}:${Number(u.id)}');return false"><strong>${esc(u.full_name || u.login)}</strong></a>`, esc(u.login), esc([u.job_title, u.role_label || u.role].filter(Boolean).join(' · ') || '—'), u.active ? '<span class="tag g">Actif</span>' : '<span class="tag x">Inactif</span>', dt(u.last_login_at) || 'Jamais', u.session_active ? '<span class="tag g">Oui</span>' : 'Non']), i => `go('clientuserdetail','${id}:${Number(users[i].id)}')`);
     const modsHtml = `<div class="card" style="text-align:left"><h3>Modules et fonctionnalités du contrat</h3><p>Cette vue reflète les fonctionnalités retournées par le contrat. Les changements doivent passer par les actions contractuelles autorisées.</p><div>${enabledModules}</div><div class="detail-actions" style="margin-top:12px"><button onclick="clEdit(${id})">Modifier les fonctionnalités du contrat</button></div></div>`;
@@ -466,8 +520,22 @@
     const dashResponse = await G('/admin/clients/' + id + '/dashboard-config').catch(() => null);
     const dashCfg = dashResponse?.config || {};
     const dashboardHtml = dashResponse ? `<div class="card" style="text-align:left"><h3>Configuration Dashboard · ${esc(c.name || 'Client')}</h3><p class="detail-meta">Ces réglages sont propres à ce client et partagés par ses stations. Modifier le client sélectionné ne modifie pas les autres comptes clients.</p><h4>Cartes KPI</h4>${clientDashChecks(id, 'cards', dashCfg.cards)}<h4>Graphiques</h4>${clientDashChecks(id, 'charts', dashCfg.charts)}<h4>Sections</h4>${clientDashChecks(id, 'sections', dashCfg.sections)}<h4>Raccourcis</h4><p class="detail-meta">Codes autorisés : ${CLIENT_DASH_SHORTCUTS.join(', ')}</p><input id="client_dash_${id}_shortcuts" class="q" style="width:100%" value="${escv((dashCfg.shortcuts || []).join(', '))}"><div class="detail-actions" style="margin-top:12px"><button onclick="saveClientDashboardConfig(${id})">Enregistrer la configuration</button><button class="b2" onclick="resetClientDashboardConfig(${id})">Réinitialiser</button></div></div>` : '<p class="warn">Impossible de charger la configuration Dashboard. Vérifiez la migration 055 et les droits Super Admin.</p>';
-    const tabsHtml = tabs('admin-client-detail', [['overview','Vue d’ensemble'],['contract','Contrat / abonnement'],['users','Utilisateurs'],['modules','Modules'],['usage','Utilisation'],['dashboard','Config Dashboard'],['history','Historique'],['maintenance','Sauvegardes / restauration'],['banner','Bandeau par défaut'],['ads','Publicité personnalisée']], 'overview');
-    const html = `<div class="detail-page"><div class="detail-head"><div><h2>${esc(c.name || 'Client')}</h2><div class="detail-meta">Fiche administrative Super Admin · Client #${id} · ${tag}</div></div><div class="detail-actions"><button class="b2" onclick="go('caps')" title="Retirer une permission à toute une station">🔒 Plafonds de droits</button><button class="b2" onclick="go('clients')">← Liste des clients</button></div></div>${tabsHtml}${pane('admin-client-detail','overview',true,overview)}${pane('admin-client-detail','contract',false,contractHtml)}${pane('admin-client-detail','users',false,usersHtml)}${pane('admin-client-detail','modules',false,modsHtml)}${pane('admin-client-detail','usage',false,typeof renderClientUsagePane === 'function' ? await renderClientUsagePane(id) : '<p class="detail-empty">Utilisation indisponible.</p>')}${pane('admin-client-detail','dashboard',false,dashboardHtml)}${pane('admin-client-detail','history',false,historyHtml)}${pane('admin-client-detail','maintenance',false,maintenanceHtml)}${pane('admin-client-detail','banner',false,typeof renderClientBannerEditor === 'function' ? await renderClientBannerEditor(id) : '')}${pane('admin-client-detail','ads',false,typeof renderClientAdEditor === 'function' ? await renderClientAdEditor(id) : '<p class="detail-empty">L’éditeur publicitaire individualisé sera activé dans la prochaine étape technique.</p>')}</div>`;
+    const tabsHtml = tabs('admin-client-detail', [['overview','Vue d’ensemble'],['contract','Contrat / abonnement'],['users','Utilisateurs'],['modules','Modules'],['usage','Utilisation'],['dashboard','Configuration'],['history','Historique'],['maintenance','Sauvegardes / restauration']], 'overview');
+    const cpTabIcons = { overview: 'chart', contract: 'doc', users: 'users', modules: 'box', usage: 'trend', dashboard: 'gear', history: 'hist', maintenance: 'save' };
+    const cpTabs = tabsHtml.replace(/data-pane="(\w+)"><span class="pp-ti" aria-hidden="true">[^<]*<\/span>/g, (m, k) => `data-pane="${k}"><span class="pp-ti" aria-hidden="true">${cpIcon(cpTabIcons[k])}</span>`);
+    const [bannerHtml, adsHtml, bannerCfg, adCfg, logo] = await Promise.all([
+      typeof renderClientBannerEditor === 'function' ? renderClientBannerEditor(id) : '',
+      typeof renderClientAdEditor === 'function' ? renderClientAdEditor(id) : '<p class="detail-empty">L’éditeur publicitaire individualisé sera activé dans la prochaine étape technique.</p>',
+      G('/admin/clients/' + id + '/default-banner').catch(() => null),
+      G('/admin/clients/' + id + '/advertising').catch(() => null),
+      cpLogo(id)
+    ]);
+    const cover = (bannerCfg && bannerCfg.has_image && window.__clientBannerUrl) || '/banner-defaut.webp';
+    const initials = String(c.name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    const meta = [`Compte Client #${id}`, 'Fiche Administrative Super Admin', c.code ? 'ID Client: ' + c.code : '', c.created_at ? 'Créé le ' + cpDate(c.created_at) : ''].filter(Boolean);
+    const hero = `<header class="cp-hero"><div class="cp-cover" style="background-image:linear-gradient(rgba(12,30,58,.72),rgba(12,30,58,.55)),url('${escv(cover)}')"></div><div class="cp-logo"><div class="cp-avatar">${logo ? `<img src="${escv(logo)}" alt="Logo de la station">` : escv(initials)}</div><span>Logo Station</span></div><h2>${esc(c.name || 'Client')}${c.status === 'actif' ? ' <span class="cp-check" title="Compte actif">✓</span>' : ''}</h2><div class="cp-meta">${meta.map(escv).join(' <i>•</i> ')}</div>${cpBadge(state, days)}<div class="cp-actions"><button class="cp-primary" onclick="go('caps')" title="Retirer une permission à toute une station">${cpIcon('lock')} Plafonds de droits</button><button class="b2" onclick="go('clients')">${cpIcon('back')} Liste des clients</button></div></header>`;
+    const switches = `<div class="cp-rows">${cpSwitch('banner', 'Bandeau par défaut', !!(bannerCfg && bannerCfg.has_image))}${cpSwitch('ads', 'Publicité personnalisée', !!(adCfg && adCfg.enabled && adCfg.published))}</div>`;
+    const html = `<div class="detail-page cp-page">${hero}${cpTabs}${switches}${pane('admin-client-detail','overview',true,overview)}${pane('admin-client-detail','contract',false,contractHtml)}${pane('admin-client-detail','users',false,usersHtml)}${pane('admin-client-detail','modules',false,modsHtml)}${pane('admin-client-detail','usage',false,typeof renderClientUsagePane === 'function' ? await renderClientUsagePane(id) : '<p class="detail-empty">Utilisation indisponible.</p>')}${pane('admin-client-detail','dashboard',false,dashboardHtml)}${pane('admin-client-detail','history',false,historyHtml)}${pane('admin-client-detail','maintenance',false,maintenanceHtml)}${pane('admin-client-detail','banner',false,bannerHtml)}${pane('admin-client-detail','ads',false,adsHtml)}</div>`;
     setTimeout(() => { const root = document.getElementById('pg'); if (root) bindTabs(root); }, 0);
     return html;
   };
