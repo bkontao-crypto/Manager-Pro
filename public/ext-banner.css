@@ -34,12 +34,7 @@ html body .bn-seg button.on { background: var(--p) !important; color: var(--on-p
 .hero-logo { flex: none; display: grid; place-items: center; width: clamp(60px, 7.5vw, 104px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #fff; color: var(--p, #0b2a66); font-weight: 900; font-size: clamp(24px, 3.4vw, 44px); border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 4px 14px rgba(0, 0, 0, .28); }
 .hero-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .hero.is-preview .hero-logo { width: clamp(30px, 6%, 52px); font-size: 16px; border-width: 2px; }
-/* Autres pages : même bandeau, moins haut pour laisser la place au contenu */
-.hero.hero-compact { min-height: clamp(92px, 8.5vw, 124px); }
-.hero.hero-compact .hero-in { padding-top: 10px; padding-bottom: 10px; }
-.hero.hero-compact .hero-name, .hero.hero-compact.len-m .hero-name, .hero.hero-compact.len-l .hero-name { font-size: clamp(20px, 3vw, 38px); letter-spacing: -.5px; }
-.hero.hero-compact .hero-slogan { font-size: clamp(12px, 1.4vw, 18px); margin-top: 4px; }
-.hero.hero-compact .hero-logo { width: clamp(46px, 5.2vw, 72px); font-size: clamp(20px, 2.4vw, 30px); }
+/* Toutes les pages : même hauteur et mêmes tailles que l’Accueil (demande du propriétaire, 2026-12-22). */
 @media (max-width: 860px) { .hero.hero-top { margin: 0 -14px; } }
 @media (max-width: 700px) { .hero-in { gap: 12px; } .hero-logo { width: 54px; font-size: 22px; } }
 @media print { .hero-edit, .hero-warn, .hero-cta { display: none !important; } }
