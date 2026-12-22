@@ -597,7 +597,7 @@
       ${T(['Client', 'Licence', 'Début', 'Expiration', 'Jours', 'Users', 'Modules', ''], (rows || []).map(c => {
         const lic = c.license_status || c.contract_status;
         const mods = c.modules || (c.features && c.features.modules) || {};
-        const modStr = Object.keys(mods).filter(k => mods[k]).join(', ') || '—';
+        const modStr = DroitsContrat.liste(c.features || { modules: mods }).join(', ') || '—';
         return [
           `<a href="#" onclick="go('clientdetail',${c.client_id || c.id});return false"><strong>${esc(c.name)}</strong></a>${c.manager_name ? '<br><small>Contact : ' + esc(c.manager_name) + '</small>' : ''}`,
           licTag(lic),
@@ -1103,7 +1103,9 @@
       const qrInput = (id, label, value) => `<label style="display:block;margin:12px 0;font-weight:700">${label}<input id="${id}" type="file" accept="image/png,image/jpeg,image/webp" style="display:block;margin-top:6px"><small style="display:block;color:var(--m);font-weight:400">Image PNG/JPEG/WebP, maximum 1 Mo. Laissez vide pour conserver l’image actuelle.</small><div id="${id}_preview" style="margin-top:8px">${value ? `<img src="${esc(value)}" alt="${label}" style="max-width:180px;max-height:180px;object-fit:contain">` : '<span>Pas de QR configuré</span>'}</div></label>`;
       return `<h2>Configuration des paiements d’abonnement</h2><p class="muted">Sous-onglet Autres · visible uniquement au Superadmin. Les QR et les détails seront affichés sur l’écran d’expiration et dans l’espace Abonnement des comptes clients.</p><div class="card"><div class="g">${qrInput('sub_orange_qr','QR marchand SARALI ORANGE',cfg.orange_qr)}${qrInput('sub_malitel_qr','QR Malitel',cfg.malitel_qr)}</div><label style="display:block;font-weight:700;margin:12px 0">Détails de paiement / renouvellement<textarea id="sub_details" rows="7" maxlength="5000" style="width:100%;box-sizing:border-box;margin-top:6px">${esc(cfg.details || '')}</textarea></label><button onclick="saveSubscriptionPaymentInfo()">Enregistrer la configuration</button><p id="sub_cfg_msg" aria-live="polite"></p></div>`;
     }
-    const [st, cfg, hist] = await Promise.all([G('/me/license/status-message').catch(() => ({})), G('/me/subscription-payment-info').catch(() => ({})), G('/me/license/history').catch(() => ({ history: [], requests: [] }))]);
+    const [st, cfg, hist, moi] = await Promise.all([G('/me/license/status-message').catch(() => ({})), G('/me/subscription-payment-info').catch(() => ({})), G('/me/license/history').catch(() => ({ history: [], requests: [] })), G('/me/contract').catch(() => null)]);
+    const droits = DroitsContrat.familles(moi && moi.features);
+    const droitsCard = droits.length ? `<div class="card sub-card"><h3 class="sub-title">Ce que votre abonnement permet</h3><div class="droits">${droits.map(g => `<section><h4>${esc(g.titre)}</h4><ul>${g.libelles.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>`).join('')}</div></div>` : '';
     const pay = st.payment_info || cfg || {};
     const fd = v => (v ? new Date(v).toLocaleDateString('fr-FR') : '—');
     const date = st.expires_at ? fd(st.expires_at) : (st.is_indefinite ? 'Sans expiration' : 'Non renseignée');
@@ -1117,6 +1119,7 @@
     return `<h2>Abonnement</h2><p class="muted">Consultez les informations de votre licence et demandez son renouvellement avant la date d’échéance.</p>
 <div class="card sub-card"><div class="sub-head"><h3 class="sub-title">Détails de votre abonnement</h3><button type="button" class="sub-cta" onclick="subOpenRequest()">Envoyer la demande</button></div>${subTable(['Information', 'Détail'], [['État', licTag(st.status)], ['Date de fin', date], ['Jours restants', st.days_remaining == null ? '—' : st.days_remaining], ['Renouvellement', 'Envoyez une demande avant la fin de la période en cours pour éviter une interruption.']])}${st.message ? `<p class="sub-msg">${esc(st.message)}</p>` : ''}</div>
 <div class="g">${card('SARALI ORANGE', pay.orange_qr)}${card('Malitel', pay.malitel_qr)}</div>${pay.details ? `<div class="card" style="white-space:pre-wrap;line-height:1.6"><h3>Détails de paiement</h3>${esc(pay.details)}</div>` : ''}
+${droitsCard}
 ${history}`;
   }
 

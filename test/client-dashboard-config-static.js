@@ -13,7 +13,7 @@ const checks = [
   ['écriture validée par le schéma et isolée par client_id', /put\('\/admin\/clients\/:id\/dashboard-config'[\s\S]*?dashboard_config\.schema\.safeParse[\s\S]*?ON CONFLICT \(client_id\) DO UPDATE/.test(reports)],
   ['configuration client prioritaire dans le dashboard opérationnel', /if \(clientId\)[\s\S]*?FROM client_dashboard_configs WHERE client_id = \$1[\s\S]*?if \(!cfg\) cfg = await getSetting\(req\.sid, 'dashboard_config'\)/.test(reports)],
   ['client_id disponible depuis la session authentifiée', /SELECT u\.id, u\.login, u\.is_global, u\.client_id, u\.active/.test(core)],
-  ['édition et réinitialisation accessibles depuis la fiche client', /Config Dashboard/.test(ui) && /saveClientDashboardConfig/.test(ui) && /resetClientDashboardConfig/.test(ui)],
+  ['édition et réinitialisation accessibles depuis la fiche client', /\['dashboard','Configuration'\]/.test(ui) && /saveClientDashboardConfig/.test(ui) && /resetClientDashboardConfig/.test(ui)],
   ['les clients ne peuvent plus modifier le réglage station obsolète', /req\.params\.key === 'dashboard_config' && !req\.user\.is_global/.test(admin)]
 ];
 let failed = 0;

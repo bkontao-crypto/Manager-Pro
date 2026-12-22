@@ -27,3 +27,72 @@
   .card.split:has(+ .emp-tabs) .grow { min-width: 0; flex: 1 1 0; }
   .detail-page .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 }
+
+/* Fiche « compte client » du Super Admin (2026-12-22) */
+.cp-hero { background: var(--c); border: 1px solid var(--bd); border-radius: 16px; overflow: hidden; text-align: center; padding-bottom: 18px; box-shadow: 0 8px 24px rgba(15, 23, 42, .08); }
+.cp-cover { height: 110px; background-color: #0f2340; background-size: cover; background-position: center; }
+.cp-logo { margin-top: -74px; display: flex; flex-direction: column; align-items: center; }
+.cp-avatar { width: 112px; height: 112px; border-radius: 50%; background: #fff; border: 4px solid #fff; box-shadow: 0 0 0 3px #38a3d8, 0 8px 20px rgba(15, 23, 42, .25); display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 2rem; font-weight: 800; color: #1d4ed8; }
+.cp-avatar img { width: 100%; height: 100%; object-fit: contain; }
+.cp-logo > span { margin-top: -10px; position: relative; background: #fff; color: #334155; border: 1px solid #e2e8f0; border-radius: 999px; padding: 2px 12px; font-size: 12px; }
+.cp-hero h2 { margin: 10px 12px 4px; font-size: clamp(1.25rem, 3vw, 1.75rem); font-weight: 800; text-transform: uppercase; overflow-wrap: anywhere; }
+.cp-check { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: #2563eb; color: #fff; font-size: 13px; align-items: center; justify-content: center; vertical-align: middle; }
+.cp-meta { color: var(--m); font-size: 13px; padding: 0 12px; }
+.cp-meta i { font-style: normal; margin: 0 5px; }
+.cp-lic { display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); margin-top: 10px; padding: 5px 14px; border-radius: 999px; border: 1px solid #fbc6cd; background: #fff0f2; color: #b4142f; font-size: 13px; font-weight: 600; text-align: left; }
+.cp-lic svg { flex: 0 0 auto; }
+.cp-lic span { min-width: 0; overflow-wrap: anywhere; }
+.cp-gauge { flex: 0 0 64px; height: 7px; border-radius: 999px; background: #fbd0d6; overflow: hidden; }
+.cp-gauge i { display: block; height: 100%; border-radius: 999px; background: #f43f5e; }
+.cp-lic-ok { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
+.cp-lic-ok .cp-gauge { background: #d1fae5; }
+.cp-lic-ok .cp-gauge i { background: #22c55e; }
+.cp-lic-off { border-color: var(--bd); background: var(--c); color: var(--m); }
+.cp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 14px 12px 0; }
+.cp-actions button { margin: 0; width: auto; display: inline-flex; align-items: center; gap: 8px; border-radius: 10px; padding: 10px 18px; }
+.cp-actions .cp-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.cp-page .detail-tabs.pp-tabs { background: var(--c); border: 1px solid var(--bd); border-radius: 999px; padding: 4px; margin: 14px 0 8px; gap: 4px; }
+.cp-page .detail-tabs.pp-tabs button { border-color: transparent; background: transparent; padding: 7px 8px; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+.cp-page .detail-tabs.pp-tabs .pp-ti svg { width: 15px; height: 15px; display: block; }
+.cp-page .detail-tabs.pp-tabs button.on { background: #0f2340 !important; border-color: #0f2340; }
+.cp-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.cp-page .cp-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; width: 100%; background: var(--c); color: var(--t); border: 1px solid var(--bd); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 13px; }
+.cp-page .cp-row.on { border-color: #2563eb; }
+.cp-sw { width: 30px; height: 16px; border-radius: 999px; background: #cbd5e1; position: relative; flex: 0 0 auto; }
+.cp-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+.cp-sw.is-on { background: #2563eb; }
+.cp-sw.is-on::after { left: 16px; }
+.cp-state { color: var(--m); font-weight: 500; font-size: 12px; }
+.cp-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.cp-stat { background: var(--c); border: 1px solid var(--bd); border-radius: 12px; padding: 14px; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.cp-stat-top { display: flex; align-items: center; gap: 8px; color: var(--m); }
+.cp-stat-top small { flex: 1; font-size: 13px; color: var(--t); }
+.cp-stat b { display: block; margin-top: 10px; font-size: 1.15rem; }
+.cp-stat b .tag { font-size: clamp(9px, 2.6vw, 12px); padding-left: 6px; padding-right: 6px; }
+.cp-stat em { display: block; font-style: normal; font-size: 12px; color: var(--m); min-height: 1em; }
+.cp-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(100, 116, 139, .12); }
+.cp-dot-red::after, .cp-dot-green::after, .cp-dot-grey::after, .cp-dot-blue::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #94a3b8; }
+.cp-dot-red::after { background: transparent; border: 2px solid #ef4444; }
+.cp-dot-green::after { background: #22c55e; }
+.cp-dot-blue::after { background: #2563eb; }
+.cp-dot-cal, .cp-dot-clock { color: #2563eb; background: rgba(37, 99, 235, .1); }
+.cp-info { text-align: left; margin-top: 12px; }
+.cp-info-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.cp-info-head h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.cp-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.cp-tools input { width: 200px; max-width: 100%; margin: 0; }
+.cp-tools button { margin: 0; width: auto; display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 900px) { .cp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .cp-page .detail-tabs.pp-tabs { border-radius: 16px; }
+  .cp-rows { grid-template-columns: 1fr; }
+  .cp-tools, .cp-tools input { width: 100%; }
+}
+
+/* Droits du contrat en français simple */
+.droits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; text-align: left; }
+.droits section { border: 1px solid var(--bd); border-radius: 12px; padding: 10px 12px; }
+.droits h4 { margin: 0 0 6px; font-size: 13px; }
+.droits ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.droits li { padding: 3px 0 3px 20px; position: relative; line-height: 1.35; }
+.droits li::before { content: '✓'; position: absolute; left: 0; color: #16a34a; font-weight: 800; }

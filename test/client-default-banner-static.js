@@ -13,6 +13,6 @@ ok('journal d’audit sur pose et suppression', () => { assert((b.match(/audit\(
 ok('lecture client : uniquement son propre client, 404 sinon', () => { const i = b.indexOf("admin.get('/me/default-banner'"); assert(i > 0); const s = b.slice(i, i + 500); assert(/currentClientId\(req\)/.test(s) && /404/.test(s) && !/req\.params/.test(s)); });
 ok('l’ancienne image est supprimée au remplacement', () => assert(/old\.path !== rel\) \{ try \{ await files\.remove\(old\.path\)/.test(b)));
 ok('bandeau : repli sur l’image Manager PRO', () => { assert(/\/api\/me\/default-banner/.test(j) && /return DEFAULT_IMG/.test(j) && /\.catch\(function \(\) \{ return DEFAULT_IMG; \}\)/.test(j)); assert(/var shown = url \|\| await defaultUrl\(\)/.test(j)); });
-ok('interface : onglet, recadrage 3:1, compression WebP, aperçu', () => { for (const k of ["['banner','Bandeau par défaut']", 'renderClientBannerEditor', 'clientBannerPick', 'clientBannerRemove', "'image/webp'", 'BN_TARGET = 150 * 1024', 'BN_MAX = 400 * 1024', 'Poids final']) assert(ui.includes(k), k); });
+ok('interface : onglet, recadrage 3:1, compression WebP, aperçu', () => { for (const k of ["cpSwitch('banner', 'Bandeau par défaut'", 'renderClientBannerEditor', 'clientBannerPick', 'clientBannerRemove', "'image/webp'", 'BN_TARGET = 150 * 1024', 'BN_MAX = 400 * 1024', 'Poids final']) assert(ui.includes(k), k); });
 ok('chargement versionné et pré-chargé hors ligne', () => { assert(idxHtml().includes('ext-banner.js') && swHtml().includes('ext-banner.js')); });
 console.log(n + ' contrôles OK');
