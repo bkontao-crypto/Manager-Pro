@@ -676,17 +676,19 @@
     } catch (e) { input.value = body; toast(e.message || 'Erreur d\'envoi', 'err'); }
   };
 
-  window.msgDelete = async function (id) {
+  window.msgDelete = function (id) {
     id = Number(id);
     const convId = state.current;
     if (!id || !convId) return;
-    if (!window.confirm('Supprimer ce message ? Il disparaîtra aussi pour les autres participants.')) return;
-    try {
-      await api('DELETE', '/messaging/messages/' + id);
-      await refreshBubbles(convId, false);
-      loadConversations().then(refreshRows).catch(() => { /* rafraîchi au prochain cycle */ });
-      toast('Message supprimé.', 'success');
-    } catch (e) { toast(e.message || 'Impossible de supprimer ce message.', 'err'); }
+    // Fenêtre de l'application : la boîte native du navigateur peut être bloquée sans aucun message.
+    ask('Supprimer ce message ? Il disparaîtra aussi pour les autres participants.', async () => {
+      try {
+        await api('DELETE', '/messaging/messages/' + id);
+        await refreshBubbles(convId, false);
+        loadConversations().then(refreshRows).catch(() => { /* rafraîchi au prochain cycle */ });
+        toast('Message supprimé.', 'success');
+      } catch (e) { toast(e.message || 'Impossible de supprimer ce message.', 'err'); }
+    });
   };
 
   /* ===== Suppression de discussions « pour moi » (masquage personnel côté serveur) ===== */
@@ -739,27 +741,30 @@
     const msg = `Supprimer ${n} discussion${plur ? 's' : ''} de votre liste ?\n\n` +
       `Vous ne verrez plus ${plur ? 'ces discussions' : 'cette discussion'} ni leur historique. ` +
       `Les autres participants ${plur ? 'les' : 'la'} conservent. Si l'on vous écrit de nouveau, ${plur ? 'elles réapparaîtront' : 'elle réapparaîtra'} avec les nouveaux messages seulement.`;
-    if (!window.confirm(msg)) return;
-    try {
-      const res = await Po('/messaging/conversations/bulk-delete', { ids });
-      const removed = new Set((res.ids || []).map(Number));
-      state.selecting = false;
-      state.selected = new Set();
-      afterConvsRemoved(removed);
-      refreshSelUi();
-      toast(`${removed.size} discussion${removed.size > 1 ? 's' : ''} supprimée${removed.size > 1 ? 's' : ''}.`, 'success');
-    } catch (e) { toast(e.message || 'Suppression impossible.', 'err'); }
+    ask(esc(msg).replace(/\n/g, '<br>'), async () => {
+      try {
+        const res = await Po('/messaging/conversations/bulk-delete', { ids });
+        const removed = new Set((res.ids || []).map(Number));
+        state.selecting = false;
+        state.selected = new Set();
+        afterConvsRemoved(removed);
+        refreshSelUi();
+        toast(`${removed.size} discussion${removed.size > 1 ? 's' : ''} supprimée${removed.size > 1 ? 's' : ''}.`, 'success');
+      } catch (e) { toast(e.message || 'Suppression impossible.', 'err'); }
+    });
   };
   window.msgConvDelete = async function (id) {
     id = Number(id);
     const c = state.conversations.find(x => Number(x.id) === id);
     const name = c ? plainLabel(c) : 'cette discussion';
-    if (!window.confirm(`Supprimer la discussion « ${name} » de votre liste ?\n\nVous ne verrez plus cette discussion ni son historique. Les autres participants la conservent. Si l'on vous écrit de nouveau, elle réapparaîtra avec les nouveaux messages seulement.`)) return;
-    try {
-      await api('DELETE', '/messaging/conversations/' + id);
-      afterConvsRemoved(new Set([id]));
-      toast('Discussion supprimée.', 'success');
-    } catch (e) { toast(e.message || 'Suppression impossible.', 'err'); }
+    const msg = `Supprimer la discussion « ${name} » de votre liste ?\n\nVous ne verrez plus cette discussion ni son historique. Les autres participants la conservent. Si l'on vous écrit de nouveau, elle réapparaîtra avec les nouveaux messages seulement.`;
+    ask(esc(msg).replace(/\n/g, '<br>'), async () => {
+      try {
+        await api('DELETE', '/messaging/conversations/' + id);
+        afterConvsRemoved(new Set([id]));
+        toast('Discussion supprimée.', 'success');
+      } catch (e) { toast(e.message || 'Suppression impossible.', 'err'); }
+    });
   };
 
   window.msgSupportOpen = safe(async function () {

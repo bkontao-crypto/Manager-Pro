@@ -326,6 +326,12 @@
     '.hpx .hb-panel{display:contents}',
     '@media(max-width:1000px){.hpx .hb-bp-t>.hb-lbl{display:inline-flex}.hpx .hb-bp-t>.hb-panel{' + BURGER_PANEL + '}.hpx .hb-bp-t>.hb-chk:checked~.hb-panel,.hpx .hb-bp-t.hb-open>.hb-panel{display:flex}}',
     '@media(max-width:600px){.hpx .hb-bp-m>.hb-lbl{display:inline-flex}.hpx .hb-bp-m>.hb-panel{' + BURGER_PANEL + '}.hpx .hb-bp-m>.hb-chk:checked~.hb-panel,.hpx .hb-bp-m.hb-open>.hb-panel{display:flex}}',
+    /* téléphone : le panneau s'ouvre sur le côté droit ; menu ajouté automatiquement : ☰ fixé en haut à droite de l'en-tête */
+    ':where(.hpx header){position:relative}',
+    '@media(max-width:600px){.hpx .hb-host>.hb-panel{left:auto;width:min(280px,85vw)}'
+      + '.hpx .hb-auto{position:static!important;display:block!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;flex:none!important}'
+      + '.hpx .hb-auto>.hb-lbl{position:absolute;top:12px;right:12px;z-index:61}'
+      + '.hpx header :has(>.hb-auto){padding-right:66px!important}}',
     '.hpx .hv-grow{transition:transform .2s}.hpx .hv-grow:hover{transform:scale(1.04)}',
     /* maquette de tableau de bord (copie fidèle du fichier fourni) */
     '.hpx .hn-mockup{width:100%;max-width:600px;background:#f8fbff;border:5px solid #172b42;border-radius:20px;box-shadow:0 28px 80px #0008;overflow:hidden;color:#10284a}',
@@ -369,6 +375,17 @@
     const edit = !!opts.edit, year = String(new Date().getFullYear());
     const th = Object.assign({}, TOKENS, (doc && doc.theme) || {});
     const rules = [], tab = [], mob = [];
+    /* En-tête personnalisé sans menu ☰ réglé : sur téléphone, sa boîte de liens (3 ancres ou plus) devient un menu à droite.
+       Appliqué à l'affichage seulement, le document enregistré n'est pas modifié. */
+    const autoMenu = new Set();
+    const findMenus = (n, inHeader) => {
+      const head = inHeader || !!(n.p && n.p.tag === 'header'), kids = n.c || [];
+      const set = n.p && (n.p.burger === 'tablet' || n.p.burger === 'mobile');
+      if (head && set) return;
+      if (head && n.t === 'box' && !(n.p && n.p.href) && kids.length >= 3 && kids.every(k => (k.t === 'text' || k.t === 'button') && k.p && String(k.p.href || '')[0] === '#')) autoMenu.add(n.id);
+      else kids.forEach(k => findMenus(k, head));
+    };
+    if (!edit) ((doc && doc.nodes) || []).forEach(n => findMenus(n, false));
     const nodeHtml = n => {
       const p = n.p || {}, s = n.s || {}, st = n.st || {}, sm = n.sm || {};
       const e1 = Object.assign({}, s, st), e2 = Object.assign({}, e1, sm);
@@ -376,7 +393,9 @@
       const anyImg = [s, st, sm].some(L => has(L, 'bgImg', 'ovg'));
       const cls = ['hn', 'hn-' + n.t, 'n-' + n.id];
       if (anyImg) cls.push('hn-iso');
-      const burger = n.t === 'box' && !p.href && (p.burger === 'tablet' || p.burger === 'mobile') ? p.burger : '';
+      const auto = autoMenu.has(n.id);
+      const burger = auto ? 'mobile' : n.t === 'box' && !p.href && (p.burger === 'tablet' || p.burger === 'mobile') ? p.burger : '';
+      if (auto) cls.push('hb-auto');
       if (burger) cls.push('hb-host', burger === 'tablet' ? 'hb-bp-t' : 'hb-bp-m');
       if (n.t === 'button') cls.push('hb-' + (p.vr || 'primary'));
       const hv = e2.hv || e1.hv || s.hv; if (hv && hv !== 'none') cls.push('hv-' + hv);
