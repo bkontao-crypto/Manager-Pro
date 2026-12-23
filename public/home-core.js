@@ -391,6 +391,20 @@
       else kids.forEach(k => findMenus(k, head));
     };
     if (!edit) ((doc && doc.nodes) || []).forEach(n => findMenus(n, false));
+    /* Page publique : en-tête fixe, logo et nom à gauche, finitions. L'éditeur et le contenu enregistré ne changent pas. */
+    const PUBLIC_CSS = [
+      '.hpx header{position:fixed!important;top:0;left:0;right:0;z-index:40!important;background:rgba(4,21,47,.94)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid #31c5ff40!important;box-shadow:0 10px 30px #0006}',
+      '.hpx header :has(>a.hn-box){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important}',
+      '.hpx header :has(>a.hn-box)>a.hn-box{order:-1!important;flex:none!important;margin-right:auto!important}',
+      '.hpx .hn-button{border-radius:12px;letter-spacing:.2px;min-height:44px}',
+      '.hpx .hb-primary{box-shadow:0 10px 28px #008cff55,inset 0 1px 0 #ffffff40}',
+      '.hpx .hn-button:focus-visible,.hpx a:focus-visible{outline:2px solid #31c5ff;outline-offset:3px}',
+      '.hpx h1,.hpx h2,.hpx h3{text-wrap:balance}',
+      '.hpx .hv-lift{box-shadow:0 1px 2px #0b254814,0 14px 34px -18px #0b254866}',
+      '.hpx .hv-lift:hover{box-shadow:0 24px 44px -20px #0785ff80}',
+      '@media(min-width:601px){.hpx header .hn-text[href]:hover{text-decoration:underline;text-underline-offset:8px}}',
+      '@media(max-width:600px){.hpx header :has(>a.hn-box)>a.hn-box{order:0!important;flex:1 1 100%!important;justify-content:flex-start!important;margin:0!important}.hpx [id^="hp-"]{scroll-margin-top:136px}}',
+    ];
     const nodeHtml = n => {
       const p = n.p || {}, s = n.s || {}, st = n.st || {}, sm = n.sm || {};
       const e1 = Object.assign({}, s, st), e2 = Object.assign({}, e1, sm);
@@ -415,7 +429,7 @@
       pseudo(sel, e1, st, imgUrl).forEach(r => tab.push(r));
       pseudo(sel, e2, sm, imgUrl).forEach(r => mob.push(r));
       /* L'image par défaut contient un menu et des textes dessinés : au téléphone ils apparaissent en traces derrière la page. */
-      if (!edit && e2.bgImg === 'dflt_hero') mob.push(sel + '::before{display:none}');
+      if (!edit && e2.bgImg === 'dflt_hero') rules.push(sel + '::before{display:none}');
       if (s.ac) rules.push(sel + ' .hp-ac{color:' + cv(s.ac) + '}');
       if (st.ac) tab.push(sel + ' .hp-ac{color:' + cv(st.ac) + '}');
       if (sm.ac) mob.push(sel + ' .hp-ac{color:' + cv(sm.ac) + '}');
@@ -454,7 +468,7 @@
     const html = '<div class="hpx"' + (edit ? ' data-nid="__page"' : '') + '>' + ((doc && doc.nodes) || []).map(nodeHtml).join('') + '</div>';
     const vars = '.hpx{' + Object.keys(TOKENS).map(k => '--' + k + ':' + th[k]).join(';') + ';--hp-font:' + (FONTS[th.font] || FONTS.sans) + '}';
     const css = BASE_CSS + '\n' + vars + '\n' + rules.join('\n') +
-      '\n@media(max-width:' + BP.tablet + 'px){\n' + tab.join('\n') + '\n}\n@media(max-width:' + BP.mobile + 'px){\n' + mob.join('\n') + '\n}';
+      '\n@media(max-width:' + BP.tablet + 'px){\n' + tab.join('\n') + '\n}\n@media(max-width:' + BP.mobile + 'px){\n' + mob.join('\n') + '\n}' + (edit ? '' : '\n' + PUBLIC_CSS.join('\n'));
     return { html, css };
   }
 
