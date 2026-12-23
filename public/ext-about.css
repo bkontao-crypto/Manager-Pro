@@ -50,6 +50,17 @@
 .ab-blk h4 { margin: 0 0 8px; font-size: .76rem; text-transform: uppercase; letter-spacing: 1px; color: var(--ab-blue); }
 .ab-blk p { margin: 0; line-height: 1.55; }
 .ab-obj { background: var(--ab-sky); }
+/* Mode sombre : fonds foncés et titres clairs (thème choisi, ou thème de l'appareil sans choix explicite). */
+:root[data-theme=dark] .ab-obj { background: var(--pl, #1b2b4a); }
+:root[data-theme=dark] :is(.ab-h, .ab-upcoming h3, .ab-blk h4, .ab-clist a) { color: var(--p-text, #8db6ff); }
+:root[data-theme=dark] .ab-approach .ab-h { color: #fff; }
+:root[data-theme=dark] .ab-ul.ab-ok li::before { color: var(--g, #4ade80); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) .ab-obj { background: var(--pl, #1b2b4a); }
+  :root:not([data-theme=light]) :is(.ab-h, .ab-upcoming h3, .ab-blk h4, .ab-clist a) { color: var(--p-text, #8db6ff); }
+  :root:not([data-theme=light]) .ab-approach .ab-h { color: #fff; }
+  :root:not([data-theme=light]) .ab-ul.ab-ok li::before { color: var(--g, #4ade80); }
+}
 .ab-upcoming { margin-top: 18px; display: flex; gap: 16px; align-items: flex-start; padding: 22px; border-radius: 18px; border: 2px dashed var(--ab-blue2); background: var(--c, #fff); animation: abIn .4s ease both; }
 .ab-up-ic { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 14px; font-size: 1.6rem; background: var(--ab-sky); }
 .ab-upcoming h3 { margin: 0 0 8px; color: var(--ab-navy); font-size: 1.1rem; }
