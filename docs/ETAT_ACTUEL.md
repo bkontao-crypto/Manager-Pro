@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-23 : mode sombre (« Besoin d'aide », « À propos ») et icône « Supprimer » de la messagerie corrigés, branche locale `fix/mode-sombre-supprimer-message`, non envoyée (`Dossier CHANGELOG/MODE_SOMBRE_ET_SUPPRIMER_MESSAGE_2026-12-23.md`). **Prochaine tâche** : appliquer le correctif sur GitHub, puis contrôle sur le site.
+
 > Ajout 2026-12-22 (4) : correction d’index des pompes réparée (migration 129) et index initial à la création, branche locale `correctif-index-pompe`, non fusionnée (`Dossier CHANGELOG/CORRECTIF_INDEX_POMPES_2026-12-22.md`). **Prochaine tâche** : envoi sur GitHub après accord, puis contrôle sur le site.
 
 > Ajout 2026-12-22 (3) : manuel du 20/12/2026 (203 pages) et liens d’aide rebranchés, fusionnés dans `main` (`f757a29`) et en ligne sur Render (`Dossier CHANGELOG/MANUEL_V1_11_31_LIENS_AIDE_2026-12-22.md`). Version téléphone ajoutée. **Prochaine tâche** : contrôle sur le site (ordinateur et téléphone).

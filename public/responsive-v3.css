@@ -751,7 +751,7 @@ body.demo-on #app-header { top: 44px; }
 #hero > .help-top-btn { position: absolute; top: 12px; right: 16px; z-index: 3; }
 .help-top-btn:hover, .help-top-btn:focus-visible { background: #15316b; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 12px; }
-.help-card { border: 1px solid var(--line, #dde3ee); border-radius: 12px; padding: 14px; background: var(--card, #fff); display: flex; flex-direction: column; gap: 8px; }
+.help-card { border: 1px solid var(--bd, #dde3ee); border-radius: 12px; padding: 14px; background: var(--c, #fff); color: var(--t, #1a2332); display: flex; flex-direction: column; gap: 8px; }
 .help-card h3 { margin: 0; font-size: 15px; color: #fff; background: #0a2a6b; padding: 7px 10px; border-radius: 8px; overflow-wrap: anywhere; min-width: 0; }
 .help-card .help-proc { overflow-wrap: anywhere; word-break: break-word; min-width: 0; max-width: 100%; }
 .help-card a.help-video { color: var(--p, #1f4fd8); text-decoration: none; overflow-wrap: anywhere; white-space: normal; text-align: center; }
