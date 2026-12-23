@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-23 (4) : accueil public, en-tête fixe, logo à gauche, finitions, branche `feat/accueil-pro` (`Dossier CHANGELOG/ACCUEIL_ENTETE_FIXE_FINITIONS_2026-12-23.md`). **Prochaine tâche** : fusion puis contrôle sur le site.
+
 > Ajout 2026-12-23 (3) : en-tête de l’accueil aligné au téléphone, traces de menu retirées, branche `fix/entete-accueil-telephone`, non fusionnée (`Dossier CHANGELOG/EN-TETE_ACCUEIL_TELEPHONE_2026-12-23.md`). **Prochaine tâche** : fusion puis contrôle sur le site.
 
 > Ajout 2026-12-23 (2) : confirmation de suppression de la messagerie dans la fenêtre de l’application ; menu à droite sur l’accueil public au téléphone (`Dossier CHANGELOG/SUPPRESSION_MESSAGERIE_MENU_ACCUEIL_2026-12-23.md`). **Prochaine tâche** : contrôle sur le site.
