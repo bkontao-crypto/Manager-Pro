@@ -329,9 +329,14 @@
     /* téléphone : le panneau s'ouvre sur le côté droit ; menu ajouté automatiquement : ☰ fixé en haut à droite de l'en-tête */
     ':where(.hpx header){position:relative}',
     '@media(max-width:600px){.hpx .hb-host>.hb-panel{left:auto;width:min(280px,85vw)}'
-      + '.hpx .hb-auto{position:static!important;display:block!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;flex:none!important}'
-      + '.hpx .hb-auto>.hb-lbl{position:absolute;top:12px;right:12px;z-index:61}'
-      + '.hpx header :has(>.hb-auto){padding-right:66px!important}}',
+      /* « Se connecter », « Essayer gratuitement » et ☰ sur une seule ligne, sous la marque ; fond marine pour masquer l'image du héro */
+      + '.hpx header:has(.hb-auto){background:var(--navy)!important}'
+      + '.hpx header :has(>.hb-auto){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;column-gap:8px!important}'
+      + '.hpx header :has(>.hb-auto)>*{order:1!important;flex:1 1 100%!important;min-width:0!important}'
+      + '.hpx header :has(>.hb-auto)>.hn-button,.hpx header :has(>.hb-auto)>:has(>.hn-button):not(.hb-auto){order:2!important;flex:1 1 0!important;width:auto!important}'
+      + '.hpx header :has(>.hb-auto)>:has(>.hn-button):not(.hb-auto){display:flex!important;flex-wrap:nowrap!important;gap:8px!important}'
+      + '.hpx header :has(>.hb-auto)>:has(>.hn-button):not(.hb-auto)>.hn-button{flex:1 1 0!important;width:auto!important;min-width:0!important;min-height:44px!important;margin:0!important;padding:8px!important;font-size:12px!important;white-space:normal!important}'
+      + '.hpx header :has(>.hb-auto)>.hb-auto{order:3!important;flex:none!important;display:block!important;position:static!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important}}',
     '.hpx .hv-grow{transition:transform .2s}.hpx .hv-grow:hover{transform:scale(1.04)}',
     /* maquette de tableau de bord (copie fidèle du fichier fourni) */
     '.hpx .hn-mockup{width:100%;max-width:600px;background:#f8fbff;border:5px solid #172b42;border-radius:20px;box-shadow:0 28px 80px #0008;overflow:hidden;color:#10284a}',
@@ -409,6 +414,8 @@
       pseudo(sel, s, s, imgUrl).forEach(r => rules.push(r));
       pseudo(sel, e1, st, imgUrl).forEach(r => tab.push(r));
       pseudo(sel, e2, sm, imgUrl).forEach(r => mob.push(r));
+      /* L'image par défaut contient un menu et des textes dessinés : au téléphone ils apparaissent en traces derrière la page. */
+      if (!edit && e2.bgImg === 'dflt_hero') mob.push(sel + '::before{display:none}');
       if (s.ac) rules.push(sel + ' .hp-ac{color:' + cv(s.ac) + '}');
       if (st.ac) tab.push(sel + ' .hp-ac{color:' + cv(st.ac) + '}');
       if (sm.ac) mob.push(sel + ' .hp-ac{color:' + cv(sm.ac) + '}');
