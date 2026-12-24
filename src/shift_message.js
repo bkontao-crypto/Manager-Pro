@@ -220,6 +220,7 @@ function individualMessage({ stationName, currency = 'FCFA', shift, mine, anomal
   L.push('• Espèces : selon rapprochement de caisse', `• Mobile Money : ${money(nc.mobile_money)}`, `• Carte bancaire : ${money(nc.card)}`, `• Crédit : ${money(nc.credit)}`, '');
 
   L.push(SEP, '💰 *SITUATION DE LA CAISSE*', '');
+  if (isNum(mine.opening_float) && mine.opening_float > 0) L.push(`• Fonds de départ reçu (compris dans les espèces attendues) : ${money(mine.opening_float)}`);
   L.push(`• Espèces attendues : ${isNum(mine.expected_cash) ? money(mine.expected_cash) : 'non disponible'}`, `• Espèces effectivement remises : ${isNum(mine.counted_cash) ? money(mine.counted_cash) : 'non disponible'}`, '');
   const gap = isNum(mine.cash_gap) ? r2(mine.cash_gap) : null;
   if (gap == null) L.push('⚪ ÉCART DE CAISSE : non disponible');

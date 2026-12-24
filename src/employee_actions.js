@@ -17,7 +17,8 @@ const warn = (label, e) => console.warn(`[actions employé] ${label} :`, e && e.
 async function record(q, d) {
   const { rows: [e] } = await q.query('SELECT user_id FROM employees WHERE id = $1 AND station_id = $2', [d.employeeId, d.stationId]);
   if (!e) return null;
-  const self = e.user_id != null && d.actorUserId != null && Number(e.user_id) === Number(d.actorUserId);
+  // Un écart de clôture est toujours signalé à l'employé, même s'il a clôturé lui-même.
+  const self = d.kind !== 'ecart' && e.user_id != null && d.actorUserId != null && Number(e.user_id) === Number(d.actorUserId);
   const { rows: [a] } = await q.query(
     `INSERT INTO employee_actions(station_id, employee_id, kind, description, amount, ref_table, ref_id, performed_by, self_made)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING *`,

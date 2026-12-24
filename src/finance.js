@@ -571,6 +571,7 @@ async function shiftReport(sid, shiftId, opts = {}) {
         ['Carburant de vos pompes (compteurs)', m(mine.fuel_amount)], ['  dont déclaré à la saisie', m(mine.declared_fuel)], ['  dont non déclaré (compté en espèces)', m(mine.undeclared)],
         ['Paiements non espèces de vos pompes', `mobile money ${docs.cellText(fl(nc.mobile_money))} · carte ${docs.cellText(fl(nc.card))} · crédit ${docs.cellText(fl(nc.credit))}`],
         ['Espèces de vos ventes saisies', m(mine.cash_declared)],
+        ...(mine.opening_float > 0 ? [['Fonds de départ reçu', m(mine.opening_float)]] : []),
         ['Espèces attendues de vous', mine.expected_cash == null ? 'n/d' : m(mine.expected_cash)], ['Espèces remises', mine.counted_cash == null ? 'n/d' : m(mine.counted_cash)],
         ['Écart de caisse', mine.cash_gap == null ? 'n/d' : m(mine.cash_gap)], ['Écarts de stock qui vous sont imputés', stockTxt(mine.stock_gaps)]] },
       { type: 'table', title: 'Vos anomalies', head: ['Description', 'Montant'], rows: myAnoms.length ? myAnoms.map(a => [a.description + reportedTxt(a).replace("l'employé lui-même", 'vous-même'), a.amount == null ? '' : a.kind === 'ecart_stock' ? `${docs.cellText(fl(a.amount))} (quantité)` : m(a.amount)]) : [['Aucune', '']] },

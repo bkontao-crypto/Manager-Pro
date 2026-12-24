@@ -175,10 +175,11 @@ async function openQ() {
   // Rôle proposé d'après la fonction de l'employé (modifiable).
   const guessRole = e => { const t = String(e.position || ''); return /pompist/i.test(t) ? 'pompiste' : /caissi/i.test(t) ? 'caissier' : /superviseur|chef de piste/i.test(t) ? 'superviseur' : ''; };
   const opt = (v, l, sel) => `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`;
-  const rowHtml = () => `<div class="pt-row" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end;margin-bottom:8px">
+  const rowHtml = () => `<div class="pt-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-bottom:8px">
       <label style="margin:0">Employé<select class="pt-emp" onchange="ptEmpChanged(this)"><option value="">— Choisir un employé —</option>${act.map(e => opt(e.id, e.first_name + ' ' + e.last_name)).join('')}</select></label>
       <label style="margin:0">Rôle<select class="pt-role">${shiftRoles.map(([v, l]) => opt(v, l)).join('')}</select></label>
       <label style="margin:0">Pompe<select class="pt-pump" onchange="ptRefresh()">${pumpOpts.map(([v, l]) => opt(v, l)).join('')}</select></label><span style="display:flex;gap:4px"><button type="button" class="b2 pt-addp" title="Ajouter une 2e pompe à cet employé" onclick="ptAddPump(this)">+ Pompe</button><button type="button" class="b2 pt-del" title="Retirer ce participant" aria-label="Retirer ce participant" onclick="ptRemove(this)">✕</button></span>
+      <label style="margin:0">Montant initial (facultatif)<input type="number" class="pt-float" min="0" step="0.01" oninput="ptTotal()"></label>
       <label class="pt-pump2-wrap" style="margin:0;display:none;grid-column:1 / -1">Pompe 2<span style="display:flex;gap:6px;align-items:center"><select class="pt-pump2" style="flex:1 1 auto;min-width:0" onchange="ptRefresh()"><option value="">— Aucune —</option>${pumpOpts.slice(1).map(([v, l]) => opt(v, l)).join('')}</select><button type="button" class="b2" title="Retirer la 2e pompe" aria-label="Retirer la 2e pompe" onclick="ptDelPump(this)">✕</button></span></label></div>`;
   const rows = () => [...document.querySelectorAll('#pt-list .pt-row')];
   // Un employé ne peut apparaître que sur une seule ligne : les choix déjà pris sont grisés ailleurs.
@@ -191,10 +192,18 @@ async function openQ() {
     ps.forEach(sl => sl.querySelectorAll('option').forEach(o => { o.disabled = !!o.value && o.value !== sl.value && tp.has(o.value); }));
     rows().forEach(r => { const w = r.querySelector('.pt-pump2-wrap'), b = r.querySelector('.pt-addp'); if (b && w) b.disabled = w.style.display !== 'none'; });
   };
+  // La somme des montants initiaux des employés constitue la caisse initiale du quart (non modifiable dans ce cas).
+  window.ptTotal = () => {
+    const ci = document.getElementById('f_ci'); if (!ci) return;
+    const total = rows().reduce((a, r) => a + (r.querySelector('.pt-emp').value ? (parseFloat(r.querySelector('.pt-float').value) || 0) : 0), 0);
+    if (total > 0) { if (!ci.readOnly) ci.dataset.before = ci.value; ci.value = Math.round(total * 100) / 100; ci.readOnly = true; }
+    else if (ci.readOnly) { ci.value = ci.dataset.before || ''; ci.readOnly = false; }
+  };
   window.ptEmpChanged = sel => {
     const e = act.find(x => String(x.id) === sel.value), role = sel.closest('.pt-row').querySelector('.pt-role');
     if (e && !role.value) role.value = guessRole(e);
     ptRefresh();
+    ptTotal();
   };
   window.ptAdd = () => { const l = document.getElementById('pt-list'); l.insertAdjacentHTML('beforeend', rowHtml()); ptRefresh(); const last = l.lastElementChild; if (last) last.querySelector('.pt-emp').focus(); };
   // « + Pompe » : affiche la 2e pompe de l'employé (maximum 2 par employé et par quart, règle du serveur).
@@ -208,7 +217,7 @@ async function openQ() {
     ptRefresh(); sl.focus();
   };
   window.ptDelPump = btn => { const r = btn.closest('.pt-row'), w = r.querySelector('.pt-pump2-wrap'); if (w) { w.querySelector('select').value = ''; w.style.display = 'none'; } ptRefresh(); };
-  window.ptRemove = btn => { const r = btn.closest('.pt-row'); if (rows().length <= 1) { r.querySelectorAll('select').forEach(x => { x.value = ''; }); const w = r.querySelector('.pt-pump2-wrap'); if (w) w.style.display = 'none'; } else r.remove(); ptRefresh(); };
+  window.ptRemove = btn => { const r = btn.closest('.pt-row'); if (rows().length <= 1) { r.querySelectorAll('select, input').forEach(x => { x.value = ''; }); const w = r.querySelector('.pt-pump2-wrap'); if (w) w.style.display = 'none'; } else r.remove(); ptRefresh(); ptTotal(); };
   const participants = `<div style="margin-top:14px"><b>Participants du quart</b>
       <p style="color:var(--m);font-size:12px;margin:2px 0 8px">Ajoutez uniquement les employés présents. Une ligne vide est ignorée.</p>
       <div id="pt-list" style="max-height:36vh;overflow:auto;padding-right:2px">${rowHtml()}</div>
@@ -230,7 +239,7 @@ async function openQ() {
         const p2 = r.querySelector('.pt-pump2')?.value || '';
         const pumps = [p1, p2].filter(Boolean);
         if (pumps.length === 2 && pumps[0] === pumps[1]) throw new Error('Les deux pompes d’un même employé doivent être différentes.');
-        return { id: r.querySelector('.pt-emp').value, role: r.querySelector('.pt-role').value, pumps };
+        return { id: r.querySelector('.pt-emp').value, role: r.querySelector('.pt-role').value, pumps, float: parseFloat(r.querySelector('.pt-float').value) || 0 };
       }).filter(x => x.id);
       if (new Set(chosen.map(x => x.id)).size !== chosen.length) throw new Error('Un employé ne peut être ajouté qu’une seule fois.');
       const employee_roles = chosen.map(x => ({ employee_id: +x.id, role: ROLE_LABEL[x.role] || 'Participant' }));
@@ -246,7 +255,7 @@ async function openQ() {
       }
       const doOpen = async () => {
         try {
-          await Po('/shifts/open', { kind: d.kind, cash_register_id: +d.reg, opening_cash: +d.ci, employee_ids: chosen.map(x => +x.id), employee_roles, pump_assignments, counters: cs.map((c, i) => ({ counter_id: c.id, index_start: +d['i' + i] })), shift_date: d.odate, opened_at: new Date(openedMs).toISOString() });
+          await Po('/shifts/open', { kind: d.kind, cash_register_id: +d.reg, opening_cash: +d.ci, employee_ids: chosen.map(x => +x.id), employee_floats: chosen.filter(x => x.float > 0).map(x => ({ employee_id: +x.id, amount: x.float })), employee_roles, pump_assignments, counters: cs.map((c, i) => ({ counter_id: c.id, index_start: +d['i' + i] })), shift_date: d.odate, opened_at: new Date(openedMs).toISOString() });
           closeM(); go('quart');
         } catch (e) { toast(errMsg(e)); }
       };
