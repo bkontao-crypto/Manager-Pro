@@ -1,7 +1,7 @@
 /* Quart en cours — mise en page « tableau de bord » (maquette validée).
  * Données : GET /shifts/current (quart, totaux, équipe, pumps[] avec recette / volume / ventes par pompe).
  * Utilisé par vQuart (app.js) ; si absent, l'ancien bloc reste affiché. Aucune donnée n'est inventée :
- * les avatars sont des initiales, les photos d'employés n'existent pas dans l'application. */
+ * photo de la fiche employé si elle existe, sinon initiales. */
 (function () {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // Montants du quart : entiers en FCFA, comme la maquette (« 5 000 FCFA »).
@@ -35,14 +35,30 @@
       '<li><span>' + ICON.chart + ' Volume ' + esc(x.name) + '</span><b>' + num(x.volume, 0) + ' litre</b></li>').join('');
   }
 
-  function pumpCard(p) {
+  // Photo de la fiche employé (chargée par hydrateImages), sinon initiales.
+  const avatar = e => '<div class="qv-av">' + (e.has_photo
+    ? '<img data-ent="employees" data-id="' + Number(e.id) + '" data-name="' + esc(e.name) + '" alt="' + esc(e.name) + '">'
+    : esc(ini(e.name))) + '</div>';
+
+  // Tous les employés du quart, avec ou sans pompe.
+  function teamHtml(cu, pumps) {
+    const team = Array.isArray(cu.team) ? cu.team : [];
+    const pumpNames = t => pumps.filter(p => (t.pump_ids || []).map(Number).includes(Number(p.pump_id))).map(p => 'Pompe ' + p.number).join(', ');
+    return '<div class="qv-team"><h3>Employés du quart</h3>' + (team.length
+      ? '<ul>' + team.map(t => '<li>' + avatar(t) + '<div><b>' + esc(t.name) + '</b><small>' + esc([t.role || 'Employé', pumpNames(t) || 'Sans pompe'].join(' – ')) + '</small></div></li>').join('') + '</ul>'
+      : '<p>Aucun employé enregistré sur ce quart.</p>') + '</div>';
+  }
+
+  function pumpCard(p, team) {
     const on = (p.employees || []).length > 0;
     const who = on ? p.employees.map(e => e.name).filter(Boolean).join(' · ') : 'Aucun employé affecté';
     const role = on ? (p.employees[0].role || 'Employé') : '—';
     return '<article class="qv-pump">' +
       '<header><span class="qv-pico">' + ICON.pump + '</span><b>Pompe ' + esc(p.number) + '</b>' +
       '<span class="qv-chip ' + (on ? 'ok' : 'off') + '">' + (on ? 'Affectée' : 'Non affectée') + '</span></header>' +
-      '<div class="qv-pbody"><div class="qv-av' + (on ? '' : ' off') + '">' + esc(on ? ini(p.employees[0].name) : '–') + '</div>' +
+      '<div class="qv-pbody">' + (on
+        ? '<div class="qv-avs">' + p.employees.map(e => avatar(team.find(t => Number(t.id) === Number(e.id)) || e)).join('') + '</div>'
+        : '<div class="qv-av off">–</div>') +
       '<div class="qv-pname"><b>' + esc(who) + '</b><small>' + esc(role) + ' – ' + esc(p.name || ('Pompe ' + p.number)) + '</small></div>' +
       '<ul class="qv-pstats">' + productRows(p) +
       '<li><span>' + ICON.receipt + ' Nombre de ventes</span><b>' + num(p.n, 0) + '</b></li>' +
@@ -92,7 +108,8 @@
           tile('Chef de quart', ICON.person, esc(cu.chief || '—')) +
         '</div>' +
       '</div>' +
-      '<div class="qv-pumps' + (pumps.length > 2 ? ' qv-many' : '') + '">' + (pumps.length ? pumps.map(pumpCard).join('') : '<p class="qv-empty">Aucune pompe active sur cette station.</p>') + '</div>' +
+      teamHtml(cu, pumps) +
+      '<div class="qv-pumps' + (pumps.length > 2 ? ' qv-many' : '') + '">' + (pumps.length ? pumps.map(p => pumpCard(p, cu.team || [])).join('') : '<p class="qv-empty">Aucune pompe active sur cette station.</p>') + '</div>' +
       '<div class="qv-actions">' + actions(cu) + '</div>' +
       anomaliesHtml(cu) +
       '<div class="qv-total">' +
