@@ -337,6 +337,7 @@ r.get('/current', wrap(async (req, res) => {
                        TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')) AS name,
                        se.role_in_shift AS role,
                        se.opening_float AS opening_float,
+                       e.photo_path AS photo_path,
                        se.pump_id AS pump_id,
                        COALESCE(
                          (SELECT json_agg(sep.pump_id ORDER BY sep.pump_id)
@@ -353,7 +354,7 @@ r.get('/current', wrap(async (req, res) => {
     let pids = r.pump_ids;
     if (typeof pids === 'string') { try { pids = JSON.parse(pids); } catch (_) { pids = []; } }
     if (!Array.isArray(pids)) pids = r.pump_id != null ? [r.pump_id] : [];
-    return { id: r.id, name: r.name, role: r.role, pump_id: r.pump_id, pump_ids: pids, opening_float: Number(r.opening_float) || 0 };
+    return { id: r.id, name: r.name, role: r.role, pump_id: r.pump_id, pump_ids: pids, opening_float: Number(r.opening_float) || 0, has_photo: !!r.photo_path };
   });
   // Par pompe et par produit : une seule agrégation (recette, volume, ventes). Le détail par pompe en est déduit.
   const [{ rows: pumpList }, { rows: prodRows }] = await Promise.all([
