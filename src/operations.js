@@ -257,16 +257,59 @@ r.get('/sales', wrap(async (req, res) => {
 }));
 
 // DÉPENSES
+const isBoss = req => ['SUPERADMIN', 'ADMIN', 'GERANT'].includes(req.user.role);
+// Responsable désigné : employé actif de la station, ou compte actif du client (rattaché à sa fiche employé s'il en a une).
+async function expenseResponsible(c, req, b) {
+  const unknown = () => new HttpError(400, 'Responsable inconnu ou inactif sur cette station');
+  if (b.responsible_employee_id) {
+    const { rows: [e] } = await c.query(
+      `SELECT id, user_id, TRIM(CONCAT_WS(' ', first_name, last_name)) AS name FROM employees
+        WHERE id = $1 AND station_id = $2 AND deleted_at IS NULL AND status <> 'inactif'`, [b.responsible_employee_id, req.sid]);
+    if (!e) throw unknown();
+    const userId = e.user_id == null ? null : Number(e.user_id);
+    return { employeeId: Number(e.id), userId, name: e.name, self: userId === Number(req.user.id) };
+  }
+  const { rows: [u] } = await c.query(
+    `SELECT u.id, u.client_id, COALESCE(NULLIF(TRIM(u.full_name), ''), u.login) AS name,
+            (SELECT e.id FROM employees e WHERE e.user_id = u.id AND e.station_id = $2 AND e.deleted_at IS NULL ORDER BY e.id LIMIT 1) AS employee_id
+       FROM users u
+      WHERE u.id = $1 AND u.active AND u.deleted_at IS NULL AND COALESCE(u.is_global, FALSE) = FALSE
+        AND (u.client_id = (SELECT client_id FROM stations WHERE id = $2) OR EXISTS (SELECT 1 FROM user_stations us WHERE us.user_id = u.id AND us.station_id = $2))`,
+    [b.responsible_user_id, req.sid]);
+  if (!u) throw unknown();
+  return { employeeId: u.employee_id == null ? null : Number(u.employee_id), userId: Number(u.id), clientId: u.client_id, name: u.name, self: Number(u.id) === Number(req.user.id) };
+}
+// Fonds de départ restant à chaque employé du quart (négatif = dépenses payées aussi sur ses encaissements).
+async function floatsLeft(q, shiftId) {
+  const { rows } = await q.query(
+    `SELECT se.employee_id, se.opening_float - COALESCE((SELECT SUM(x.amount) FROM expenses x
+              WHERE x.shift_id = se.shift_id AND x.employee_id = se.employee_id AND x.cash_source = 'employe' AND x.deleted_at IS NULL), 0) AS left_amount
+       FROM shift_employees se WHERE se.shift_id = $1`, [shiftId]);
+  return new Map(rows.map(x => [Number(x.employee_id), fl(x.left_amount)]));
+}
+// Caisse du gérant = solde de la caisse principale − fonds encore confiés aux employés du quart.
+async function managerCash(q, station, shiftId) {
+  const { rows: [reg] } = await q.query('SELECT id, balance FROM cash_registers WHERE station_id = $1 AND active ORDER BY id LIMIT 1', [station]);
+  if (!reg) return null;
+  const { rows: [own] } = await q.query('SELECT cash_register_id FROM shifts WHERE id = $1', [shiftId]);
+  const { rows: [t] } = await q.query('SELECT COALESCE(SUM(opening_float), 0) AS total FROM shift_employees WHERE shift_id = $1', [shiftId]);
+  const same = own && Number(own.cash_register_id) === Number(reg.id);
+  const floats = same && Number(t.total) > 0 ? fl([...(await floatsLeft(q, shiftId)).values()].reduce((a, x) => a + x, 0)) : 0;
+  return { balance: fl(reg.balance), floats, available: fl(reg.balance - floats) };
+}
 r.post('/expenses', need('expense.create'), body(z.object({
   category: z.string().min(1), amount: z.number().positive(), method: z.string().min(1),
   beneficiary: z.string().optional(), receipt_url: z.string().optional(), comment: z.string().optional(),
   employee_id: z.number().int().optional(),
-  responsible_user_id: z.number().int().positive(),
+  responsible_user_id: z.number().int().positive().optional(),   // compte du client
+  responsible_employee_id: z.number().int().positive().optional(), // employé de la station, avec ou sans compte
   client_ref: z.string().trim().min(1).max(128).optional().nullable(),
 })), wrap(async (req, res) => {
   await assertNotLocked(req.sid);
   const b = req.body;
+  if (!b.responsible_user_id === !b.responsible_employee_id) throw new HttpError(400, 'Désignez un seul responsable pour cette dépense');
   const clientRef = b.client_ref || null;
+  let info = null;   // responsable et provenance des espèces (notification après validation)
   const e = await tx(async c => {
     if (clientRef) {
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [`station:${req.sid}`, `expense:${clientRef}`]);
@@ -274,62 +317,91 @@ r.post('/expenses', need('expense.create'), body(z.object({
       if (prior) {
         const sameRequest = prior.category === b.category && sameMoney(prior.amount, b.amount) && prior.method === b.method &&
           (prior.beneficiary || null) === (b.beneficiary || null) && (prior.receipt_url || null) === (b.receipt_url || null) &&
-          (prior.comment || null) === (b.comment || null) && Number(prior.responsible_user_id) === Number(b.responsible_user_id);
+          (prior.comment || null) === (b.comment || null) && (b.responsible_employee_id
+            ? Number(prior.responsible_employee_id) === b.responsible_employee_id
+            : Number(prior.responsible_user_id) === Number(b.responsible_user_id));
         if (!sameRequest) throw new HttpError(409, 'Cette référence de requête est déjà utilisée pour une autre dépense. Générez une nouvelle référence.');
         return { ...prior, _idempotent_replay: true };
       }
     }
     const { rows: [sh] } = await c.query("SELECT id, opened_at, shift_date FROM shifts WHERE station_id = $1 AND status = 'ouvert'", [req.sid]);
     const stamp = businessStampFromShift(sh);
-    // Responsable (ANO-016) : obligatoire pour toute dépense ; compte utilisateur de la station ; désigné par une AUTRE personne ; motif obligatoire.
-    const respId = Number(b.responsible_user_id);
-    if (respId === req.user.id) throw new HttpError(400, 'Un autre utilisateur doit désigner le responsable de cette dépense');
-    const { rows: [resp] } = await c.query(
-      'SELECT u.id, u.active, u.deleted_at FROM users u JOIN user_stations us ON us.user_id = u.id AND us.station_id = $2 WHERE u.id = $1', [respId, req.sid]);
-    if (!resp || !resp.active || resp.deleted_at) throw new HttpError(400, 'Responsable inconnu ou inactif sur cette station');
+    // Responsable (ANO-016) : obligatoire avec motif ; employé actif de la station (avec ou sans compte) ou compte du client.
+    // « Un autre que vous », sauf pour le gérant et l'administrateur, qui peuvent se désigner.
+    const resp = await expenseResponsible(c, req, b);
+    if (resp.self && !isBoss(req)) throw new HttpError(400, 'Un autre utilisateur doit désigner le responsable de cette dépense');
     if (!String(b.comment || '').trim()) throw new HttpError(400, 'Motif obligatoire pour toute dépense');
-    const team = sh ? (await c.query('SELECT employee_id FROM shift_employees WHERE shift_id = $1', [sh.id])).rows.map(x => Number(x.employee_id)) : [];
-    // Si le responsable est aussi employé de la station, la dépense est rattachée à cet employé (écart de caisse du quart).
-    const { rows: [linkedEmp] } = await c.query('SELECT id FROM employees WHERE station_id = $1 AND user_id = $2 AND deleted_at IS NULL ORDER BY id LIMIT 1', [req.sid, respId]);
-    const linkedId = linkedEmp ? Number(linkedEmp.id) : null;
+    const team = sh ? (await c.query('SELECT employee_id, opening_float FROM shift_employees WHERE shift_id = $1', [sh.id])).rows : [];
+    const inTeam = id => team.some(x => Number(x.employee_id) === id);
+    const linkedId = resp.employeeId;
     let empId = b.employee_id != null ? Number(b.employee_id) : null;
     if (empId != null && empId !== linkedId) throw new HttpError(400, 'L’employé indiqué n’est pas le responsable désigné');
-    if (empId == null && linkedId != null && team.includes(linkedId)) empId = linkedId;
+    // Le gérant / l'administrateur qui se désigne paie sur la caisse du gérant, même s'il figure dans l'équipe.
+    if (resp.self && isBoss(req)) empId = null;
+    else if (empId == null && linkedId != null && inTeam(linkedId)) empId = linkedId;
     if (empId != null && !sh) throw new HttpError(400, 'Aucun quart ouvert : la dépense ne peut pas être attribuée à un employé');
-    if (empId != null && !team.includes(empId)) throw new HttpError(400, 'Cet employé ne fait pas partie du quart en cours');
-        const { rows: [e] } = await c.query(
-      `INSERT INTO expenses(station_id, shift_id, category, amount, method, beneficiary, receipt_url, comment, created_by, client_ref, spent_on, employee_id, responsible_user_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::date, CURRENT_DATE),$12,$13) RETURNING *`,
-      [req.sid, sh?.id || null, b.category, b.amount, b.method, b.beneficiary || null, b.receipt_url || null, b.comment || null, req.user.id, clientRef, stamp.spentOn, empId, respId]);
+    if (empId != null && !inTeam(empId)) throw new HttpError(400, 'Cet employé ne fait pas partie du quart en cours');
+    const cash = (await payMethod(c, req.sid, b.method))?.kind === 'especes';
+    const source = !cash ? null : empId != null ? 'employe' : 'caisse_gerant';
+    let floatBefore = null;
+    if (source === 'employe') floatBefore = (await floatsLeft(c, sh.id)).get(empId) ?? 0;
+    // Espèces prises à la caisse du gérant : caisse globale moins les fonds confiés aux employés.
+    if (source === 'caisse_gerant' && sh) {
+      const avail = await managerCash(c, req.sid, sh.id);
+      if (avail && avail.floats > 0 && b.amount > avail.available + 0.001)
+        throw new HttpError(409, `Caisse du gérant insuffisante : ${fl(Math.max(avail.available, 0))} disponibles (caisse ${fl(avail.balance)}, dont ${fl(avail.floats)} confiés aux employés)`);
+    }
+    const { rows: [e] } = await c.query(
+      `INSERT INTO expenses(station_id, shift_id, category, amount, method, beneficiary, receipt_url, comment, created_by, client_ref, spent_on, employee_id, responsible_user_id, responsible_employee_id, cash_source)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::date, CURRENT_DATE),$12,$13,$14,$15) RETURNING *`,
+      [req.sid, sh?.id || null, b.category, b.amount, b.method, b.beneficiary || null, b.receipt_url || null, b.comment || null, req.user.id, clientRef, stamp.spentOn, empId, resp.userId, resp.employeeId, source]);
+    info = { resp, source, floatBefore };
     await settle(c, { station: req.sid, method: b.method, amount: -b.amount, label: 'Dépense : ' + b.category, ref: ['expenses', e.id], shift: sh?.id, by: req.user.id, event_type: 'DEPENSE', description: b.comment || b.category });
     await audit(c, req, 'dépenses',
       stamp.backdated
         ? `Dépense ${b.category} : ${b.amount} (date quart ${stamp.spentOn})`
         : `Dépense ${b.category} : ${b.amount}`,
-      'expenses', e.id, null, { ...b, spent_on: e.spent_on, backdated: stamp.backdated });
+      'expenses', e.id, null, { ...b, spent_on: e.spent_on, backdated: stamp.backdated, responsable: info.resp.name, saisi_par: req.user.login, argent_retire_de: info.source,
+        ...(info.floatBefore != null ? { fonds_employe_avant: info.floatBefore, fonds_employe_apres: fl(info.floatBefore - b.amount) } : {}) });
     return e;
   });
   if (!e._idempotent_replay) {
-    const m = require('./messaging');
-    m.deliverSystemMessage({ clientId: req.user.client_id, userIds: [e.responsible_user_id], title: 'Dépense désignée à votre nom',
-      body: `${b.category} : ${b.amount} FCFA. Motif : ${b.comment}. Désignée par un autre utilisateur de la station.`,
-      kind: 'expense_assigned', refTable: 'expenses', refId: e.id }).catch(swallow('expenses:notify-responsable', null));
+    const from = info.source === 'employe' ? ' Espèces déduites de votre recette (fonds de départ puis encaissements).' : '';
+    if (info.resp.employeeId) {
+      await require('./employee_actions').track(pool, { stationId: req.sid, employeeId: info.resp.employeeId, kind: 'depense', amount: b.amount, refTable: 'expenses', refId: e.id, actorUserId: req.user.id,
+        description: `Dépense désignée à votre nom : ${b.category}. Motif : ${b.comment}.${from}` });
+    } else if (info.resp.userId !== req.user.id) {
+      require('./messaging').deliverSystemMessage({ clientId: info.resp.clientId, userIds: [info.resp.userId], title: 'Dépense désignée à votre nom',
+        body: `${b.category} : ${b.amount} FCFA. Motif : ${b.comment}. Désignée par ${req.user.login}.`,
+        kind: 'expense_assigned', refTable: 'expenses', refId: e.id }).catch(swallow('expenses:notify-responsable', null));
+    }
   }
   const replay = Boolean(e?._idempotent_replay);
   if (replay) delete e._idempotent_replay;
   res.status(replay ? 200 : 201).json(e);
 }));
 
-// Responsables possibles d'une dépense : comptes actifs de la station (employé, admin, gérant…).
+// Responsables possibles : employés actifs de la station (avec ou sans compte) et comptes du client.
 r.get('/expenses/responsables', need('expense.create'), wrap(async (req, res) => {
-  const { rows } = await pool.query(
-    `SELECT u.id, COALESCE(NULLIF(TRIM(CONCAT_WS(' ', e.first_name, e.last_name)), ''), u.login) AS name
-       FROM users u
-       JOIN user_stations us ON us.user_id = u.id AND us.station_id = $1
-       LEFT JOIN employees e ON e.user_id = u.id AND e.station_id = $1 AND e.deleted_at IS NULL
-      WHERE u.active AND u.deleted_at IS NULL AND u.client_id = $2
-      ORDER BY name`, [req.sid, req.user.client_id]);
-  res.json(rows);
+  const boss = isBoss(req);
+  const { rows: [sh] } = await pool.query("SELECT id FROM shifts WHERE station_id = $1 AND status = 'ouvert'", [req.sid]);
+  const floats = sh ? await floatsLeft(pool, sh.id) : new Map();
+  const { rows: emps } = await pool.query(
+    `SELECT id, user_id, TRIM(CONCAT_WS(' ', first_name, last_name)) AS name FROM employees
+      WHERE station_id = $1 AND deleted_at IS NULL AND status <> 'inactif' ORDER BY last_name, first_name`, [req.sid]);
+  const { rows: users } = await pool.query(
+    `SELECT u.id, COALESCE(NULLIF(TRIM(u.full_name), ''), u.login) AS name FROM users u
+      WHERE u.active AND u.deleted_at IS NULL AND COALESCE(u.is_global, FALSE) = FALSE
+        AND (u.client_id = (SELECT client_id FROM stations WHERE id = $1) OR EXISTS (SELECT 1 FROM user_stations us WHERE us.user_id = u.id AND us.station_id = $1))
+        AND NOT EXISTS (SELECT 1 FROM employees e WHERE e.user_id = u.id AND e.station_id = $1 AND e.deleted_at IS NULL)
+      ORDER BY name`, [req.sid]);
+  const list = [
+    ...emps.map(e => ({ key: 'e:' + e.id, employee_id: Number(e.id), id: e.user_id == null ? null : Number(e.user_id), name: e.name, in_shift: floats.has(Number(e.id)),
+      self: Number(e.user_id) === Number(req.user.id), ...(boss && floats.has(Number(e.id)) ? { float_left: floats.get(Number(e.id)) } : {}) })),
+    ...users.map(u => ({ key: 'u:' + u.id, employee_id: null, id: Number(u.id), name: u.name, in_shift: false, self: Number(u.id) === Number(req.user.id) })),
+  ].filter(x => boss || !x.self);
+  const cash = boss && sh ? await managerCash(pool, req.sid, sh.id) : null;
+  res.json(cash ? list.map(x => ({ ...x, manager_cash: cash.available })) : list);
 }));
 
 // CAISSE

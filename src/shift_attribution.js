@@ -78,10 +78,11 @@ function computeEmployeeClosings({ team, fuelByEmp, declaredFuelByEmp, cashDecla
     const nonCashTotal = fl(nonCash.mobile_money + nonCash.card + nonCash.credit);
     if (nonCashTotal > undeclared + 0.01) throw new AttributionError('Les paiements non espèces de ' + name + ' (' + nonCashTotal + ') dépassent son carburant non déclaré (' + undeclared + ').');
     const expensesCash = fl(expensesByEmp.get(id) || 0);   // dépenses en espèces dont cet employé est responsable
-    const expected = fl(cashDeclared + undeclared - nonCashTotal - expensesCash);
+    const float = fl((team.find(t => t.id === id) || {}).float || 0);   // fonds de départ reçu à l'ouverture, à remettre avec la recette
+    const expected = fl(float + cashDeclared + undeclared - nonCashTotal - expensesCash);
     const counted = inp ? fl(inp.counted_cash) : null;
     rows.push({ employee_id: id, name, in_team: nameOf.has(id), fuel_liters: fuel.liters, fuel_amount: fuel.amount, declared_fuel: declared, undeclared, overdeclared: over,
-      non_cash: nonCash, cash_declared: cashDeclared, expenses_cash: expensesCash, expected_cash: expected, counted_cash: counted, cash_gap: counted == null ? null : fl(counted - expected) });
+      non_cash: nonCash, cash_declared: cashDeclared, expenses_cash: expensesCash, opening_float: float, expected_cash: expected, counted_cash: counted, cash_gap: counted == null ? null : fl(counted - expected) });
   }
   const unowned = fuelByEmp.get(null) || null;
   return { rows, unowned: unowned && { liters: unowned.liters, amount: unowned.amount },

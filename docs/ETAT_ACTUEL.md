@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-24 : fonds de départ par employé, responsable de dépense élargi et provenance des espèces (migration 130, `Dossier CHANGELOG/FONDS_EMPLOYES_ET_DEPENSES_2026-12-24.md`), modifications non envoyées sur GitHub. **Prochaine tâche** : essai par le propriétaire puis livraison.
+
 > Ajout 2026-12-23 (4) : accueil public, en-tête fixe, logo à gauche, finitions, branche `feat/accueil-pro` (`Dossier CHANGELOG/ACCUEIL_ENTETE_FIXE_FINITIONS_2026-12-23.md`). **Prochaine tâche** : fusion puis contrôle sur le site.
 
 > Ajout 2026-12-23 (3) : en-tête de l’accueil aligné au téléphone, traces de menu retirées, branche `fix/entete-accueil-telephone`, non fusionnée (`Dossier CHANGELOG/EN-TETE_ACCUEIL_TELEPHONE_2026-12-23.md`). **Prochaine tâche** : fusion puis contrôle sur le site.

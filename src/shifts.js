@@ -39,6 +39,8 @@ const openSchema = z.object({
   cash_register_id: z.number().int(),
   opening_cash: z.number().min(0),
   employee_ids: z.array(z.number().int()).default([]),
+  // Fonds de départ remis à chaque employé (facultatif) : leur somme devient la caisse initiale du quart.
+  employee_floats: z.array(z.object({ employee_id: z.number().int(), amount: z.number().min(0) })).default([]),
   employee_roles: z.array(z.object({ employee_id: z.number().int(), role: z.string().trim().min(1).max(80) })).default([]),
   pump_assignments: z.array(z.object({ employee_id: z.number().int(), pump_id: z.number().int() })).default([]),
   counters: z.array(z.object({ counter_id: z.number().int(), index_start: z.number().min(0) })).min(1),
@@ -143,6 +145,15 @@ r.post('/open', need('shift.open'), body(openSchema), wrap(async (req, res) => {
     if (nb.previous && nb.previous.closed_at && new Date(nb.previous.closed_at).getTime() > effOpen.getTime() + 1000)
       throw new HttpError(409, 'Cette date/heure d\'ouverture chevauche le quart N° ' + nb.previous.number + ' (clôturé le ' + fmtDt(nb.previous.closed_at) + ').');
     const inserted = !!nb.next; // un quart plus récent existe déjà → insertion dans l'historique
+    const participantIds = [...new Set([...(b.employee_ids || []), ...(b.employee_roles || []).map(x => x.employee_id)])];
+    const floats = new Map();
+    for (const x of b.employee_floats) {
+      if (floats.has(x.employee_id)) throw new HttpError(400, 'Fonds de départ saisi deux fois pour le même employé');
+      if (x.amount > 0 && !participantIds.includes(x.employee_id)) throw new HttpError(400, 'Fonds de départ : cet employé ne fait pas partie du quart');
+      floats.set(x.employee_id, fl(x.amount));
+    }
+    const floatTotal = fl([...floats.values()].reduce((a, x) => a + x, 0));
+    const openingCash = floatTotal > 0 ? floatTotal : b.opening_cash;
     const nbIdx = inserted ? await neighbourIndexes(c, req.sid, effOpen) : { prevEnd: {}, nextStart: {} };
     const { rows: [n] } = await c.query('SELECT COALESCE(MAX(number), 0) + 1 AS n FROM shifts WHERE station_id = $1', [req.sid]);
     const { rows: [reg] } = await c.query('SELECT id, balance FROM cash_registers WHERE id = $1 AND station_id = $2 AND active FOR UPDATE', [b.cash_register_id, req.sid]);
@@ -150,11 +161,12 @@ r.post('/open', need('shift.open'), body(openSchema), wrap(async (req, res) => {
     const { rows: [s] } = await c.query(
       `INSERT INTO shifts(station_id, number, shift_date, kind, planned_start, planned_end, opened_at, manager_id, cash_register_id, opening_cash, status)
        VALUES ($1,$2,COALESCE($9::date, CURRENT_DATE),$3,$4,$5,COALESCE($10::timestamptz, now()),$6,$7,$8,'ouvert') RETURNING *`,
-      [req.sid, n.n, b.kind, b.planned_start || null, b.planned_end || null, req.user.id, reg.id, b.opening_cash,
+      [req.sid, n.n, b.kind, b.planned_start || null, b.planned_end || null, req.user.id, reg.id, openingCash,
        resolvedShiftDate, resolvedOpenedAt ? resolvedOpenedAt.toISOString() : null]);
     // Quart inséré dans l'historique : le solde courant de la caisse (qui inclut les quarts plus récents) ne doit pas être
     // recalé sur une caisse initiale passée ; l'écart éventuel est constaté à la clôture (caisse théorique du quart).
-    const diff = inserted ? 0 : fl(b.opening_cash - reg.balance);
+    // Avec des fonds par employé, ils sont pris dans la caisse globale : le reste (caisse du gérant) n'est pas effacé.
+    const diff = floatTotal > 0 ? (inserted ? 0 : Math.max(fl(floatTotal - reg.balance), 0)) : inserted ? 0 : fl(b.opening_cash - reg.balance);
     if (diff) await cashMove(c, { reg: reg.id, shift: s.id, kind: 'ouverture', amount: diff, label: 'Ajustement de la caisse initiale', by: req.user.id });
 
     // Tous les compteurs des pompes actives doivent être relevés
@@ -179,11 +191,10 @@ r.post('/open', need('shift.open'), body(openSchema), wrap(async (req, res) => {
       if (!inserted) await c.query('UPDATE pump_counters SET current_index = $2 WHERE id = $1', [k.id, x.index_start]);
     }
     const roleByEmployee = new Map((b.employee_roles || []).map(x => [x.employee_id, x.role]));
-    const participantIds = [...new Set([...(b.employee_ids || []), ...(b.employee_roles || []).map(x => x.employee_id)])];
     for (const eid of participantIds) {
       const { rowCount } = await c.query(
-        'INSERT INTO shift_employees(shift_id, employee_id, role_in_shift) SELECT $1, id, $3 FROM employees WHERE id = $2 AND station_id = $4',
-        [s.id, eid, roleByEmployee.get(eid) || null, req.sid]);
+        'INSERT INTO shift_employees(shift_id, employee_id, role_in_shift, opening_float) SELECT $1, id, $3, $5 FROM employees WHERE id = $2 AND station_id = $4',
+        [s.id, eid, roleByEmployee.get(eid) || null, req.sid, floats.get(eid) || 0]);
       if (!rowCount) throw new HttpError(400, 'Employé inconnu : ' + eid);
     }
     // Affectations multi-pompes (max 2 / employé, 1 employé / pompe)
@@ -244,7 +255,8 @@ r.post('/open', need('shift.open'), body(openSchema), wrap(async (req, res) => {
         ? ('Ouverture du quart N° ' + s.number + ' (date antérieure ' + (shiftDateStr || openedIso.slice(0, 10)) + ')')
         : ('Ouverture du quart N° ' + s.number),
       'shifts', s.id, null, {
-        caisse_initiale: b.opening_cash,
+        caisse_initiale: openingCash,
+        fonds_employes: [...floats].map(([employee_id, amount]) => ({ employee_id, amount })),
         shift_date: shiftDateStr,
         opened_at: openedIso,
         backdated: isBackdated,
@@ -255,6 +267,13 @@ r.post('/open', need('shift.open'), body(openSchema), wrap(async (req, res) => {
       });
     return s;
   });
+  // Chaque participant est prévenu dans sa messagerie (montant reçu le cas échéant).
+  try {
+    const { rows: team } = await pool.query('SELECT employee_id, opening_float FROM shift_employees WHERE shift_id = $1', [shift.id]);
+    for (const t of team) await require('./employee_actions').track(pool, { stationId: req.sid, employeeId: t.employee_id, kind: 'quart', refTable: 'shifts', refId: shift.id, actorUserId: req.user.id,
+      amount: Number(t.opening_float) > 0 ? Number(t.opening_float) : null,
+      description: `Affectation au quart N° ${shift.number}` + (Number(t.opening_float) > 0 ? ', avec un fonds de départ à votre nom' : '') });
+  } catch (e) { console.warn('[quart] affectation non notifiée :', e.message); }
   // Les incohérences d’index sont signalées après validation de l’ouverture.
   try {
     const { rows: [actor] } = await pool.query('SELECT client_id FROM users WHERE id = $1 AND deleted_at IS NULL', [req.user.id]);
@@ -317,6 +336,7 @@ r.get('/current', wrap(async (req, res) => {
     pool.query(`SELECT se.employee_id AS id,
                        TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')) AS name,
                        se.role_in_shift AS role,
+                       se.opening_float AS opening_float,
                        se.pump_id AS pump_id,
                        COALESCE(
                          (SELECT json_agg(sep.pump_id ORDER BY sep.pump_id)
@@ -333,7 +353,7 @@ r.get('/current', wrap(async (req, res) => {
     let pids = r.pump_ids;
     if (typeof pids === 'string') { try { pids = JSON.parse(pids); } catch (_) { pids = []; } }
     if (!Array.isArray(pids)) pids = r.pump_id != null ? [r.pump_id] : [];
-    return { id: r.id, name: r.name, role: r.role, pump_id: r.pump_id, pump_ids: pids };
+    return { id: r.id, name: r.name, role: r.role, pump_id: r.pump_id, pump_ids: pids, opening_float: Number(r.opening_float) || 0 };
   });
   // Par pompe et par produit : une seule agrégation (recette, volume, ventes). Le détail par pompe en est déduit.
   const [{ rows: pumpList }, { rows: prodRows }] = await Promise.all([
@@ -541,7 +561,7 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       // A'. Rattachement par employé : chacun n'est responsable que de SES pompes (attribuées à l'ouverture), SES ventes saisies,
       // SES espèces remises. Un employé seul sur le quart est responsable de tout (comportement historique).
       const { rows: teamRows } = await c.query(
-        `SELECT se.employee_id AS id, TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')) AS name
+        `SELECT se.employee_id AS id, TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')) AS name, se.opening_float
            FROM shift_employees se JOIN employees e ON e.id = se.employee_id WHERE se.shift_id = $1 ORDER BY se.employee_id`, [s.id]);
       const { rows: ownRows } = await c.query(
         `SELECT employee_id, pump_id FROM shift_employees WHERE shift_id = $1 AND pump_id IS NOT NULL
@@ -567,12 +587,13 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       const expensesUnassigned = fl(expUn.t);
       // Dépenses rattachées à un responsable désigné (règle ANO-016) : détail au rapport de fermeture.
       const { rows: expResp } = await c.query(`SELECT e.category, e.amount, e.method, e.comment,
-          COALESCE(NULLIF(TRIM(CONCAT_WS(' ', emp.first_name, emp.last_name)), ''), u.login) AS responsible
+          COALESCE(NULLIF(TRIM(CONCAT_WS(' ', re.first_name, re.last_name)), ''), NULLIF(TRIM(CONCAT_WS(' ', emp.first_name, emp.last_name)), ''), u.login) AS responsible
         FROM expenses e LEFT JOIN users u ON u.id = e.responsible_user_id
         LEFT JOIN employees emp ON emp.user_id = u.id AND emp.station_id = e.station_id AND emp.deleted_at IS NULL
+        LEFT JOIN employees re ON re.id = e.responsible_employee_id
         WHERE e.shift_id = $1 AND e.deleted_at IS NULL ORDER BY e.id`, [s.id]);   // dépenses en espèces hors employé : au nom de leur auteur, affichées au rapport
       const { rows: qtyEmp } = await c.query("SELECT sa.employee_id, d.product_id, COALESCE(SUM(d.quantity),0) AS q FROM sale_details d JOIN sales sa ON sa.id = d.sale_id WHERE sa.shift_id = $1 AND sa.status = 'valide' AND sa.employee_id IS NOT NULL GROUP BY sa.employee_id, d.product_id", [s.id]);
-      const team = teamRows.map(t => ({ id: Number(t.id), name: t.name || ('Employé ' + t.id) }));
+      const team = teamRows.map(t => ({ id: Number(t.id), name: t.name || ('Employé ' + t.id), float: Number(t.opening_float) || 0 }));
       const multi = team.length >= 2, soleId = team.length === 1 ? team[0].id : null;
       const nameById = id => (team.find(t => t.id === Number(id)) || {}).name || ('Employé ' + id);
       const soldQty = new Map();
@@ -690,7 +711,7 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       const employeesReport = empCl.rows.map(r => ({
         employee_id: r.employee_id, name: r.name,
         pumps: [...ownersMap.entries()].filter(([, e]) => e === r.employee_id).map(([pid]) => pumpName.get(pid)).filter(Boolean),
-        fuel_liters: r.fuel_liters, fuel_amount: r.fuel_amount, declared_fuel: r.declared_fuel, undeclared: r.undeclared, non_cash: r.non_cash, cash_declared: r.cash_declared, expenses_cash: r.expenses_cash,
+        fuel_liters: r.fuel_liters, fuel_amount: r.fuel_amount, declared_fuel: r.declared_fuel, undeclared: r.undeclared, non_cash: r.non_cash, cash_declared: r.cash_declared, expenses_cash: r.expenses_cash, opening_float: r.opening_float,
         expected_cash: multi ? r.expected_cash : null, counted_cash: multi ? r.counted_cash : null,
         cash_gap: multi ? r.cash_gap : (soleId === r.employee_id ? gap : null),
         stock_gaps: gaps.flatMap(g => (g.parts || (soleId != null ? [{ employee_id: soleId, amount: g.amount }] : [])).filter(x => x.employee_id === r.employee_id).map(x => ({ product: g.name, amount: x.amount }))),

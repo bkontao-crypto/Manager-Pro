@@ -34,7 +34,7 @@ async function ownCurrent(pool, req, data) {
   const { opening_cash, cash_gap, ...shift } = data;
   return { ...shift, own_scope: true, pumps,
     counters: closer ? data.counters : (data.counters || []).filter(c => myPumps.has(Number(c.pump_id))),
-    team: closer ? data.team : me,
+    team: closer ? (data.team || []).map(t => Number(t.id) === empId ? t : (({ opening_float, ...x }) => x)(t)) : me,
     sales: { n: shop.length, total: sum(shop, 'total') },
     fuel_declared: { n: new Set(fuelRows.map(x => x.id)).size, total: sum(fuelRows, 'amount'), liters: sum(fuelRows, 'quantity') },
     credit: { n: credit.length, total: sum(credit, 'credit') },
