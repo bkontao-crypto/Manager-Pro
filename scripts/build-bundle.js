@@ -71,7 +71,7 @@ const BUNDLES = [
     '/ext-my-profile.js', '/ext-myday.js', '/ext-push.js', '/ext-confort.js',
     '/ext-help.js', '/ext-sidebar-pub.js', '/ext-about.js', '/ext-aide-demo.js',
     '/ext-calc.js', '/ext-offline-sales.js', '/ext-offline-close.js', '/qr-decoder.js',
-    '/ext-qr-scan.js', '/ext-quart-view.js', '/ext-pompiste-home.js',
+    '/ext-qr-scan.js', '/ext-quart-view.js', '/ext-pompiste-home.js', '/ext-close-wizard.js',
     '/pwa.js', '/ext-vitals.js'
   ]]
 ];
@@ -82,7 +82,7 @@ const BUNDLES = [
 const CSS_BUNDLE = 'ui';
 const CSS_FILES = [
   '/app.css', '/ext-shell.css', '/ext-about.css', '/design-v2.css', '/performance-motion.css',
-  '/responsive-v3.css', '/ext-polish.css', '/ext-calc.css', '/ext-quart-view.css',
+  '/responsive-v3.css', '/ext-polish.css', '/ext-calc.css', '/ext-quart-view.css', '/ext-close-wizard.css',
   '/ext-sa-dash.css', '/ext-product-profile.css', '/ext-my-profile.css',
   '/ext-product-catalog.css', '/ext-parties.css', '/ext-treasury.css', '/ext-accounting.css',
   '/home-editor.css', '/responsive-phone.css', '/ext-banner.css', '/ext-license-ticker.css',

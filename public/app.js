@@ -787,7 +787,8 @@ window.shiftShareEmail = shiftShareEmail; window.shiftShareWa = shiftShareWa;
 
 async function vRapq() {
   const s = await G('/shifts/' + arg); if (s.own_scope) return vMonRapport(s); if (!s.report) return '<p>Aucun rapport : le quart n\'est pas clôturé.</p>';
-  return `<div class="bar"><button onclick="window.print()">Imprimer</button><button onclick="dlFile('/shifts/${s.id}/report.pdf','quart-${s.number}')">Exporter en PDF</button><button class="b2" onclick="go('quart')">Retour</button></div><div class="bar" id="share-bar"><button class="b2" onclick="shiftShareEmail(${Number(s.id)},'employees',this)">✉ PDF individuel à chaque employé</button><button class="b2" onclick="shiftShareEmail(${Number(s.id)},'closer',this)">✉ Rapport complet au clôturant</button><button class="b2" onclick="shiftShareWa(${Number(s.id)},'employees')">WhatsApp individuel</button><button class="b2" onclick="shiftShareWa(${Number(s.id)},'closer')">WhatsApp clôturant</button></div>` + repHtml(s.report) + `<div class="card"><b>Justification</b><p>${esc(s.gap_justification) || '-'}</p><b>Observations</b><p>${esc(s.observations) || '-'}</p></div><p style="margin-top:40px">Responsable : ____________ &nbsp; Employé : ____________ &nbsp; Gérant : ____________</p>`;
+  const body = window.cwzReport && s.report.stock_available ? window.cwzReport(s.report) + `<details class="cwz-more"><summary>Tableaux détaillés (compteurs, caisse, anomalies)</summary>${repHtml(s.report)}</details>` : repHtml(s.report);
+  return `<div class="bar"><button onclick="window.print()">Imprimer</button><button onclick="dlFile('/shifts/${s.id}/report.pdf','quart-${s.number}')">Exporter en PDF</button><button class="b2" onclick="go('quart')">Retour</button></div><div class="bar" id="share-bar"><button class="b2" onclick="shiftShareEmail(${Number(s.id)},'employees',this)">✉ PDF individuel à chaque employé</button><button class="b2" onclick="shiftShareEmail(${Number(s.id)},'closer',this)">✉ Rapport complet au clôturant</button><button class="b2" onclick="shiftShareWa(${Number(s.id)},'employees')">WhatsApp individuel</button><button class="b2" onclick="shiftShareWa(${Number(s.id)},'closer')">WhatsApp clôturant</button></div>` + body + `<div class="card"><b>Justification</b><p>${esc(s.gap_justification) || '-'}</p><b>Observations</b><p>${esc(s.observations) || '-'}</p></div><p style="margin-top:40px">Responsable : ____________ &nbsp; Employé : ____________ &nbsp; Gérant : ____________</p>`;
 }
 // Rapport individuel de l'employé sans droit de gestion : seulement sa situation (décision 2026-12-05).
 async function vMonRapport(s) {
@@ -841,13 +842,16 @@ async function manageProductCategories() {
 }
 async function editProductCategory(id) { const rows=await G('/categories'), c=rows.find(x=>x.id===id); if(!c)return; form('Modifier la catégorie', [['label','Nom']], {label:c.label}, async d=>{await api('PATCH','/categories/'+id,{label:d.label}); await manageProductCategories();}); }
 async function deleteProductCategory(id) { if(!confirm('Supprimer cette catégorie ? Les catégories utilisées par des produits ne peuvent pas être supprimées.'))return; await api('DELETE','/categories/'+id); await manageProductCategories(); }
-const addP = async () => { await loadProductCategories(); form('Produit', [['category', 'Catégorie', 's', CAT], ['name', 'Nom'], ['barcode', 'Code-barres / EAN'], ['sku', 'Référence interne (SKU)'], ['unit', 'Unité'], ...(can('cost.view') ? [['buy_price', 'Prix achat', 'number']] : []), ['sell_price', 'Prix vente', 'number'], ['min_stock', 'Seuil minimum', 'number'], ['initial_stock', 'Stock initial', 'number']], { unit: 'L' }, async d => { await Po('/products', d); closeM(); go('prod'); }); };
+const addP = async () => { await loadProductCategories(); form('Produit', [['category', 'Catégorie', 's', CAT], ['name', 'Nom'], ['product_type', 'Type (ex. Huile moteur 15W40)'], ['brand', 'Marque'], ['pack_format', 'Format (ex. 1 L)'], ['barcode', 'Code-barres / EAN'], ['sku', 'Référence interne (SKU)'], ['unit', 'Unité'], ...(can('cost.view') ? [['buy_price', 'Prix achat', 'number']] : []), ['sell_price', 'Prix vente', 'number'], ['min_stock', 'Seuil minimum', 'number'], ['initial_stock', 'Stock initial', 'number']], { unit: 'L' }, async d => { await Po('/products', d); closeM(); go('prod'); }); };
 function editP(id) {
   const p = PSC.find(x => x.id == id);
   if (!p) return toast('Produit introuvable', 'error');
   loadProductCategories().then(() => form('Modifier ' + esc(p.name), [
     ['category', 'Catégorie', 's', CAT],
     ['name', 'Nom'],
+    ['product_type', 'Type (ex. Huile moteur 15W40)'],
+    ['brand', 'Marque'],
+    ['pack_format', 'Format (ex. 1 L)'],
     ['barcode', 'Code-barres / EAN'],
     ['sku', 'Référence interne (SKU)'],
     ['unit', 'Unité'],
@@ -856,7 +860,7 @@ function editP(id) {
     ['min_stock', 'Seuil', 'number']
   ], p, async d => {
     const ch = {};
-    for (const k of ['category', 'name', 'barcode', 'sku', 'unit', ...(can('cost.view') ? ['buy_price'] : []), 'sell_price', 'min_stock']) {
+    for (const k of ['category', 'name', 'product_type', 'brand', 'pack_format', 'barcode', 'sku', 'unit', ...(can('cost.view') ? ['buy_price'] : []), 'sell_price', 'min_stock']) {
       if (String(d[k] ?? '') !== String(p[k] ?? '')) ch[k] = d[k];
     }
     if (!Object.keys(ch).length) { closeM(); return; }
