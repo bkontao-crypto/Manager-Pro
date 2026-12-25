@@ -195,6 +195,22 @@ r.post('/sales', need('sale.create'), body(saleSchema), wrap(async (req, res) =>
   res.status(replay ? 200 : 201).json(out);
 }));
 
+// Annulation d'une vente d'un quart ouvert (utilisée ici et par l'annulation d'un quart).
+/** s : ligne de sales verrouillée, avec cash_register_id (celui du quart). */
+async function cancelSale(c, req, s, reason) {
+  await c.query("UPDATE sales SET status = 'annule', cancelled_by = $2, cancel_reason = $3 WHERE id = $1 AND station_id = $4", [s.id, req.user.id, reason, req.sid]);
+  const { rows: det } = await c.query('SELECT product_id, quantity FROM sale_details WHERE sale_id = $1', [s.id]);
+  if (s.kind === 'produits') for (const d of det) await stockMove(c, { station: req.sid, product: d.product_id, kind: 'retour', qty: d.quantity, shift: s.shift_id, ref: ['sales', s.id], comment: 'Annulation', by: req.user.id });
+  const { rows: pays } = await c.query('SELECT method, amount FROM payments WHERE sale_id = $1', [s.id]);
+  for (const p of pays) {
+    const { rows: [pm] } = await c.query('SELECT kind FROM payment_methods WHERE station_id = $1 AND code = $2', [req.sid, p.method]);
+    const k = pm?.kind || (p.method === 'especes' ? 'especes' : p.method === 'credit' ? 'credit' : 'autre');
+    if (k === 'especes') await cashMove(c, { reg: s.cash_register_id, shift: s.shift_id, kind: 'decaissement', amount: -p.amount, label: 'Annulation vente N° ' + s.id, ref: ['sales', s.id], by: req.user.id });
+    else if (k === 'credit') { await c.query('UPDATE customers SET balance = balance - $2 WHERE id = $1 AND station_id = $3', [s.customer_id, p.amount, req.sid]); await ledger(c, { customer: s.customer_id, station: req.sid, kind: 'annulation', amount: -p.amount, ref: ['sales', s.id], by: req.user.id }); }
+    else await accountMove(c, { station: req.sid, method: p.method, amount: -p.amount, label: 'Annulation vente N° ' + s.id, ref: ['sales', s.id], shift: s.shift_id, by: req.user.id });
+  }
+}
+
 // ANNULATION d'une vente : uniquement pendant que le quart est ouvert, avec motif obligatoire
 r.post('/sales/:id/cancel', need('sale.delete'), body(z.object({ reason: z.string().min(3) })), wrap(async (req, res) => {
   await assertNotLocked(req.sid);
@@ -204,18 +220,7 @@ r.post('/sales/:id/cancel', need('sale.delete'), body(z.object({ reason: z.strin
     if (!s) throw new HttpError(404, 'Vente introuvable');
     if (s.status !== 'valide') throw new HttpError(409, 'Vente déjà annulée');
     if (s.shift_status !== 'ouvert') throw new HttpError(409, 'Quart clôturé : la vente est verrouillée');
-    await c.query("UPDATE sales SET status = 'annule', cancelled_by = $2, cancel_reason = $3 WHERE id = $1 AND station_id = $4", [s.id, req.user.id, req.body.reason, req.sid]);
-    const { rows: det } = await c.query('SELECT product_id, quantity FROM sale_details WHERE sale_id = $1', [s.id]);
-    if (s.kind === 'produits') for (const d of det) await stockMove(c, { station: req.sid, product: d.product_id, kind: 'retour', qty: d.quantity, shift: s.shift_id, ref: ['sales', s.id], comment: 'Annulation', by: req.user.id });
-    const { rows: pays } = await c.query('SELECT method, amount FROM payments WHERE sale_id = $1', [s.id]);
-    for (const p of pays) {
-      const { rows: [pm] } = await c.query('SELECT kind FROM payment_methods WHERE station_id = $1 AND code = $2', [req.sid, p.method]);
-      const k = pm?.kind || (p.method === 'especes' ? 'especes' : p.method === 'credit' ? 'credit' : 'autre');
-      if (k === 'especes') await cashMove(c, { reg: s.cash_register_id, shift: s.shift_id, kind: 'decaissement', amount: -p.amount, label: 'Annulation vente N° ' + s.id, ref: ['sales', s.id], by: req.user.id });
-      else if (k === 'credit') { await c.query('UPDATE customers SET balance = balance - $2 WHERE id = $1 AND station_id = $3', [s.customer_id, p.amount, req.sid]); await ledger(c, { customer: s.customer_id, station: req.sid, kind: 'annulation', amount: -p.amount, ref: ['sales', s.id], by: req.user.id }); }
-      else await accountMove(c, { station: req.sid, method: p.method, amount: -p.amount, label: 'Annulation vente N° ' + s.id, ref: ['sales', s.id], shift: s.shift_id, by: req.user.id });
-    }
-    await audit(c, req, 'ventes', 'Annulation de la vente N° ' + s.id, 'sales', s.id, { statut: 'valide', total: s.total }, { statut: 'annule', motif: req.body.reason });
+    await cancelSale(c, req, s, req.body.reason);
   });
   res.json({ ok: true });
 }));
@@ -673,3 +678,4 @@ r.post('/customers/:id/payments', need('cash.manage', 'sale.create'), body(z.obj
 }));
 
 module.exports = r;
+module.exports.cancelSale = cancelSale;

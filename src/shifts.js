@@ -3,6 +3,8 @@ const express = require('express');
 const { swallow } = require('./safe');
 const { z } = require('zod');
 const { pool, tx, fl, f3, HttpError, Preview, wrap, body, need, audit, cashMove, stockMove, setting, accountMove, assertLinkedMethod, ledger, hasManagerView } = require('./core');
+const { cancelShift } = require('./shift_cancel');
+const { assertNotLocked } = require('./premium');
 const { myEmployeeId, ownCurrent, mine } = require('./shift_own_scope');
 const { sendSystemAlert } = require('./messaging');
 const { notifyQuartEvent, notifyAnomalie } = require('../services/emailService');
@@ -33,6 +35,12 @@ async function isAssignedToShift(userId, shiftId, stationId) {
     [shiftId, userId, stationId]);
   return rowCount > 0;
 }
+
+// Annulation du quart en cours (ventes, dépenses et paiements annulés avec lui).
+r.post('/:id/cancel', need('shift.cancel'), body(z.object({ reason: z.string().trim().min(3).max(500) })), wrap(async (req, res) => {
+  await assertNotLocked(req.sid);
+  res.json(await tx(c => cancelShift(c, req, +req.params.id, req.body.reason)));
+}));
 
 const openSchema = z.object({
   kind: z.string().min(1),
