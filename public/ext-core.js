@@ -219,7 +219,7 @@ async function openQ() {
   window.ptDelPump = btn => { const r = btn.closest('.pt-row'), w = r.querySelector('.pt-pump2-wrap'); if (w) { w.querySelector('select').value = ''; w.style.display = 'none'; } ptRefresh(); };
   window.ptRemove = btn => { const r = btn.closest('.pt-row'); if (rows().length <= 1) { r.querySelectorAll('select, input').forEach(x => { x.value = ''; }); const w = r.querySelector('.pt-pump2-wrap'); if (w) w.style.display = 'none'; } else r.remove(); ptRefresh(); ptTotal(); };
   const participants = `<div style="margin-top:14px"><b>Participants du quart</b>
-      <p style="color:var(--m);font-size:12px;margin:2px 0 8px">Ajoutez uniquement les employés présents. Une ligne vide est ignorée.</p>
+      <p style="color:var(--m);font-size:12px;margin:2px 0 8px">Au moins un employé est obligatoire. Ajoutez uniquement les employés présents ; une ligne vide est ignorée.</p>
       <div id="pt-list" style="max-height:36vh;overflow:auto;padding-right:2px">${rowHtml()}</div>
       <button type="button" class="b2" id="pt-add" onclick="ptAdd()">+ Ajouter un participant</button></div>`;
   const _now = new Date(), _pad = n => String(n).padStart(2, '0');
@@ -241,6 +241,7 @@ async function openQ() {
         if (pumps.length === 2 && pumps[0] === pumps[1]) throw new Error('Les deux pompes d’un même employé doivent être différentes.');
         return { id: r.querySelector('.pt-emp').value, role: r.querySelector('.pt-role').value, pumps, float: parseFloat(r.querySelector('.pt-float').value) || 0 };
       }).filter(x => x.id);
+      if (!chosen.length) throw new Error('Affectez au moins un employé avant d’ouvrir le quart.');
       if (new Set(chosen.map(x => x.id)).size !== chosen.length) throw new Error('Un employé ne peut être ajouté qu’une seule fois.');
       const employee_roles = chosen.map(x => ({ employee_id: +x.id, role: ROLE_LABEL[x.role] || 'Participant' }));
       if (employee_roles.filter(x => x.role === 'Chef de quart').length > 1) throw new Error('Un seul chef de quart peut être désigné.');

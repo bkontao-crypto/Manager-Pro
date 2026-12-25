@@ -43,6 +43,8 @@ const ok = (c, m, r) => { if (!c) throw new Error(m + (r ? ' → ' + r.s + ' ' +
   ok((await call('GET', '/shifts')).j.find(x => x.id === shift.id).status === 'annule', 'quart conservé dans l’historique');
   ok((await call('POST', `/shifts/${shift.id}/cancel`, { reason: 'encore' })).s === 409, 'double annulation refusée');
   r = await call('POST', '/shifts/open', { kind: 'Nuit', cash_register_id: reg.id, opening_cash: cash0, counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
+  ok(r.s === 400 && /employé/.test(r.j.error), 'ouverture sans employé refusée', r);
+  r = await call('POST', '/shifts/open', { kind: 'Nuit', cash_register_id: reg.id, opening_cash: cash0, employee_ids: [emp.id], counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
   ok(r.s === 201, 'nouveau quart ouvrable ensuite', r);
   console.log('✔ Annulation de quart OK');
 })().catch(e => { console.error('✖ ' + e.message); process.exit(1); });

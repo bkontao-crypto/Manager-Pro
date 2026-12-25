@@ -154,6 +154,7 @@ r.post('/open', need('shift.open'), body(openSchema), wrap(async (req, res) => {
       throw new HttpError(409, 'Cette date/heure d\'ouverture chevauche le quart N° ' + nb.previous.number + ' (clôturé le ' + fmtDt(nb.previous.closed_at) + ').');
     const inserted = !!nb.next; // un quart plus récent existe déjà → insertion dans l'historique
     const participantIds = [...new Set([...(b.employee_ids || []), ...(b.employee_roles || []).map(x => x.employee_id)])];
+    if (!participantIds.length) throw new HttpError(400, 'Affectez au moins un employé avant d’ouvrir le quart.');
     const floats = new Map();
     for (const x of b.employee_floats) {
       if (floats.has(x.employee_id)) throw new HttpError(400, 'Fonds de départ saisi deux fois pour le même employé');
@@ -364,6 +365,14 @@ r.get('/current', wrap(async (req, res) => {
     if (!Array.isArray(pids)) pids = r.pump_id != null ? [r.pump_id] : [];
     return { id: r.id, name: r.name, role: r.role, pump_id: r.pump_id, pump_ids: pids, opening_float: Number(r.opening_float) || 0, has_photo: !!r.photo_path };
   });
+  // Pompes sans employé ET sans vente : non affichées (quart et clôture), dès qu'au moins une pompe est attribuée.
+  const owned = new Set(teamRows.flatMap(t => (t.pump_ids || []).map(Number)));
+  let idlePumpIds = [];
+  if (owned.size) {
+    const { rows: used } = await pool.query("SELECT DISTINCT pump_id FROM sales WHERE shift_id = $1 AND status = 'valide' AND pump_id IS NOT NULL", [s.id]);
+    const busy = new Set([...owned, ...used.map(x => Number(x.pump_id))]);
+    idlePumpIds = [...new Set(rd.rows.map(m => Number(m.pump_id)))].filter(id => !busy.has(id));
+  }
   // Par pompe et par produit : une seule agrégation (recette, volume, ventes). Le détail par pompe en est déduit.
   const [{ rows: pumpList }, { rows: prodRows }] = await Promise.all([
     pool.query("SELECT id AS pump_id, number, name FROM pumps WHERE station_id = $1 AND deleted_at IS NULL AND status = 'active' ORDER BY number", [req.sid])
@@ -388,7 +397,7 @@ r.get('/current', wrap(async (req, res) => {
     };
   });
   const data = { ...s, counters: rd.rows, sales: sales.rows[0], fuel_declared: fd.rows[0], anomalies: an.rows,
-    expenses: ex.rows[0], credit: cr.rows[0], chief: ch.rows[0]?.name || null, team: teamRows, pumps };
+    expenses: ex.rows[0], credit: cr.rows[0], chief: ch.rows[0]?.name || null, team: teamRows, pumps, idle_pump_ids: idlePumpIds };
   res.json(broadShiftRead(req) ? data : await ownCurrent(pool, req, data));
 }));
 
@@ -727,6 +736,8 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       }));
       const unassigned = multi ? { cash_gap: residGap, fuel_amount: empCl.unowned ? empCl.unowned.amount : 0,
         stock_gaps: gaps.flatMap(g => (g.parts || []).filter(x => x.employee_id == null).map(x => ({ product: g.name, amount: x.amount }))) } : null;
+      if (ownersMap.size) for (let i = counters.length - 1; i >= 0; i--)   // pompe sans employé et sans litres : absente du rapport
+        if (!ownersMap.has(Number(counters[i].pump_id)) && !(counters[i].liters > 0)) counters.splice(i, 1);
       const report = {
         shift: { id: s.id, number: s.number, kind: s.kind, opened_at: s.opened_at, closed_at: resolvedClosedAt ? resolvedClosedAt.toISOString() : null, manager: req.user.login, opening_cash: s.opening_cash },
         counters, fuel: Object.values(fuel), fuel_total: fuelTotal,

@@ -19,7 +19,7 @@
   }
   function rememberShift(cu) {
     if (!cu || !cu.id || !Array.isArray(cu.counters)) return;
-    lsSet(kShift(), { id: cu.id, number: cu.number, opened_at: cu.opened_at, counters: cu.counters, team: cu.team || [], cached_at: Date.now() });
+    lsSet(kShift(), { id: cu.id, number: cu.number, opened_at: cu.opened_at, counters: cu.counters, team: cu.team || [], idle_pump_ids: cu.idle_pump_ids || [], cached_at: Date.now() });
   }
   function saveDraft() {
     if (typeof SH === 'undefined' || !SH || !SH.id) return false;
@@ -43,7 +43,7 @@
     if (!cu) return '<div class="card"><b>Hors ligne</b><p>Le quart n’a jamais été chargé sur cet appareil : connectez-vous au réseau pour ouvrir l’écran de clôture une première fois.</p></div>';
     SH = cu;
     var multi = (cu.team || []).length >= 2, ex = typeof esc === 'function' ? esc : function (s) { return s; };
-    var counters = cu.counters.map(function (c, i) { return '<tr><td>' + ex(c.pump) + '</td><td>' + c.counter_number + '</td><td>' + ex(c.product) + '</td><td>' + c.index_start + '</td><td><input id="c' + i + '" type="number" step="any" style="width:130px" oninput="pvd()"></td></tr>'; }).join('');
+    var counters = cu.counters.map(function (c, i) { if (typeof idlePump === 'function' && idlePump(cu, c.pump_id)) return ''; return '<tr><td>' + ex(c.pump) + '</td><td>' + c.counter_number + '</td><td>' + ex(c.product) + '</td><td>' + c.index_start + '</td><td><input id="c' + i + '" type="number" step="any" style="width:130px" oninput="pvd()"></td></tr>'; }).join('');
     var nonCash = multi && typeof empCloseBlock === 'function' ? empCloseBlock(cu, []) :
       '<h3>B. Carburant payé autrement qu’en espèces</h3><div class="g"><label>Mobile money<input id="pm" type="number" oninput="pvd()"></label><label>Carte<input id="pc" type="number" oninput="pvd()"></label><label>À crédit<input id="pk" type="number" oninput="pvd()"></label></div>';
     setTimeout(applyDraft, 50);

@@ -100,7 +100,8 @@
   };
 
   window.quartPanelHtml = function (cu, opts) {
-    const pumps = Array.isArray(cu.pumps) ? cu.pumps : [];
+    const idle = (cu.idle_pump_ids || []).map(Number);
+    const pumps = (Array.isArray(cu.pumps) ? cu.pumps : []).filter(p => !idle.includes(Number(p.pump_id)));
     const prodTotal = Number((cu.sales || {}).total || 0), prodN = Number((cu.sales || {}).n || 0);
     const fuelTotal = pumps.reduce((a, p) => a + Number(p.recette || 0), 0);
     const fuelLiters = pumps.reduce((a, p) => a + Number(p.volume || 0), 0);
