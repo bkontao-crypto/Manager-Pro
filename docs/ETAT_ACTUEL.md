@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-25 (2) : annulation du quart en cours par l’administrateur et le gérant (migration 131, `Dossier CHANGELOG/ANNULATION_QUART_EN_COURS_2026-12-25.md`), branche `feat/annuler-quart-en-cours`, non envoyée. **Prochaine tâche** : envoi sur GitHub, puis contrôle sur le site.
+
 > Ajout 2026-12-25 : photos et noms des employés sur le quart en cours, branche `feat/photos-employes-quart`, non fusionnée. **Prochaine tâche** : fusion puis contrôle sur le site.
 
 > Ajout 2026-12-24 : fonds de départ par employé, responsable de dépense élargi et provenance des espèces (migration 130, `Dossier CHANGELOG/FONDS_EMPLOYES_ET_DEPENSES_2026-12-24.md`), modifications non envoyées sur GitHub. **Prochaine tâche** : essai par le propriétaire puis livraison.

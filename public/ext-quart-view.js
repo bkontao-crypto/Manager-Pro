@@ -75,13 +75,29 @@
       ok('sale.create') ? '<button type="button" class="b2" onclick="addS()">＋ Vente</button>' : '',
       ok('expense.create') ? '<button type="button" class="b2" onclick="addX()">Dépense</button>' : '',
       ok('sale.create') ? '<button type="button" class="b2" onclick="anom(' + Number(cu.id) + ')">Déclarer une anomalie</button>' : '',
-      ok('shift.close') ? '<button type="button" onclick="go(\'clot\')">Clôturer le quart</button>' : ''
+      ok('shift.close') ? '<button type="button" onclick="go(\'clot\')">Clôturer le quart</button>' : '',
+      ok('shift.cancel') ? '<button type="button" class="b2" style="color:#b91c1c;border-color:#b91c1c" onclick="cancelShift(' + Number(cu.id) + ',' + Number(cu.number) + ')">Annuler le quart</button>' : ''
     ].join('');
   }
   function anomaliesHtml(cu) {
     const list = Array.isArray(cu.anomalies) ? cu.anomalies : [];
     return list.length ? '<div class="qv-anoms">' + list.map(a => '<span class="qv-anom">⚠ ' + esc(a.description) + '</span>').join('') + '</div>' : '';
   }
+
+  // Annulation du quart en cours : motif obligatoire, confirmation explicite.
+  window.cancelShift = function (id, number) {
+    modal('<h3>Annuler le quart N° ' + Number(number) + ' ?</h3>' +
+      '<p>Ses ventes et ses dépenses seront annulées ; le stock, la caisse et les crédits clients seront rétablis. Cette action est définitive.</p>' +
+      '<label>Motif (obligatoire)<textarea id="qc-reason" rows="3" maxlength="500"></textarea></label>' +
+      '<div class="r"><button type="button" class="b2" onclick="closeM()">Retour</button><button type="button" id="qc-ok">Confirmer l’annulation</button></div>');
+    $('#qc-ok').onclick = async () => {
+      const reason = $('#qc-reason').value.trim();
+      if (reason.length < 3) return toast('Indiquez le motif de l’annulation', 'error');
+      const btn = $('#qc-ok'); btn.disabled = true;
+      try { await Po('/shifts/' + Number(id) + '/cancel', { reason }); closeM(); toast('Quart annulé', 'success'); go('quart'); }
+      catch (e) { btn.disabled = false; toast(errMsg(e), 'error'); }
+    };
+  };
 
   window.quartPanelHtml = function (cu, opts) {
     const pumps = Array.isArray(cu.pumps) ? cu.pumps : [];
