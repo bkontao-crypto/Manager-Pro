@@ -4,7 +4,7 @@
  * Rien n'est jamais clôturé sans aperçu serveur. L'ouverture de quart exige le réseau. */
 (function () {
   'use strict';
-  var ID_RE = /^(c\d+|pm|pc|pk|cp|ec\d+|em\d+|ek\d+|er\d+|jus)$/, MAX_AGE_MS = 3 * 24 * 3600 * 1000;
+  var ID_RE = /^(c\d+|pm|pc|pk|cp|ec\d+|em\d+|ek\d+|er\d+|cw_autre|jus)$/, MAX_AGE_MS = 3 * 24 * 3600 * 1000;
   function sid() { return typeof SID !== 'undefined' && SID ? SID : 'x'; }
   var kShift = function () { return 'smp-close-shift:' + sid(); }, kDraft = function (shift) { return 'smp-close-draft:' + sid() + ':' + shift; };
   function lsGet(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }

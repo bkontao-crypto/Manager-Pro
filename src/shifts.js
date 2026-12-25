@@ -8,6 +8,7 @@ const { assertNotLocked } = require('./premium');
 const { myEmployeeId, ownCurrent, mine } = require('./shift_own_scope');
 const { sendSystemAlert } = require('./messaging');
 const { notifyQuartEvent, notifyAnomalie } = require('../services/emailService');
+const { closeData, enrichReport } = require('./shift_close_extras');
 const attr = require('./shift_attribution'); // rattachement des ventes, écarts et anomalies à chaque employé du quart
 const { checkFuelSalesAttribution } = require('./shift_sales_check');
 const fmtQ = v => String(Number(Number(v).toFixed(2)).toLocaleString('fr-FR')).replace(/[\u202f\u00a0]/g, ' ').replace(/\u2212/g, '-');   // nombre lisible (2 décimales max)
@@ -488,6 +489,14 @@ const closeSchema = z.object({
 // ?preview=1 calcule le résumé sans rien enregistrer (écran « Avant validation »).
 // closed_at optionnel : permet de dater la clôture dans le passé (après opened_at, pas dans le futur).
 /** Corrige UNE vente carburant d'un quart ouvert : elle est remise au nom du responsable de sa pompe (affectation d'ouverture). Tracé : audit + anomalie « rattachement » au dossier de l'employé. */
+// Dépenses et produits vendus du quart ouvert, affichés par l'assistant de clôture (gestionnaires seulement).
+r.get('/:id/close-data', need('shift.close'), wrap(async (req, res) => {
+  const { rows: [s] } = await pool.query("SELECT id FROM shifts WHERE id = $1 AND station_id = $2 AND status = 'ouvert'", [req.params.id, req.sid]);
+  if (!s) throw new HttpError(404, 'Quart introuvable ou non ouvert');
+  if (!broadShiftRead(req)) return res.json({ restricted: true });
+  res.json(await closeData(pool, req.sid, s.id));
+}));
+
 r.post('/:id/sales/:saleId/reassign-to-pump-owner', need('shift.close'), wrap(async (req, res) => {
   const out = await tx(async c => {
     const { rows: [s] } = await c.query('SELECT id, number, status FROM shifts WHERE id = $1 AND station_id = $2 FOR UPDATE', [req.params.id, req.sid]);
@@ -755,6 +764,7 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
         from: s.opened_at, to: resolvedClosedAt || new Date(), mode: await setting(c, req.sid, 'tank_close_block', 'off'),
         pumpedByProduct: Object.fromEntries(Object.entries(fuel).map(([pid, o]) => [pid, o.liters])) });
       if (tankCheck.mode !== 'off') report.tank_check = { mode: tankCheck.mode, tolerance_pct: tankCheck.tolerance_pct, products: tankCheck.products.filter(p => p.status === 'calcule') };
+      await enrichReport(c, req.sid, s, report, b.stock_counts);
       if (req.query.preview) throw new Preview(report); // annule tout : simple aperçu
       if (tankCheck.blocking.length && !String(b.justification || '').trim())
         throw new HttpError(422, 'Justification obligatoire : écart de cuve ' + tankCheck.blocking.map(p => `${p.product_name} (${p.variance > 0 ? '+' : ''}${p.variance} L, tolérance ${p.tolerance} L)`).join(', '), tankCheck.blocking);

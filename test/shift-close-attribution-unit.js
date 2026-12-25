@@ -45,6 +45,8 @@ const METERS = [
 const DB = { gaps: [], anomalies: [], reports: [], team: TEAM, own: OWN, userAlerts: [], fuelSales: [], reassigned: [] };
 pool.query = async (sql, params) => {
   const q = sql.replace(/\s+/g, ' ');
+  // Lectures d'affichage ajoutées à la clôture (src/shift_close_extras.js) : détail produits/dépenses, stocks, historique.
+  if (q.includes('pr.product_type') || q.includes('p.product_type') || q.includes('e.beneficiary') || q.includes("r.content->'employees'") || q.includes('shift_id = ANY($2)')) return { rows: [], rowCount: 0 };
   if (/^SELECT \* FROM shifts WHERE id = \$1 AND station_id = \$2 FOR UPDATE/.test(q)) return { rows: [{ id: 5, number: 12, kind: 'jour', status: 'ouvert', opened_at: new Date(Date.now() - 8 * 3600e3), cash_register_id: 1, opening_cash: 20000 }] };
   if (/FROM shifts WHERE station_id = \$1 AND status <> 'annule'/.test(q)) return { rows: [] };
   if (/FROM meter_readings m JOIN products p/.test(q)) return { rows: METERS };
