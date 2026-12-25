@@ -685,7 +685,7 @@ async function vClot() {
   catch (e) { if (window.smpCloseOfflineForm && window.SMPOffline && SMPOffline.isNetworkError(e)) return window.smpCloseOfflineForm(); throw e; }   // CORR-044 : relevé hors ligne
   if (!cu) return '<p>Aucun quart ouvert.</p>'; SH = cu; PR = pr; if (window.smpCloseDraft) setTimeout(smpCloseDraft.apply, 50); const multi = (cu.team || []).length >= 2;
   return `<div class="card"><b>CLÔTURE DU QUART N° ${cu.number}</b><p>Début ${dt(cu.opened_at)}. Les calculs sont faits par le serveur.</p></div><h3>A. Compteurs</h3>`
-    + T(['Pompe', 'Cpt', 'Produit', 'Initial', 'Final'], cu.counters.map((c, i) => [esc(c.pump), c.counter_number, esc(c.product), c.index_start, `<input id="c${i}" type="number" step="any" style="width:130px" oninput="pvd()">`]))
+    + T(['Pompe', 'Cpt', 'Produit', 'Initial', 'Final'], cu.counters.map((c, i) => idlePump(cu, c.pump_id) ? null : [esc(c.pump), c.counter_number, esc(c.product), c.index_start, `<input id="c${i}" type="number" step="any" style="width:130px" oninput="pvd()">`]).filter(Boolean))
     + (multi ? empCloseBlock(cu, cl) : `<h3>B. Carburant payé autrement qu'en espèces</h3><div class="g"><label>Mobile money<input id="pm" type="number" oninput="pvd()"></label><label>Carte<input id="pc" type="number" oninput="pvd()"></label><label>À crédit<input id="pk" type="number" oninput="pvd()"></label><label>Client (si crédit)<select id="pk_c" onchange="pvd()"><option value="">Aucun</option>${cl.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label></div>`)
     + `<h3>C. Caisse</h3><div class="g"><label>Caisse physique comptée<input id="cp" type="number" step="any" oninput="pvd()"></label></div><h3>D. Stock physique (facultatif)</h3>`
     + T(['Produit', 'Stock système', 'Physique'], pr.map(p => [esc(p.name), fl(p.stock), `<input id="s${p.id}" type="number" step="any" style="width:110px" oninput="pvd()">`]))
@@ -707,11 +707,13 @@ async function vClot() {
     })()
     + `<h3>Résumé avant validation</h3><div id="pvbox"><p style="color:var(--m)">Saisissez les index finaux pour voir le résumé.</p></div><br><label>Justification des écarts et anomalies<textarea id="jus" rows="2"></textarea></label><br><label>Observations<textarea id="obs" rows="2"></textarea></label><div class="r"><button class="b2" onclick="go('quart')">Retour</button><button onclick="doClose()">VALIDER LA CLÔTURE</button></div>`;
 }
+// Pompe sans employé ni vente sur ce quart : non affichée ; son index final reste égal à l'initial.
+function idlePump(cu, id) { return ((cu && cu.idle_pump_ids) || []).map(Number).includes(Number(id)); }
 // Quart partagé : chaque employé remet SES espèces ; les paiements non espèces sont ceux de SES pompes
 function empCloseBlock(cu, cl) {
   const pn = t => [...new Set((cu.counters || []).filter(c => (t.pump_ids || []).includes(c.pump_id)).map(c => c.pump))].join(', ') || 'aucune pompe';
   const inp = id => `<input id="${id}" type="number" step="any" style="width:100px" oninput="pvd()">`;
-  const taken = new Set(cu.team.flatMap(t => t.pump_ids || [])), free = [...new Set((cu.counters || []).filter(c => !taken.has(c.pump_id)).map(c => c.pump))];
+  const taken = new Set(cu.team.flatMap(t => t.pump_ids || [])), free = [...new Set((cu.counters || []).filter(c => !taken.has(c.pump_id) && !idlePump(cu, c.pump_id)).map(c => c.pump))];
   return `<h3>B. Situation de chaque employé (quart partagé)</h3><p class="muted" style="font-size:12px">Chaque employé n'est responsable que de ses pompes, de ses ventes et de ses espèces. Saisissez ce que CHACUN remet et les paiements non espèces de SES pompes.</p>`
     + T(['Employé', 'Pompes', 'Espèces remises', 'Mobile money', 'Carte', 'À crédit'], cu.team.map(t => [esc(t.name) + (t.opening_float > 0 ? `<br><small>fonds ${f(t.opening_float)}, à remettre avec la recette</small>` : ''), esc(pn(t)), inp('ec' + t.id), inp('em' + t.id), inp('ek' + t.id), inp('er' + t.id)]))
     + (free.length ? `<h4>Pompes sans employé : ${esc(free.join(', '))}</h4><p class="muted" style="font-size:12px">Paiements non espèces de ces pompes (les espèces sont comptées dans la caisse physique).</p><div class="g"><label>Mobile money<input id="pm" type="number" step="any" oninput="pvd()"></label><label>Carte<input id="pc" type="number" step="any" oninput="pvd()"></label><label>À crédit<input id="pk" type="number" step="any" oninput="pvd()"></label></div>` : '')
@@ -719,7 +721,7 @@ function empCloseBlock(cu, cl) {
 }
 function cbody() {
   const g = i => parseFloat($('#' + i).value), n = i => (($('#' + i) && g(i)) || 0);
-  const b = { counters: SH.counters.map((c, i) => ({ counter_id: c.counter_id, index_end: g('c' + i) })).filter(x => !isNaN(x.index_end)), non_cash: { mobile_money: n('pm'), card: n('pc'), credit: n('pk') }, counted_cash: n('cp'), stock_counts: PR.map(p => ({ product_id: p.id, physical: g('s' + p.id) })).filter(x => !isNaN(x.physical)), justification: $('#jus').value, observations: $('#obs').value };
+  const b = { counters: SH.counters.map((c, i) => ({ counter_id: c.counter_id, index_end: idlePump(SH, c.pump_id) ? Number(c.index_start) : g('c' + i) })).filter(x => !isNaN(x.index_end)), non_cash: { mobile_money: n('pm'), card: n('pc'), credit: n('pk') }, counted_cash: n('cp'), stock_counts: PR.map(p => ({ product_id: p.id, physical: g('s' + p.id) })).filter(x => !isNaN(x.physical)), justification: $('#jus').value, observations: $('#obs').value };
   if (SH && (SH.team || []).length >= 2) b.employee_closings = SH.team.map(t => ({ employee_id: +t.id, counted_cash: n('ec' + t.id), mobile_money: n('em' + t.id), card: n('ek' + t.id), credit: n('er' + t.id) }));
   if ($('#pk_c') && $('#pk_c').value) b.non_cash.credit_customer_id = +$('#pk_c').value;
   const cd = ($('#cl_date') || {}).value, ct = ($('#cl_time') || {}).value || '12:00';
