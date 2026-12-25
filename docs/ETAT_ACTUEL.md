@@ -9,7 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-25 (2) : pompes sans employé ni vente masquées (quart, clôture, rapport), branche `fix/pompes-sans-employe`, non fusionnée. **Prochaine tâche** : fusion puis contrôle sur le site.
+> Ajout 2026-12-25 (3) : pompes sans employé ni vente masquées (quart, clôture, rapport) et au moins un employé obligatoire à l’ouverture d’un quart (PR #60, fusionnée). **Prochaine tâche** : contrôle sur le site.
+> Ajout 2026-12-25 (2) : annulation du quart en cours par l’administrateur et le gérant (migration 131, `Dossier CHANGELOG/ANNULATION_QUART_EN_COURS_2026-12-25.md`), fusionnée (PR #59, `aa1611c`) et en ligne sur Render le 2026-12-25 00:46 UTC (migration 131 appliquée). **Prochaine tâche** : contrôle sur le site.
 
 > Ajout 2026-12-25 : photos et noms des employés sur le quart en cours, branche `feat/photos-employes-quart`, non fusionnée. **Prochaine tâche** : fusion puis contrôle sur le site.
 

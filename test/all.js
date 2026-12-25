@@ -27,7 +27,7 @@ const run = (file) => new Promise(res => { console.log('\n=== ' + file + ' ===')
   const srv = spawn('node', ['src/server.js'], { env, stdio: ['ignore', 'ignore', 'inherit'] });
   let up = false; for (let i = 0; i < 40 && !up; i++) { await sleep(300); up = await fetch(env.API + '/health').then(r => r.ok).catch(() => false); }
   if (!up) { console.error('Le serveur de test ne démarre pas (DATABASE_URL, JWT_SECRET ?)'); srv.kill(); process.exit(1); }
-  const res = {}; for (const f of ['test/smoke.js', 'test/hr-finance.js', 'test/hr-payroll-security.js', 'test/hr-v2.js', 'test/contracts.js', 'test/licenses.js', 'test/superadmin.js', 'test/security.js', 'test/ui.js', 'test/client-permanent-delete.js']) res[f] = await run(f);
+  const res = {}; for (const f of ['test/smoke.js', 'test/hr-finance.js', 'test/hr-payroll-security.js', 'test/hr-v2.js', 'test/contracts.js', 'test/licenses.js', 'test/superadmin.js', 'test/security.js', 'test/ui.js', 'test/client-permanent-delete.js', 'test/shift-cancel.js']) res[f] = await run(f);
   srv.kill();
   console.log('\n=== Résultat ===\n' + Object.entries(res).map(([f, c]) => `${c === 0 ? '✔' : '✖'} ${f}`).join('\n'));
   process.exit(Object.values(res).every(c => c === 0) ? 0 : 1);

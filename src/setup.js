@@ -22,7 +22,7 @@ const MATRIX = {
     'hr.schedule.view','hr.schedule.manage','hr.skills.view','hr.skills.manage',
     'hr.training.view','hr.training.manage','hr.evaluation.view','hr.evaluation.manage',
     'hr.overtime.view','hr.overtime.propose','hr.overtime.validate','hr.overtime.approve',
-    'cost.view'
+    'cost.view','shift.cancel'
   ],
   SUPERVISEUR: [
     'shift.open','shift.close','shift.report.own','sale.create','sale.credit','sale.delete','price.edit','stock.adjust',
