@@ -14,6 +14,7 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 > Ajout 2026-12-25 (4) : clôture de quart par étapes, rapport final et champs Type/Marque/Format (migration 132), branche `feat/assistant-cloture`, en PR, non fusionnée (`Dossier CHANGELOG/ASSISTANT_CLOTURE_QUART_2026-12-25.md`). **Prochaine tâche** : essai par le propriétaire, puis fusion.
 
 > Ajout 2026-12-25 (3) : pompes sans employé ni vente masquées (quart, clôture, rapport) et au moins un employé obligatoire à l’ouverture d’un quart (PR #60, fusionnée). **Prochaine tâche** : contrôle sur le site.
+> Ajout 2026-12-26 (licence) : à la création, toutes les fonctionnalités sont actives par défaut, fiscalité, comptabilité et signature comprises (demande du propriétaire) ; mode d’essai coupé ; contrats existants inchangés. Branche `feat/licence-tout-actif`, en PR.
 > Ajout 2026-12-25 (2) : annulation du quart en cours par l’administrateur et le gérant (migration 131, `Dossier CHANGELOG/ANNULATION_QUART_EN_COURS_2026-12-25.md`), fusionnée (PR #59, `aa1611c`) et en ligne sur Render le 2026-12-25 00:46 UTC (migration 131 appliquée). **Prochaine tâche** : contrôle sur le site.
 > Ajout 2026-12-26 (catégories) : fenêtre de gestion refaite (`public/ext-categories.js`), nombre de produits par station dans `GET /categories`. Branche `feat/categories-pro`, en PR.
 
