@@ -3,10 +3,7 @@
  * - /api/** → network-only (jamais de cache : auth JWT, données métier)
  * - Navigation HTML → network-first, fallback cache index si offline total
  */
-feat/licence-tout-actif
-const CACHE = 'smp-static-bddae0a6901';
 const CACHE = 'smp-static-b06374976f8';
-main
 
 /* PRECACHE:BEGIN (généré par scripts/build-sw.js — ne pas modifier à la main) */
 const PRECACHE = [
@@ -14,10 +11,7 @@ const PRECACHE = [
   '/boot-1.js?v=c61952ca10',
   '/boot-2.js?v=277386e0ee',
   '/boot-3.js?v=d89d6a1ed9',
-feat/licence-tout-actif
-  '/bundle-app.js?v=08198d51a8',
   '/bundle-app.js?v=f7fe86645c',
-main
   '/bundle-core.js?v=59719f67bb',
   '/bundle-ui.css?v=ccc4a73110',
   '/ext-time24.js?v=8f973e65fd',
@@ -112,6 +106,7 @@ self.addEventListener('message', function (event) {
     });
   }
 });
+
 /* Push serveur (application fermée) : notification générique, puis ouverture de l'application. */
 self.addEventListener('push', function (event) {
   var d = {};
@@ -125,6 +120,7 @@ self.addEventListener('push', function (event) {
     data: { url: d.url || '/' }
   }));
 });
+
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   event.waitUntil(

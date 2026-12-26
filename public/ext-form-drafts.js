@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var MAX_AGE = 3 * 24 * 3600 * 1000;
-  var SKIP_TITLE = /modifi|éditer|editer|\bedit|renomm|supprim|connexion|mot de passe|password|\bpin\b/i;
+  var SKIP_TITLE = /catégories de produits|modifi|éditer|editer|\bedit|renomm|supprim|connexion|mot de passe|password|\bpin\b/i;
   var SKIP_FIELD = /pass|mdp|pin|secret|token|otp/i;
   var tstate = { key: null, struct: '', timer: null, done: false, restored: false, ready: false };
   var sid = function () { try { return typeof SID !== 'undefined' && SID ? SID : 'x'; } catch (_) { return 'x'; } };

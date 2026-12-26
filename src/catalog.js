@@ -16,7 +16,10 @@ const maskDebt = (req, x) => req.user.perms.has('debt.view') ? x : (Array.isArra
 
 // ---------- Catégories de produits personnalisables ----------
 r.get('/categories', wrap(async (req, res) => {
-  const { rows } = await pool.query('SELECT id, code, label, has_meter FROM categories ORDER BY label');
+  // product_count : produits de la station courante uniquement (rien sur les autres stations).
+  const { rows } = await pool.query(`SELECT c.id, c.code, c.label, c.has_meter,
+      (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.station_id = $1 AND p.deleted_at IS NULL) AS product_count
+    FROM categories c ORDER BY c.label`, [req.sid]);
   res.json(rows);
 }));
 r.post('/categories', need('settings.edit'), body(z.object({

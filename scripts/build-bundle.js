@@ -52,7 +52,7 @@ const BUNDLES = [
     '/ext-platform-insights.js', '/ext-sa-rules.js', '/ext-manager-extras.js',
     '/ext-manager-screens.js', '/ext-archive.js', '/ext-period-range.js',
     '/ext-detail-pages.js', '/ext-client-usage.js', '/ext-profile-stats.js',
-    '/ext-product-profile.js', '/ext-product-catalog.js', '/ext-parties.js',
+    '/ext-product-profile.js', '/ext-product-catalog.js', '/ext-categories.js', '/ext-parties.js',
     '/ext-branded-pdf.js', '/ext-report-tools.js', '/ext-shifts-sales-pdf.js',
     '/ext-treasury.js', '/ext-money-match.js', '/ext-market.js',
     '/ext-gaps.js', '/ext-skin-pro.js', '/ext-banner.js',
