@@ -63,7 +63,7 @@
     div.dataset.pf = div.querySelectorAll('.g > label').length > 8 || div.querySelector('table') ? 'wide' : '1';
     if (div.querySelector('.sp')) return;                                   // écran de vente : déjà au format complet
     var h = div.querySelector('h3');
-    if (h && !h.closest('.pf-head') && !div.querySelector('.pf-head')) {
+    if (h && !h.closest('.pf-head, .sf-head') && !div.querySelector('.pf-head')) {   // .sf-head a déjà son icône
       var head = document.createElement('div'); head.className = 'pf-head';
       var ico = document.createElement('div'); ico.className = 'pf-ico'; ico.setAttribute('aria-hidden', 'true'); ico.textContent = iconFor(h.textContent || '');
       h.parentNode.insertBefore(head, h); head.appendChild(ico); head.appendChild(h);
