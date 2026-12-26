@@ -985,7 +985,8 @@ r.get('/:id/sales', canReadOwnShiftReport, wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT sa.id, sa.invoice_no, sa.sold_at, sa.kind, sa.status, sa.total,
             COALESCE(c.name, '') AS customer,
-            COALESCE(NULLIF(TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')), ''), '') AS employee,
+            COALESCE(NULLIF(TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')), ''),
+              (SELECT 'Non attribué (' || COALESCE(NULLIF(TRIM(u.full_name), ''), u.login) || ')' FROM users u WHERE u.id = sa.sold_by_user_id), '') AS employee,
             COALESCE((SELECT string_agg(DISTINCT p.method, ', ') FROM payments p WHERE p.sale_id = sa.id), '') AS methods,
             COALESCE((SELECT string_agg(pr.name || ' × ' || TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM d.quantity::numeric(14,3)::text)), ', ' ORDER BY d.id)
                       FROM sale_details d JOIN products pr ON pr.id = d.product_id WHERE d.sale_id = sa.id), '') AS items

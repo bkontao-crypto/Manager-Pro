@@ -2,7 +2,7 @@
 // Ces ventes sont des DÉCLARATIONS contrôlées à la clôture contre les compteurs (aucun mouvement de stock ici : le stock carburant sort à la clôture).
 const express = require('express');
 const { z } = require('zod');
-const { pool, tx, fl, f3, HttpError, wrap, body, need, audit, cashMove, defaultReg, payMethod, assertLinkedMethod, accountMove, ledger, setting, recordFinancialEvent } = require('./core');
+const { pool, tx, fl, f3, HttpError, wrap, body, need, hasManagerView, audit, cashMove, defaultReg, payMethod, assertLinkedMethod, accountMove, ledger, setting, recordFinancialEvent } = require('./core');
 const { resolveFuelSaleEmployee, SaleAttributionError } = require('./shift_sales_check');
 const { fleetCheck, fleetRecordUse, fleetGuard } = require('./fleet');
 const { resolveOfflineSale } = require('./offline_sale_logic');
@@ -116,7 +116,17 @@ r.post('/sales/fuel', need('sale.create'), body(schema), wrap(async (req, res) =
     try {
       emp = resolveFuelSaleEmployee({ owners: ownerRows.map(x => x.employee_id), bodyEmpId: b.employee_id, userEmpId: userEmp?.id, pumpName: k.pump_name, names: new Map(nameRows.map(x => [Number(x.id), x.name])) });
     } catch (e) { if (e instanceof SaleAttributionError) throw new HttpError(e.status, e.message); throw e; }
-    if (!emp || !(await c.query('SELECT 1 FROM employees WHERE id = $1 AND station_id = $2 AND deleted_at IS NULL', [emp, req.sid])).rowCount)
+    // Pompe sans responsable utilisée par un gestionnaire : la vente va à son compte, sans employé (décision 2026-12-25).
+    // Exception : quart à un seul employé sans aucune pompe attribuée (tout est à lui, règle inchangée).
+    let unassigned = false;
+    if (!ownerRows.length && !scanRow && hasManagerView(req)) {
+      const { rows: [n] } = await c.query(
+        `SELECT (SELECT COUNT(*) FROM shift_employees WHERE shift_id = $1)::int AS team,
+                (SELECT COUNT(*) FROM shift_employees WHERE shift_id = $1 AND pump_id IS NOT NULL)::int
+              + (SELECT COUNT(*) FROM shift_employee_pumps WHERE shift_id = $1)::int AS pumps`, [sh.id]);
+      if (n.team >= 2 || n.pumps > 0) { unassigned = true; emp = null; }
+    }
+    if (!unassigned && (!emp || !(await c.query('SELECT 1 FROM employees WHERE id = $1 AND station_id = $2 AND deleted_at IS NULL', [emp, req.sid])).rowCount))
       throw new HttpError(400, 'Employé requis pour enregistrer la vente');
 
     // Vérifier que l'employé est bien affecté à cette pompe sur le quart (si des affectations existent)
@@ -183,9 +193,9 @@ r.post('/sales/fuel', need('sale.create'), body(schema), wrap(async (req, res) =
     const paid = fl(pays.reduce((a, x) => a + x.amount, 0));
     if (paid !== amount) throw new HttpError(400, `Le total des paiements (${paid}) doit égaler le montant de la vente (${amount})`);
     const { rows: [sale] } = await c.query(
-      `INSERT INTO sales(station_id, shift_id, employee_id, pump_id, customer_id, total, kind, input_mode, client_ref, sold_at)
-       VALUES ($1,$2,$3,$4,$5,$6,'carburant',$7,$8,COALESCE($9::timestamptz, now())) RETURNING id, sold_at`,
-      [req.sid, sh.id, emp, k.pump_id, b.customer_id || null, amount, b.mode, clientRef, soldAt]);
+      `INSERT INTO sales(station_id, shift_id, employee_id, pump_id, customer_id, total, kind, input_mode, client_ref, sold_at, sold_by_user_id)
+       VALUES ($1,$2,$3,$4,$5,$6,'carburant',$7,$8,COALESCE($9::timestamptz, now()),$10) RETURNING id, sold_at`,
+      [req.sid, sh.id, emp, k.pump_id, b.customer_id || null, amount, b.mode, clientRef, soldAt, unassigned ? req.user.id : null]);
     if (scanRow) {   // un scan = une seule vente ; le journal fait partie de la transaction (échec = vente annulée)
       if (!(await QD.consumeScan(c, scanRow.id, sale.id))) throw qrc.refusal(QL.refuse('SCAN_USED'));
       await qrc.logEvent(c, req, { event: 'sale_ok', qr_code_id: scanRow.qr_code_id, short_ref: (await c.query('SELECT short_ref FROM qr_codes WHERE id = $1', [scanRow.qr_code_id])).rows[0]?.short_ref,
@@ -228,8 +238,8 @@ r.post('/sales/fuel', need('sale.create'), body(schema), wrap(async (req, res) =
     }
     if (fleet) await fleetRecordUse(c, fleet, { saleId: sale.id, productId: k.product_id, liters, amount, odometer: b.fleet_card.odometer_km, userId: req.user.id });
     const { rows: [done] } = await c.query('UPDATE sales SET invoice_no = $2 WHERE id = $1 AND station_id = $3 RETURNING *', [sale.id, `${req.sid}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${sale.id}`, req.sid]);
-    await audit(c, req, 'ventes', `Vente carburant N° ${sale.id} (${b.mode}) : ${liters} L`, 'sales', sale.id, null, { mode: b.mode, litres: liters, montant: amount, avertissements: warnings, ...(scanRow?.delegated_by_user_id ? { vendue_au_nom_de_employe_id: scanRow.employee_id, enregistree_par_user_id: req.user.id } : {}) });
-    return { ...done, liters, amount, warnings, ...(fleet ? { fleet_card: { id: fleet.card.id, label: fleet.card.label, remaining: fleet.evaluation.remaining } } : {}),
+    await audit(c, req, 'ventes', `Vente carburant N° ${sale.id} (${b.mode}) : ${liters} L`, 'sales', sale.id, null, { mode: b.mode, litres: liters, montant: amount, avertissements: warnings, ...(unassigned ? { non_attribuee_a_un_employe: true, vendue_par_user_id: req.user.id } : {}), ...(scanRow?.delegated_by_user_id ? { vendue_au_nom_de_employe_id: scanRow.employee_id, enregistree_par_user_id: req.user.id } : {}) });
+    return { ...done, liters, amount, warnings, ...(unassigned ? { unassigned: true } : {}), ...(fleet ? { fleet_card: { id: fleet.card.id, label: fleet.card.label, remaining: fleet.evaluation.remaining } } : {}),
       ...(scanRow?.delegated_by_user_id ? { _delegated: { employee_id: scanRow.employee_id, sale_id: sale.id, by: req.user.id, liters, amount } } : {}) };
   }));
   const replay = Boolean(out?._idempotent_replay);
