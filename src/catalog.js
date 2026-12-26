@@ -9,7 +9,6 @@ const { ownOnly, refuseOwnOnly } = require('./own_guard');
 const { applySupplierCredits, applyCustomerCredits } = require('./credits');
 const { recordPriceChange } = require('./product_profile');
 const r = express.Router();
-const { productRef } = require('./product_ref');
 // Masquage des montants selon les permissions : créances (dus par les clients) et dettes (dues aux fournisseurs)
 const maskRecv = (req, x) => req.user.perms.has('receivable.view') && !ownOnly(req) ? x : (Array.isArray(x) ? x.map(i => maskRecv(req, i)) : { ...x, balance: null });
 const maskDebt = (req, x) => req.user.perms.has('debt.view') ? x : (Array.isArray(x) ? x.map(i => maskDebt(req, i)) : { ...x, balance_due: null });
@@ -62,7 +61,6 @@ r.get('/products', wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT p.*, cat.code AS category, cat.label AS category_label, cat.has_meter AS category_has_meter, COALESCE(st.quantity, 0) AS stock FROM products p JOIN categories cat ON cat.id = p.category_id
       LEFT JOIN stock st ON st.product_id = p.id WHERE p.station_id = $1 AND p.deleted_at IS NULL AND p.active = $2 ORDER BY p.name`, [req.sid, !inactive]);
-  rows.forEach(p => { p.sku = p.sku || productRef(p.id); });   // anciens produits sans référence
   res.json(maskCost(req, rows));   // RG-03 : sans « cost.view », aucun prix d'achat dans la réponse
 }));
 // Archiver (inactif) / réactiver un produit — aucune donnée supprimée : ventes, achats, stocks et prix restent consultables
@@ -96,10 +94,7 @@ r.post('/products', need('price.edit'), body(z.object({
     if (!cat) throw new HttpError(400, 'Catégorie inconnue');
     const { rows: [p] } = await c.query(
       'INSERT INTO products(station_id, category_id, name, unit, buy_price, sell_price, tax_rate, min_stock, barcode, sku, product_type, brand, pack_format) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *',
-      [req.sid, cat.id, b.name, b.unit, b.buy_price, b.sell_price, b.tax_rate, b.min_stock, b.barcode || null, null, b.product_type || null, b.brand || null, b.pack_format || null]);
-    // Identifiant attribué par le serveur, jamais saisi.
-    p.sku = productRef(p.id);
-    await c.query('UPDATE products SET sku = $2 WHERE id = $1', [p.id, p.sku]);
+      [req.sid, cat.id, b.name, b.unit, b.buy_price, b.sell_price, b.tax_rate, b.min_stock, b.barcode || null, null /* identifiant : attribué par la base */, b.product_type || null, b.brand || null, b.pack_format || null]);
     await c.query('INSERT INTO stock(product_id, station_id, quantity) VALUES ($1,$2,0)', [p.id, req.sid]);
     for (const [type, price] of [['sell', b.sell_price], ['buy', b.buy_price]]) await recordPriceChange(c, { station: req.sid, product: p.id, type, oldPrice: null, newPrice: price, by: req.user.id, note: 'Prix à la création du produit' });
     if (b.initial_stock > 0) await stockMove(c, { station: req.sid, product: p.id, kind: 'entree', qty: b.initial_stock, comment: 'Stock initial', by: req.user.id });
@@ -383,7 +378,6 @@ r.get('/employees/:id(\\d+)', need('settings.edit', 'shift.open', 'report.view',
 }));
 
 r.patch('/employees/:id', need('settings.edit', 'hr.manage'), body(z.object({
-  matricule: z.string().min(1).optional(),
   last_name: z.string().min(1).optional(),
   first_name: z.string().min(1).optional(),
   phone: z.string().optional().nullable(),
@@ -402,7 +396,7 @@ r.patch('/employees/:id', need('settings.edit', 'hr.manage'), body(z.object({
   const fields = [];
   const vals = [id, req.sid];
   const map = {
-    matricule: 'matricule', last_name: 'last_name', first_name: 'first_name',
+    last_name: 'last_name', first_name: 'first_name',
     phone: 'phone', email: 'email', address: 'address', position: 'position',
     status: 'status', notes: 'notes', hired_on: 'hired_on'
   };
@@ -422,14 +416,14 @@ r.patch('/employees/:id', need('settings.edit', 'hr.manage'), body(z.object({
 }));
 
 r.post('/employees', need('settings.edit'), body(z.object({
-  matricule: z.string().min(1), last_name: z.string().min(1), first_name: z.string().min(1), phone: z.string().optional(),
+  last_name: z.string().min(1), first_name: z.string().min(1), phone: z.string().optional(),
   position: z.string().min(1), hired_on: z.string().optional(),
   // user_id n'est plus accepté à la création : le compte s'octroie ensuite via /users
 })), wrap(async (req, res) => {
   const b = req.body;
   const { rows: [e] } = await pool.query(
-    'INSERT INTO employees(station_id, matricule, last_name, first_name, phone, position, hired_on) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
-    [req.sid, b.matricule, b.last_name, b.first_name, b.phone || null, b.position, b.hired_on || null]);
+    'INSERT INTO employees(station_id, last_name, first_name, phone, position, hired_on) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+    [req.sid, b.last_name, b.first_name, b.phone || null, b.position, b.hired_on || null]);
   await audit(pool, req, 'employés', `Création de ${b.first_name} ${b.last_name} (sans compte utilisateur)`, 'employees', e.id, null, b);
   res.status(201).json(e);
 }));

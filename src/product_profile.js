@@ -1,7 +1,6 @@
 // Fiche produit complète : agrégats et comportement, gestion des prix (historique), achats et commandes en cours,
 // historique des mouvements de stock. Lecture isolée par station (req.sid) ; seul POST /products/:id/prices écrit.
 // Période : ?period=30d | 3m | 12m (défaut) | all — même logique que les profils client / fournisseur / employé.
-const { productRef } = require('./product_ref');
 const express = require('express');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit, canCost } = require('./core');
@@ -127,7 +126,7 @@ async function productStats(req, id, P) {
   return {
     meta,
     product: {
-      id: p.id, name: p.name, category: p.category, category_label: p.category_label, unit: p.unit, barcode: p.barcode || null, sku: p.sku || productRef(p.id),
+      id: p.id, name: p.name, category: p.category, category_label: p.category_label, unit: p.unit, barcode: p.barcode || null, sku: p.sku || null,
       buy_price: cost ? n2(buyP) : null, sell_price: n2(sellP), tax_rate: Number(p.tax_rate || 0), min_stock: n3(p.min_stock), stock,
       active: p.active !== false, supplier_id: p.main_supplier_id || null, supplier_name: p.supplier_name || null,
       photo_path: p.photo_path || null

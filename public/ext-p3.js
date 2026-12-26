@@ -24,16 +24,17 @@
   window.editCli = safe(async id => {
     const c = await G('/customers/' + id);
     form('Modifier client', [
-      ['name', 'Nom'], ['kind', 'Type', 's', ['particulier', 'entreprise', 'professionnel', 'credit']],
+      ['code', 'Identifiant', 'ro'], ['name', 'Nom'], ['kind', 'Type', 's', ['particulier', 'entreprise', 'professionnel', 'credit']],
       ['phone', 'Téléphone'], ['email', 'E-mail'], ['address', 'Adresse'], ['company', 'Société'],
       ['credit_limit', 'Limite crédit', 'number'], ['notes', 'Notes'],
       ['loyalty_tier', 'Fidélité', 's', ['standard', 'silver', 'gold']],
       ['credit_blocked', 'Crédit bloqué', 's', [['false', 'Non'], ['true', 'Oui']]]
     ], {
-      name: c.name, kind: c.kind, phone: c.phone || '', email: c.email || '', address: c.address || '',
+      code: c.code, name: c.name, kind: c.kind, phone: c.phone || '', email: c.email || '', address: c.address || '',
       company: c.company || '', credit_limit: c.credit_limit, notes: c.notes || '',
       loyalty_tier: c.loyalty_tier || 'standard', credit_blocked: c.credit_blocked ? 'true' : 'false'
     }, async d => {
+      delete d.code;
       d.credit_blocked = d.credit_blocked === 'true';
       d.credit_limit = +d.credit_limit;
       await api('PATCH', '/customers/' + id, d);
@@ -131,10 +132,11 @@
   // Formulaires création enrichis
   window.addCli = safe(async () => {
     form('Client', [
-      ['name', 'Nom'], ['kind', 'Type', 's', ['particulier', 'entreprise', 'professionnel', 'credit']],
+      ['code', 'Identifiant', 'ro'], ['name', 'Nom'], ['kind', 'Type', 's', ['particulier', 'entreprise', 'professionnel', 'credit']],
       ['phone', 'Téléphone'], ['email', 'E-mail'], ['address', 'Adresse'], ['company', 'Société'],
       ['credit_limit', 'Limite de crédit', 'number'], ['notes', 'Notes']
-    ], {}, async d => {
+    ], { code: 'Automatique' }, async d => {
+      delete d.code;
       d.credit_limit = +d.credit_limit || 0;
       await Po('/customers', d);
       closeM(); go('cli');

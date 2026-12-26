@@ -1,5 +1,4 @@
 // Priorité 9 — Hub d'exports PDF / Excel (données stabilisées P3–P8)
-const { PRODUCT_REF_SQL } = require('./product_ref');
 const express = require('express');
 const { swallow } = require('./safe');
 const { pool, wrap, need, HttpError, fl, audit, hasManagerView } = require('./core');
@@ -115,7 +114,7 @@ async function loadDataset(kind, sid, from, to, req) {
     }
     case 'products': {
       const { rows } = await pool.query(
-        `SELECT p.name, ${PRODUCT_REF_SQL} AS sku, p.barcode, cat.code AS category, cat.label AS category_label, p.unit, p.min_stock, p.buy_price, p.sell_price,
+        `SELECT p.name, p.sku, p.barcode, cat.code AS category, cat.label AS category_label, p.unit, p.min_stock, p.buy_price, p.sell_price,
                 COALESCE(st.quantity,0) AS qty
          FROM products p JOIN categories cat ON cat.id=p.category_id
          LEFT JOIN stock st ON st.product_id=p.id

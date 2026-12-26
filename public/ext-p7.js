@@ -65,7 +65,7 @@
           ${kpi('Écarts', sum.gaps_count || 0)}
         </div>
         <h4>Équipe</h4>
-        ${safeT(['Matricule', 'Nom', 'Poste'], (d.employees || []).map(e => [
+        ${safeT(['Identifiant', 'Nom', 'Poste'], (d.employees || []).map(e => [
           safeEsc(e.matricule), safeEsc((e.first_name || '') + ' ' + (e.last_name || '')), safeEsc(e.position)
         ]))}
         <h4>Compteurs</h4>

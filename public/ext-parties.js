@@ -112,8 +112,8 @@
     const debtors = ls.filter(c => num(c.balance) > 0).length;
     const blocked = ls.filter(c => c.credit_blocked).length;
 
-    const rows = ls.map(c => `<tr class="pc-row" data-s="${esc(norm([c.name, c.company, c.kind, c.phone, c.email, c.address, code('CLI-', c.id)].join(' ')))}" onclick="showCli(${Number(c.id)})" title="Ouvrir la fiche du client">
-      <td><div class="pc-prod">${avatar('customers', c)}<div><b>${esc(c.name)}</b><small>${code('CLI-', c.id)} · ${esc(c.company || c.kind || '')}${c.credit_blocked ? ' · <span class="pt-red">crédit bloqué</span>' : ''}</small></div></div></td>
+    const rows = ls.map(c => `<tr class="pc-row" data-s="${esc(norm([c.name, c.company, c.kind, c.phone, c.email, c.address, c.code].join(' ')))}" onclick="showCli(${Number(c.id)})" title="Ouvrir la fiche du client">
+      <td><div class="pc-prod">${avatar('customers', c)}<div><b>${esc(c.name)}</b><small>${esc(c.code || '')} · ${esc(c.company || c.kind || '')}${c.credit_blocked ? ' · <span class="pt-red">crédit bloqué</span>' : ''}</small></div></div></td>
       <td><div>${esc(c.phone || '—')}</div><small class="pt-sub">${esc(c.email || '')}</small></td>
       <td class="pc-hide-sm">${esc(short(c.address, 30) || '—')}</td>
       <td class="pc-num pc-hide-sm">${f(c.credit_limit || 0)}</td>

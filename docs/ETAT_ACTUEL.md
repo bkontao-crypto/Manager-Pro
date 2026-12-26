@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-26 (identifiants) : Emp-001, Clt-001, Prd-001 automatiques, non modifiables, numérotés par station (migration 134, inclut la PR #67), branche `feat/identifiants-par-station` (`Dossier CHANGELOG/IDENTIFIANTS_PAR_STATION_2026-12-26.md`). **Prochaine tâche** : fusion puis contrôle sur le site.
+
 > Ajout 2026-12-26 : une seule icône dans l’en-tête des formulaires à sections (`public/ext-skin-pro.js`), branche `fix/icone-double-fenetre`, en PR.
 
 > Ajout 2026-12-25 (4) : clôture de quart par étapes, rapport final et champs Type/Marque/Format (migration 132), branche `feat/assistant-cloture`, en PR, non fusionnée (`Dossier CHANGELOG/ASSISTANT_CLOTURE_QUART_2026-12-25.md`). **Prochaine tâche** : essai par le propriétaire, puis fusion.

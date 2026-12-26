@@ -444,7 +444,7 @@ async function vEmpList() {
   return `<div class="bar"><input class="q" placeholder="Rechercher" oninput="flt(this)">${can('settings.edit') && !inactiveView ? `<button onclick="addEmp()">Ajouter un employé</button>` : ''}${can('user.manage') && !inactiveView ? `<button class="b2" onclick="typeof addU==='function'&&addU()">Octroyer un accès compte</button>` : ''}${archToggleBtn('employees')}${can('settings.edit') || can('hr.view') || can('hr.manage') ? `<button class="b2" onclick="empPdf()">📄 Export PDF</button>` : ''}</div>`
     + archBanner('employees', ls.length)
     + `<p style="font-size:12px;color:var(--m);margin:0 0 8px">1) Créez l'employé · 2) Octroyez un accès compte si besoin. Un employé sans compte peut travailler (quarts, ventes). Seul le statut <b>inactif</b> suspend tout.</p>`
-    + T(['', 'Matricule', 'Nom', 'Fonction', 'Statut RH', 'Accès compte', ...(hr ? ['Salaire de base'] : []), ''],
+    + T(['', 'Identifiant', 'Nom', 'Fonction', 'Statut RH', 'Accès compte', ...(hr ? ['Salaire de base'] : []), ''],
       ls.map(e => [
         av('employees', e.id, e.photo_path, e.first_name + ' ' + e.last_name),
         esc(e.matricule),
@@ -466,7 +466,7 @@ window.empPdf = async function () {
     const ls = q ? all.filter(e => [e.matricule, e.first_name, e.last_name, e.position, e.status].join(' ').toLowerCase().includes(q)) : all;
     if (!ls.length) return toast('Aucun employé à exporter.', 'info');
     const acc = e => !e.user_id ? 'Sans compte' : (e.user_active === false ? 'Accès suspendu' : 'Compte actif') + (e.user_login ? ' (' + e.user_login + ')' : '');
-    const head = ['Matricule', 'Nom', 'Fonction', 'Statut RH', 'Accès compte'].concat(hr ? ['Salaire de base'] : []);
+    const head = ['Identifiant', 'Nom', 'Fonction', 'Statut RH', 'Accès compte'].concat(hr ? ['Salaire de base'] : []);
     const rows = ls.map(e => [String(e.matricule ?? ''), (e.first_name || '') + ' ' + (e.last_name || ''), e.position || '', e.status || '', acc(e)].concat(hr ? [Math.round(Number(e.base_salary) || 0)] : []));
     const notes = [ls.length + ' employé(s)' + (q ? ' - filtre « ' + q + ' »' : '') + '.'];
     toast('Génération du PDF…', 'info');
@@ -510,7 +510,7 @@ async function vEmpf() {
         <div>${av('employees', e.id, e.photo_path, e.first_name + ' ' + e.last_name, true)}</div>
         <div class="grow">
           <h2 style="margin:0">${esc(e.first_name + ' ' + e.last_name)}</h2>
-          <div style="color:var(--m)">${esc(e.position)} · Matricule ${esc(e.matricule)}</div>
+          <div style="color:var(--m)">${esc(e.position)} · ${esc(e.matricule)}</div>
           <span class="tag ${e.status == 'actif' ? '' : 'x'}">${e.status || '—'}</span>
         </div>
         <div><button class="b2" onclick="go('emp')">Liste</button></div>
@@ -525,7 +525,7 @@ async function vEmpf() {
         <h3 style="margin-top:0">Identité</h3>
         ${kvh([
           ['Nom complet', esc((e.first_name || '') + ' ' + (e.last_name || ''))],
-          ['Matricule', esc(e.matricule)],
+          ['Identifiant', esc(e.matricule)],
           ['Fonction', esc(e.position)],
           ['Statut', e.status],
           ['Téléphone', esc(e.phone)],
@@ -556,12 +556,12 @@ async function vEmpf() {
   }
   const flatTabs = EFLAT.map(([k, ico, l]) => `<button type="button" role="tab" aria-selected="${k === ETAB}" class="b2 ${k === ETAB ? 'on' : ''}" onclick="setTab('${k}')"><span class="pp-ti" aria-hidden="true">${ico}</span><span>${l}</span></button>`).join('');
   const accessTag = !e.user_id ? '<span class="tag x">Sans compte</span>' : (e.user_active === false ? '<span class="tag x">Accès suspendu</span>' : '<span class="tag ok">Compte actif</span>');
-  return `<div class="card split"><div>${av('employees', e.id, e.photo_path, e.first_name + ' ' + e.last_name, true)}</div><div class="grow"><h2 style="margin:0">${esc(e.first_name + ' ' + e.last_name)}</h2><div style="color:var(--m)">${esc(e.position)} · Matricule ${esc(e.matricule)}${e.user_login ? ' · Login ' + esc(e.user_login) : ''}</div><span class="tag ${e.status == 'actif' ? '' : 'x'}">${e.status}</span> ${accessTag}</div><div style="display:flex;flex-wrap:wrap;gap:6px">${can('settings.edit') || can('hr.view') ? `<button class="b2" onclick="go('emp')">Liste</button>` : ''} ${can('hr.manage') ? `<button onclick="editEmp()">Modifier la fiche</button>` : ''} ${typeof empAccessButtons === 'function' ? empAccessButtons(e) : ''} ${can('user.manage') && e.user_id && e.user_active !== false && e.status === 'actif' ? `<button class="bd" onclick="empResetPassword(${e.id})">Réinitialiser le mot de passe</button>` : ''}</div></div>
+  return `<div class="card split"><div>${av('employees', e.id, e.photo_path, e.first_name + ' ' + e.last_name, true)}</div><div class="grow"><h2 style="margin:0">${esc(e.first_name + ' ' + e.last_name)}</h2><div style="color:var(--m)">${esc(e.position)} · ${esc(e.matricule)}${e.user_login ? ' · Login ' + esc(e.user_login) : ''}</div><span class="tag ${e.status == 'actif' ? '' : 'x'}">${e.status}</span> ${accessTag}</div><div style="display:flex;flex-wrap:wrap;gap:6px">${can('settings.edit') || can('hr.view') ? `<button class="b2" onclick="go('emp')">Liste</button>` : ''} ${can('hr.manage') ? `<button onclick="editEmp()">Modifier la fiche</button>` : ''} ${typeof empAccessButtons === 'function' ? empAccessButtons(e) : ''} ${can('user.manage') && e.user_id && e.user_active !== false && e.status === 'actif' ? `<button class="bd" onclick="empResetPassword(${e.id})">Réinitialiser le mot de passe</button>` : ''}</div></div>
   <div class="pp-tabs emp-tabs" role="tablist" aria-label="Sections de la fiche employé">${flatTabs}</div>
   <div class="emp-body">${body}</div>`;
 }
 function editEmp() {
-  const e = EMP, F = [['matricule', 'Matricule'], ['last_name', 'Nom'], ['first_name', 'Prénom'], ['phone', 'Téléphone'], ['position', 'Fonction', 's', ['administrateur', 'gérant', 'caissier', 'pompiste', 'superviseur', 'magasinier', 'comptable']], ['status', 'Statut RH (inactif = tout suspendu)', 's', ['actif', 'inactif']], ['address', 'Adresse'], ['email', 'Email'], ['base_salary', 'Salaire de base mensuel', 'number'], ['contract_type', 'Type de contrat'], ['hired_on', "Date d'embauche", 'date'], ['contract_start', 'Début du contrat', 'date'], ['contract_end', 'Fin du contrat', 'date']];
+  const e = EMP, F = [['matricule', 'Identifiant', 'ro'], ['last_name', 'Nom'], ['first_name', 'Prénom'], ['phone', 'Téléphone'], ['position', 'Fonction', 's', ['administrateur', 'gérant', 'caissier', 'pompiste', 'superviseur', 'magasinier', 'comptable']], ['status', 'Statut RH (inactif = tout suspendu)', 's', ['actif', 'inactif']], ['address', 'Adresse'], ['email', 'Email'], ['base_salary', 'Salaire de base mensuel', 'number'], ['contract_type', 'Type de contrat'], ['hired_on', "Date d'embauche", 'date'], ['contract_start', 'Début du contrat', 'date'], ['contract_end', 'Fin du contrat', 'date']];
   form('Modifier la fiche', F, e, async d => { const ch = {}; for (const [k] of F) { const v = d[k] === '' ? null : d[k]; if (String(v ?? '') !== String(e[k] ?? '')) ch[k] = v; } if (!Object.keys(ch).length) return closeM(); await api('PATCH', '/hr/employees/' + e.id, ch); closeM(); toast('Fiche mise à jour (modification historisée)'); go('empf', e.id); });
 }
 // Rôle individuel : un employé peut avoir des droits propres, séparés des autres employés du même poste
@@ -778,7 +778,7 @@ async function vMoi() {
     : '<p style="color:var(--m);font-size:13px">Aucun bulletin disponible pour le moment.</p>';
   return `<h2 style="margin-top:0">Mon espace</h2>
     <div class="card"><b>${esc((m.first_name || '') + ' ' + (m.last_name || ''))}</b>
-      <div style="color:var(--m)">${esc(m.position || '')} · Matricule ${esc(m.matricule || '')}</div>
+      <div style="color:var(--m)">${esc(m.position || '')} · ${esc(m.matricule || '')}</div>
       <div class="bar" style="margin-top:10px">
         <button class="b2" onclick="ETAB='id';EGROUP='identite';go('empf',${m.id})">Ma fiche complète</button>
         <button class="b2" onclick="ETAB='actions';EGROUP='activite';go('empf',${m.id})">Historique de mes actions</button>
@@ -869,7 +869,7 @@ window.rhrPrev = safe(async kind => {
     out.innerHTML = `<div class="card"><h3 style="margin-top:0">Coût du personnel</h3>
       ${kvh([['Salariés', t.employees], ['Brut', f(t.gross)], ['Charges employeur', f(t.employer_social)], ['Coût total', f(t.employer_cost)], ['Net versé', f(t.net_pay)]])}
       <p style="font-size:12px;color:var(--m)">${esc(d.formula || '')}</p>
-      ${T(['Employé', 'Matricule', 'Mois', 'Brut', 'Coût', 'Net'], (d.lines || []).map(l => [esc(l.employee), esc(l.matricule), l.months, f(l.gross), f(l.employer_cost), f(l.net_pay)]))}</div>`;
+      ${T(['Employé', 'Identifiant', 'Mois', 'Brut', 'Coût', 'Net'], (d.lines || []).map(l => [esc(l.employee), esc(l.matricule), l.months, f(l.gross), f(l.employer_cost), f(l.net_pay)]))}</div>`;
   } else if (kind === 'social-fiscal') {
     out.innerHTML = `<div class="card"><h3 style="margin-top:0">État social / fiscal</h3>
       ${kvh([['ITS total', f((d.its && d.its.total) || 0)], ['INPS salarié', f((d.inps && d.inps.employee) || 0)], ['INPS employeur', f((d.inps && d.inps.employer) || 0)], ['AMO salarié', f((d.amo && d.amo.employee) || 0)], ['AMO employeur', f((d.amo && d.amo.employer) || 0)]])}
