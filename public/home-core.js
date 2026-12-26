@@ -337,6 +337,15 @@
       + '.hpx header :has(>.hb-auto)>:has(>.hn-button):not(.hb-auto){display:flex!important;flex-wrap:nowrap!important;gap:8px!important}'
       + '.hpx header :has(>.hb-auto)>:has(>.hn-button):not(.hb-auto)>.hn-button{flex:1 1 0!important;width:auto!important;min-width:0!important;min-height:44px!important;margin:0!important;padding:8px!important;font-size:12px!important;white-space:normal!important}'
       + '.hpx header :has(>.hb-auto)>.hb-auto{order:3!important;flex:none!important;display:block!important;position:static!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important}}',
+    /* téléphone et tablette étroite : marque à gauche, « Se connecter » et ☰ à droite, sur une seule ligne */
+    '.hpx header .hb-host>.hb-lbl{color:#fff;border-color:#1baaff99;background:#06172b99}',
+    '@media(max-width:600px){'
+      + '.hpx header :has(>a.hn-box):has(>.hb-bp-t){display:flex!important;flex-wrap:nowrap!important;align-items:center!important;column-gap:8px!important}'
+      + '.hpx header :has(>.hb-bp-t)>a.hn-box{order:1!important;flex:1 1 0!important;width:auto!important;min-width:0!important;gap:8px!important;font-size:13px!important}'
+      + '.hpx header :has(>a.hn-box)>:has(>.hn-button):not(.hb-host){order:2!important;flex:none!important;width:auto!important}'
+      + '.hpx header :has(>a.hn-box)>:has(>.hn-button):not(.hb-host)>.hn-button{white-space:nowrap!important;min-height:44px!important;padding:8px 10px!important}'
+      + '.hpx header :has(>a.hn-box)>.hb-bp-t{order:3!important;flex:none!important}}',
+    '@media(max-width:350px){.hpx header :has(>.hb-bp-t)>a.hn-box{font-size:11px!important}.hpx header :has(>.hb-bp-t)>a.hn-box .hn-icon{display:none}}',
     '.hpx .hv-grow{transition:transform .2s}.hpx .hv-grow:hover{transform:scale(1.04)}',
     /* maquette de tableau de bord (copie fidèle du fichier fourni) */
     '.hpx .hn-mockup{width:100%;max-width:600px;background:#f8fbff;border:5px solid #172b42;border-radius:20px;box-shadow:0 28px 80px #0008;overflow:hidden;color:#10284a}',
