@@ -431,6 +431,16 @@
     };
   }
 
+  /* Nouvelle licence : tout est actif, on désactive ensuite au besoin.
+     Seul le mode d'essai reste coupé (ce n'est pas une fonctionnalité). Les contrats existants ne changent pas. */
+  function newLicenceDefaults() {
+    const out = featureDefaultsFromContract({});
+    featureFormFields().forEach(([k, , ty, opts]) => { if (ty === 's' && opts === YN) out[k] = 'true'; });
+    out.demo_mode = 'false';
+    out.signature_mode = 'both';
+    return out;
+  }
+
   function buildFeaturesFromForm(d) {
     const t = (k) => d[k] === 'true' || d[k] === true;
     return {
@@ -673,17 +683,7 @@
       max_stations: 1,
       can_manage_users: 'true',
       can_create_station: 'true',
-      ...featureDefaultsFromContract({}),
-      can_access_settings: 'true',
-      can_access_finance: 'true',
-      can_view_reports: 'true',
-      can_view_coming_soon: 'true',
-      can_use_billing: 'true',
-      can_export_reports: 'true',
-      module_sales: 'true',
-      module_stock: 'true',
-      module_receipts: 'true',
-      can_personalize: 'true'
+      ...newLicenceDefaults()
     }, async d => {
       if (!d.name) { toast('Nom obligatoire', 'error'); return; }
       // Résoudre preset → unit/value
