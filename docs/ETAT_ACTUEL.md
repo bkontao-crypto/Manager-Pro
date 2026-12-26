@@ -9,7 +9,7 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-26 (clôture) : assistant de clôture modernisé avec aide « ? » par champ (`Dossier CHANGELOG/CLOTURE_QUART_AIDE_CHAMPS_2026-12-26.md`). **Prochaine tâche** : contrôle sur le site.
+> Ajout 2026-12-26 (clôture) : assistant de clôture modernisé avec aide « ? » par champ (`Dossier CHANGELOG/CLOTURE_QUART_AIDE_CHAMPS_2026-12-26.md`). Fusionné (PR #69, `eda0b8e`), en ligne sur Render le 2026-12-26 22:52 UTC. **Prochaine tâche** : contrôle sur le site.
 
 > Ajout 2026-12-26 (identifiants) : Emp-001, Clt-001, Prd-001 automatiques, non modifiables, numérotés par station (migration 134, inclut la PR #67), fusionné (PR #68, `0b16230`) et en ligne sur Render le 2026-12-26 22:44 UTC, migration 134 appliquée (`Dossier CHANGELOG/IDENTIFIANTS_PAR_STATION_2026-12-26.md`). **Prochaine tâche** : contrôle sur le site.
 
