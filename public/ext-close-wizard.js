@@ -14,7 +14,44 @@
   var lockKey = function () { return 'smp-close-lock:' + W.cu.id; };
   var line = function (label, value, cls) { return '<div class="cwz-r"><span>' + label + '</span><span class="' + (cls || '') + '">' + value + '</span></div>'; };
   var card = function (inner) { return '<div class="cwz-card">' + inner + '</div>'; };
-  var field = function (id, label, extra) { return '<div class="cwz-r"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="number" inputmode="decimal" step="any" min="0" ' + (extra || 'data-money') + '></div>'; };
+  /* ---------- aide des champs : bulle flottante, la mise en page ne bouge jamais ---------- */
+  var HELP = [
+    [/^ec\d+$|^cw_solo$/, 'Argent liquide que l’employé vous remet, compté billet par billet. Saisissez 0 s’il ne remet rien.'],
+    [/^cp$/, 'Tout l’argent liquide réellement présent dans la caisse à la fin du quart. Saisissez 0 si elle est vide.'],
+    [/^em\d+$|^pm$/, 'Montant encaissé par téléphone (Orange Money, Moov Money…). Laissez vide s’il n’y en a pas.'],
+    [/^ek\d+$|^pc$/, 'Montant payé par carte bancaire, d’après les reçus du terminal. Laissez vide s’il n’y en a pas.'],
+    [/^er\d+$|^pk$/, 'Ventes faites à crédit, à payer plus tard par le client. Choisissez aussi le client concerné.'],
+    [/^pk_c$/, 'Client qui doit le montant « À crédit ». Obligatoire seulement si ce montant n’est pas vide.'],
+    [/^cw_autre$/, 'Argent liquide de la caisse qui ne vient pas des remises des employés : ventes du gérant, fonds non distribué, dette remboursée.'],
+    [/^c\d+$/, 'Chiffre affiché sur le compteur de la pompe à la fin du quart. Il ne peut pas être inférieur à l’index initial.'],
+    [/^index_start$/, 'Chiffre du compteur au début du quart, repris automatiquement. Il n’est pas modifiable.'],
+    [/^jus$/, 'Raison d’un manque, d’un surplus ou d’une anomalie. Obligatoire quand le bilan signale une anomalie.'],
+    [/^obs$/, 'Remarques libres sur le quart : panne, livraison, incident. Facultatif.'],
+    [/^cl_date$/, 'Jour de fin du quart. Laissez vide pour utiliser la date du moment de la validation.'],
+    [/^cl_time$/, 'Heure de fin du quart. Laissez vide pour utiliser l’heure du moment de la validation.'],
+    [/^ecart$/, 'Différence entre l’argent remis et l’argent attendu. Négatif : il manque. Positif : il y a un surplus.'],
+    [/^theorique$/, 'Argent liquide qui devrait se trouver en caisse d’après les ventes et les dépenses enregistrées.'],
+    [/^comptee$/, 'Argent liquide réellement compté, d’après les montants que vous avez saisis.']
+  ];
+  var helpText = function (key) { var m = HELP.find(function (x) { return x[0].test(key); }); return m ? m[1] : ''; };
+  var tip = function (text) { return text ? '<button type="button" class="cwz-q" data-help="' + h(text) + '" aria-label="Aide sur ce champ" aria-expanded="false">?</button>' : ''; };
+  var labelled = function (id, label, help) { return '<span class="cwz-lb"><label for="' + id + '">' + label + '</label>' + tip(help || helpText(id)) + '</span>'; };
+  var field = function (id, label, extra, help) { return '<div class="cwz-r cwz-f">' + labelled(id, label, help) + '<input id="' + id + '" type="number" inputmode="decimal" step="any" min="0" ' + (extra || 'data-money') + '></div>'; };
+  function hideTip() {
+    var pop = el('cwz-pop'); if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    var b = W && W.wrap.querySelector('.cwz-q[aria-expanded="true"]'); if (b) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-describedby'); }
+  }
+  function toggleTip(btn) {
+    var was = btn.getAttribute('aria-expanded') === 'true';
+    hideTip(); if (was) return;
+    var pop = el('cwz-pop'), r = btn.getBoundingClientRect();
+    pop.textContent = btn.dataset.help; pop.hidden = false;
+    pop.style.left = Math.max(8, Math.min(r.left - 16, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+    var below = r.bottom + 8;
+    pop.style.top = (below + pop.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - pop.offsetHeight - 8) : below) + 'px';
+    btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-describedby', 'cwz-pop');
+  }
   var gapCls = function (v) { return v < -0.004 ? 'cwz-bad' : 'cwz-ok'; };
   var signed = function (v) { return (v > 0.004 ? '+ ' : '') + f(v); };
   var qty = function (v, unit) { return fl(v) + ' ' + h(unit || ''); };
@@ -33,7 +70,7 @@
     return field(e ? 'ec' + e : 'cp', e ? 'Espèces remises' : 'Caisse physique comptée') + field(e ? 'em' + e : 'pm', 'Mobile money') + field(e ? 'ek' + e : 'pc', 'Carte') + field(e ? 'er' + e : 'pk', 'À crédit');
   }
   function clientSelect() {
-    return '<div class="cwz-r"><label for="pk_c">Client (si crédit)</label><select id="pk_c"><option value="">Aucun</option>' + W.cl.map(function (c) { return '<option value="' + Number(c.id) + '">' + h(c.name) + '</option>'; }).join('') + '</select></div>';
+    return '<div class="cwz-r cwz-f">' + labelled('pk_c', 'Client (si crédit)') + '<select id="pk_c"><option value="">Aucun</option>' + W.cl.map(function (c) { return '<option value="' + Number(c.id) + '">' + h(c.name) + '</option>'; }).join('') + '</select></div>';
   }
   function pumpNames(ids) {
     return [...new Set((W.cu.counters || []).filter(function (c) { return ids.includes(c.pump_id); }).map(function (c) { return c.pump; }))].join(', ') || 'aucune pompe';
@@ -46,40 +83,40 @@
     var floats = team.reduce(function (a, t) { return a + (Number(t.opening_float) || 0); }, 0), rest = fl((Number(cu.opening_cash) || 0) - floats);
     var others = function (nonCash) {
       var list = sold.map(function (x) { return line(h(x.pump) + '<small>vendu par ' + h(x.seller) + '</small>', x.sales + ' vente(s)'); }).join('');
-      return { id: 'caisse', title: 'Gérant et autres espèces', html: card('<div class="cwz-muted">Espèces en caisse hors remises des employés : ventes des pompes non attribuées, fonds de caisse non distribué, dette client réglée.' + (!split && rest > 0 ? ' Fonds de caisse à l’ouverture : ' + f(rest) + '.' : '') + '</div>'
+      return { id: 'caisse', title: 'Gérant et autres espèces', guide: 'Comptez l’argent qui n’appartient à aucune remise d’employé.', html: card('<div class="cwz-muted">Espèces en caisse hors remises des employés : ventes des pompes non attribuées, fonds de caisse non distribué, dette client réglée.' + (!split && rest > 0 ? ' Fonds de caisse à l’ouverture : ' + f(rest) + '.' : '') + '</div>'
         + (free.length ? '<div class="cwz-h">Non attribué à un employé : ' + h(pumpNames(free)) + '</div>' : '') + list + field('cw_autre', 'Espèces en caisse') + '<input id="cp" type="hidden">')
         + (nonCash && free.length ? card('<div class="cwz-h">Autres paiements de ces pompes (non encore saisis)</div>' + field('pm', 'Mobile money') + field('pc', 'Carte') + field('pk', 'À crédit')) : '') + (nonCash ? card(clientSelect()) : '') };
     };
     if (multi) {
       team.forEach(function (t) {
-        steps.push({ id: 'remise', emp: t, title: 'Remise de ' + t.name, html: card('<div class="cwz-muted">Pompes : ' + h(pumpNames(t.pump_ids || [])) + (t.opening_float > 0 ? ' · fonds de départ ' + f(t.opening_float) + ', à remettre avec la recette' : '') + '</div>' + payFields(Number(t.id))) });
+        steps.push({ id: 'remise', emp: t, title: 'Remise de ' + t.name, guide: 'Comptez avec l’employé ce qu’il remet, moyen de paiement par moyen de paiement.', html: card('<div class="cwz-muted">Pompes : ' + h(pumpNames(t.pump_ids || [])) + (t.opening_float > 0 ? ' · fonds de départ ' + f(t.opening_float) + ', à remettre avec la recette' : '') + '</div>' + payFields(Number(t.id))) });
       });
       steps.push(others(true));
     } else {
       var fields = split ? field('cw_solo', 'Espèces remises') + field('pm', 'Mobile money') + field('pc', 'Carte') + field('pk', 'À crédit') : payFields(0);
-      steps.push({ id: 'remise', title: team[0] ? 'Remise de ' + team[0].name : 'Remise de caisse', html: card(fields + clientSelect()) });
+      steps.push({ id: 'remise', title: team[0] ? 'Remise de ' + team[0].name : 'Remise de caisse', guide: 'Saisissez ce qui a été réellement remis, moyen de paiement par moyen de paiement.', html: card(fields + clientSelect()) });
       if (split) steps.push(others(false));
     }
-    steps.push({ id: 'pompes', title: 'Index des pompes', html: (cu.counters || []).map(function (c, i) {
-      return idlePump(cu, c.pump_id) ? '' : card('<div class="cwz-h">' + h(c.pump) + ' · compteur ' + h(c.counter_number) + ' · ' + h(c.product) + '</div>' + line('Index initial', h(c.index_start)) + field('c' + i, 'Index final', 'data-index="' + Number(c.index_start) + '"') + '<div class="cwz-muted" id="cwz-l' + i + '"></div>');
+    steps.push({ id: 'pompes', title: 'Index des pompes', guide: 'Relevez chaque compteur ; les litres vendus se calculent seuls.', html: (cu.counters || []).map(function (c, i) {
+      return idlePump(cu, c.pump_id) ? '' : card('<div class="cwz-h">' + h(c.pump) + ' · compteur ' + h(c.counter_number) + ' · ' + h(c.product) + '</div>' + line('Index initial' + tip(helpText('index_start')), h(c.index_start)) + field('c' + i, 'Index final', 'data-index="' + Number(c.index_start) + '"') + '<div class="cwz-muted" id="cwz-l' + i + '"></div>');
     }).join('') });
     var x = W.extra;
     var total = x.expenses.reduce(function (a, e) { return a + e.amount; }, 0);
-    steps.push({ id: 'depenses', title: 'Dépenses du quart', html: x.expenses.length ? x.expenses.map(function (e) {
+    steps.push({ id: 'depenses', title: 'Dépenses du quart', guide: 'Vérifiez les dépenses enregistrées pendant le quart et leurs justificatifs.', html: x.expenses.length ? x.expenses.map(function (e) {
       return card('<div class="cwz-r cwz-h"><span>' + h(e.category) + '</span><span>' + f(e.amount) + '</span></div><div class="cwz-muted">' + h(e.comment || 'Sans motif') + '</div>' + line('Responsable', h(e.responsible)) + line('Bénéficiaire', h(e.beneficiary || '—')) + line('Paiement', h(e.method)) + line('Justificatif', e.has_receipt ? 'Joint' : 'Manquant', e.has_receipt ? 'cwz-ok' : 'cwz-bad'));
     }).join('') + card(line('Total (' + x.expenses.length + ')', f(total), 'cwz-h')) : card('Aucune dépense enregistrée sur ce quart.') });
-    steps.push({ id: 'produits', title: 'Produits vendus', html: x.products.length ? byCategory(x.products, function (p) {
+    steps.push({ id: 'produits', title: 'Produits vendus', guide: 'Vérifiez les produits vendus pendant le quart.', html: x.products.length ? byCategory(x.products, function (p) {
       return line(productLabel(p) + '<small>' + qty(p.quantity, p.unit) + '</small>', f(p.amount));
     }) : card('Aucun produit vendu sur ce quart.') });
-    steps.push({ id: 'stock', title: 'Stock physique (facultatif)', html: card('<div class="cwz-muted">Saisissez seulement ce que vous avez mesuré ou compté.</div>' + PR.map(function (p) {
-      return field('s' + Number(p.id), productLabel(p) + '<small>' + h(p.unit) + '</small>', '');
+    steps.push({ id: 'stock', title: 'Stock physique (facultatif)', guide: 'Comptez ou jaugez seulement ce que vous voulez contrôler.', html: card('<div class="cwz-muted">Saisissez seulement ce que vous avez mesuré ou compté.</div>' + PR.map(function (p) {
+      return field('s' + Number(p.id), productLabel(p) + '<small>' + h(p.unit) + '</small>', '', 'Quantité réellement mesurée ou comptée à la fin du quart (' + p.unit + '). Laissez vide si vous ne l’avez pas contrôlée.');
     }).join('')) });
     // Quart du jour : date et heure vides = « maintenant » (heure du serveur à la validation). Quart ancien : fin proposée 8 h après l'ouverture.
     var today = dayNow(), od = String(cu.opened_at || today).slice(0, 10), past = od < today, t = past ? new Date(new Date(cu.opened_at).getTime() + 8 * 3600 * 1000) : null;
-    steps.push({ id: 'bilan', title: 'Bilan et validation', html: '<div id="cwz-bilan"></div>' + card('<label for="jus">Justification des écarts et anomalies</label><textarea id="jus" rows="2"></textarea><label for="obs">Observations</label><textarea id="obs" rows="2"></textarea>'
+    steps.push({ id: 'bilan', title: 'Bilan et validation', guide: 'Contrôlez les écarts, justifiez-les si besoin, puis clôturez.', html: '<div id="cwz-bilan"></div>' + card(labelled('jus', 'Justification des écarts et anomalies') + '<textarea id="jus" rows="2"></textarea>' + labelled('obs', 'Observations') + '<textarea id="obs" rows="2"></textarea>'
       + (past ? '' : '<div class="cwz-muted">Laissez la date et l’heure vides pour clôturer maintenant.</div>')
-      + '<div class="cwz-r"><label for="cl_date">Date de fin</label><input id="cl_date" type="date" value="' + (past ? od : '') + '" min="' + od + '" max="' + today + '"></div>'
-      + '<div class="cwz-r"><label for="cl_time">Heure de fin</label><input id="cl_time" type="time" value="' + (t ? String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : '') + '"></div>') });
+      + '<div class="cwz-r cwz-f">' + labelled('cl_date', 'Date de fin') + '<input id="cl_date" type="date" value="' + (past ? od : '') + '" min="' + od + '" max="' + today + '"></div>'
+      + '<div class="cwz-r cwz-f">' + labelled('cl_time', 'Heure de fin') + '<input id="cl_time" type="time" value="' + (t ? String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : '') + '"></div>') });
     return steps;
   }
 
@@ -89,10 +126,17 @@
     var team = W.cu.team || [];
     if (team.length >= 2 && el('cp')) el('cp').value = fl(team.reduce(function (a, t) { return a + num('ec' + t.id); }, num('cw_autre')));
     else if (el('cw_solo') && el('cp')) el('cp').value = fl(num('cw_solo') + num('cw_autre'));
+    totals();
     (W.cu.counters || []).forEach(function (c, i) {
       var out = el('cwz-l' + i);
       if (out) out.textContent = val('c' + i) === '' ? '' : (num('c' + i) < c.index_start ? 'Inférieur à l’index initial' : 'Vendu : ' + f3n(num('c' + i) - c.index_start) + ' L');
     });
+  }
+  function totals() {
+    var step = W.steps[W.i], sec = W.wrap && W.wrap.querySelectorAll('.cwz-step')[W.i], out = el('cwz-sum');
+    var money = sec && (step.id === 'remise' || step.id === 'caisse') ? [...sec.querySelectorAll('input[data-money]')] : [];
+    out.hidden = !money.length;
+    if (money.length) out.lastElementChild.textContent = f(fl(money.reduce(function (a, e) { return a + (parseFloat(e.value) || 0); }, 0)));
   }
   var f3n = function (v) { return Math.round(v * 1000) / 1000; };
   function locked(on) {
@@ -117,7 +161,13 @@
     W.wrap.querySelectorAll('.cwz-step').forEach(function (s, k) { s.hidden = k !== i; });
     el('cwz-num').textContent = 'Étape ' + (i + 1) + ' sur ' + n;
     el('cwz-title').textContent = W.steps[i].title;
+    el('cwz-guide').textContent = W.steps[i].guide || '';
     el('cwz-bar').style.width = ((i + 1) / n * 100) + '%';
+    W.wrap.querySelectorAll('.cwz-dot').forEach(function (d, k) {
+      d.classList.toggle('on', k === i); d.classList.toggle('done', k < i); d.disabled = k > i;
+      if (k === i) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current');
+    });
+    hideTip(); totals();
     el('cwz-prev').style.visibility = i ? 'visible' : 'hidden';
     el('cwz-next').textContent = last ? 'Clôturer le quart' : (i === n - 2 ? 'Voir le bilan' : 'Suivant');
     W.confirm = false; message('');
@@ -161,9 +211,10 @@
     W.steps = buildSteps();
     var wrap = document.createElement('div');
     wrap.id = 'cwz';
-    wrap.innerHTML = '<div class="cwz-box" role="dialog" aria-modal="true" aria-labelledby="cwz-title"><div class="cwz-top"><div class="cwz-r"><span class="cwz-muted">Quart N° ' + h(cu.number) + ' · <span id="cwz-num"></span></span><button type="button" class="b2" id="cwz-x" aria-label="Fermer">✕</button></div><div class="cwz-track"><div id="cwz-bar"></div></div><h3 id="cwz-title"></h3></div>'
+    wrap.innerHTML = '<div class="cwz-box" role="dialog" aria-modal="true" aria-labelledby="cwz-title"><div class="cwz-top"><div class="cwz-r"><span class="cwz-kicker">Clôture · Quart N° ' + h(cu.number) + ' · <span id="cwz-num"></span></span><button type="button" id="cwz-x" aria-label="Fermer">✕</button></div>'
+      + '<h3 id="cwz-title"></h3><p id="cwz-guide"></p><div class="cwz-dots">' + W.steps.map(function (s, k) { return '<button type="button" class="cwz-dot" data-go="' + k + '" title="' + h(s.title) + '" aria-label="Étape ' + (k + 1) + ' : ' + h(s.title) + '">' + (k + 1) + '</button>'; }).join('') + '</div><div class="cwz-track"><div id="cwz-bar"></div></div></div>'
       + '<div id="cwz-body">' + W.steps.map(function (s) { return '<section class="cwz-step" data-step="' + s.id + '" hidden>' + s.html + '</section>'; }).join('') + '</div>'
-      + '<div class="cwz-foot"><div id="cwz-msg" class="cwz-bad" aria-live="polite"></div><div class="cwz-btns"><button type="button" class="b2" id="cwz-prev">Précédent</button><button type="button" id="cwz-next">Suivant</button></div></div></div>';
+      + '<div class="cwz-foot"><div id="cwz-sum" hidden><span>Total saisi à cette étape</span><b></b></div><div id="cwz-msg" class="cwz-bad" aria-live="polite"></div><div class="cwz-btns"><button type="button" class="b2" id="cwz-prev">Précédent</button><button type="button" id="cwz-next">Suivant</button></div></div></div><div id="cwz-pop" role="tooltip" hidden></div>';
     document.body.appendChild(wrap);
     W.wrap = wrap;
     el('cwz-x').onclick = function () { close(); };
@@ -171,8 +222,19 @@
     el('cwz-next').onclick = next;
     wrap.addEventListener('input', function () { sync(); if (window.smpCloseDraft) smpCloseDraft.save(); });
     wrap.addEventListener('click', async function (ev) {
+      var q = ev.target.closest('.cwz-q'); if (q) { ev.preventDefault(); toggleTip(q); return; }
+      if (!ev.target.closest('#cwz-pop')) hideTip();
+      var d = ev.target.closest('[data-go]'); if (d) { show(Number(d.dataset.go)); return; }
       var b = ev.target.closest('[data-fix]'); if (!b) return;
       try { await Po('/shifts/' + Number(W.cu.id) + '/sales/' + Number(b.dataset.fix) + '/reassign-to-pump-owner', {}); toast('Vente remise au responsable de la pompe', 'success'); preview(); } catch (e) { toast(errMsg(e), 'error'); }
+    });
+    el('cwz-body').addEventListener('scroll', hideTip);
+    wrap.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { hideTip(); return; }
+      if (ev.key !== 'Enter' || ev.target.tagName !== 'INPUT') return;   // Entrée = champ suivant, puis étape suivante
+      ev.preventDefault();
+      var list = [...wrap.querySelectorAll('.cwz-step')[W.i].querySelectorAll('input:not([type=hidden]):not(:disabled),select:not(:disabled)')], nx = list[list.indexOf(ev.target) + 1];
+      if (nx) nx.focus(); else if (W.steps[W.i].id !== 'bilan') next();
     });
     if (window.smpCloseDraft) smpCloseDraft.apply();
     sync();
@@ -189,7 +251,7 @@
     }).join('');
     var other = r.unassigned && Number(r.unassigned.cash_gap);
     if (other && Math.abs(other) > 0.004) rows += line('Non attribué à un employé<small>gérant et autres espèces</small>', signed(other), gapCls(other));
-    return card('<div class="cwz-h">Écarts par employé</div>' + rows + '<div class="cwz-total">' + line('Écart global', signed(r.cash.gap), 'cwz-h ' + gapCls(r.cash.gap)) + '</div>');
+    return card('<div class="cwz-h">Écarts par employé</div>' + rows + '<div class="cwz-total">' + line('Écart global' + tip(helpText('ecart')), signed(r.cash.gap), 'cwz-h ' + gapCls(r.cash.gap)) + '</div>');
   }
   function stockHtml(r) {
     return '<div class="cwz-h">Stocks disponibles</div>' + byCategory(r.stock_available || [], function (p) {
@@ -200,7 +262,7 @@
   function cashHtml(r) {
     var pay = r.fuel_payments || {};
     return card('<div class="cwz-h">Ventes et encaissements</div>' + line('Carburant', f(r.fuel_total)) + line('Produits', f(r.other_sales.total)) + line('Carburant en mobile money', f(pay.mobile_money)) + line('Carburant par carte', f(pay.carte)) + line('Carburant à crédit', f(pay.credit))
-      + line('Caisse théorique', f(r.cash.theoretical), 'cwz-h') + line('Caisse comptée', f(r.cash.counted), 'cwz-h'));
+      + line('Caisse théorique' + tip(helpText('theorique')), f(r.cash.theoretical), 'cwz-h') + line('Caisse comptée' + tip(helpText('comptee')), f(r.cash.counted), 'cwz-h'));
   }
   function unassignedHtml(r) {
     var list = r.unassigned_sales || [];
@@ -239,7 +301,8 @@
       return line('<b>' + h(e.category) + '</b><small>' + h([e.comment, e.responsible, e.beneficiary].filter(Boolean).join(' · ')) + '</small>' + (e.has_receipt ? '' : '<small class="cwz-bad">justificatif manquant</small>'), f(e.amount));
     }).join('')) : '';
     return '<div class="cwz-report"><div class="cwz-tiles">' + tile('Ventes totales', f(fl(r.fuel_total + r.other_sales.total))) + tile('Litres vendus', f3n(liters) + ' L') + tile('Dépenses', f(spent)) + tile('Écart global', signed(r.cash.gap), gapCls(r.cash.gap)) + '</div>'
-      + gapsHtml(r) + unassignedHtml(r) + cashHtml(r) + expenses + products + stockHtml(r) + performanceHtml(r) + '</div>';
+      + (gapsHtml(r) + unassignedHtml(r) + cashHtml(r)).replace(/<button type="button" class="cwz-q"[^>]*>\?<\/button>/g, '')   // bulles d’aide : dans l’assistant seulement
+      + expenses + products + stockHtml(r) + performanceHtml(r) + '</div>';
   };
 
   /* ---------- écran de clôture : ouvre directement la première étape ---------- */
