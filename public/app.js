@@ -834,14 +834,7 @@ async function vProd() {
 }
 let CAT = ['CARBURANT', 'LUBRIFIANT', 'HUILE', 'ACCESSOIRES', 'BOUTIQUE', 'AUTRES'];
 async function loadProductCategories() { const rows = await G('/categories'); CAT = rows.map(x => x.code); return rows; }
-async function manageProductCategories() {
-  const rows = await loadProductCategories();
-  const body = rows.map(c => `<div class="r" style="justify-content:space-between;margin:6px 0"><span>${esc(c.label)}${c.has_meter ? ' · compteurs' : ''}</span><button class="b2" onclick="editProductCategory(${c.id})">Modifier</button>${c.code !== 'CARBURANT' ? `<button class="b2" onclick="deleteProductCategory(${c.id})">Supprimer</button>` : ''}</div>`).join('');
-  modal(`<h3>Catégories de produits</h3><p>Les catégories sont partagées par les stations de cette base. Le code interne reste stable pour préserver les ventes et les rapports.</p><div style="max-height:45vh;overflow:auto">${body}</div><div class="r"><button class="b2" onclick="closeM()">Fermer</button><button id="addCat">Ajouter une catégorie</button></div>`);
-  $('#addCat').onclick = () => form('Nouvelle catégorie', [['label','Nom de la catégorie'],['has_meter','Catégorie avec compteurs','s',[['false','Non'],['true','Oui']]]], {has_meter:'false'}, async d => { await Po('/categories',{label:d.label,has_meter:String(d.has_meter).toLowerCase()==='true'}); await manageProductCategories(); });
-}
-async function editProductCategory(id) { const rows=await G('/categories'), c=rows.find(x=>x.id===id); if(!c)return; form('Modifier la catégorie', [['label','Nom']], {label:c.label}, async d=>{await api('PATCH','/categories/'+id,{label:d.label}); await manageProductCategories();}); }
-async function deleteProductCategory(id) { if(!confirm('Supprimer cette catégorie ? Les catégories utilisées par des produits ne peuvent pas être supprimées.'))return; await api('DELETE','/categories/'+id); await manageProductCategories(); }
+// Fenêtre de gestion des catégories : public/ext-categories.js (window.manageProductCategories).
 const addP = async () => { await loadProductCategories(); form('Produit', [['category', 'Catégorie', 's', CAT], ['name', 'Nom'], ['product_type', 'Type (ex. Huile moteur 15W40)'], ['brand', 'Marque'], ['pack_format', 'Format (ex. 1 L)'], ['barcode', 'Code-barres / EAN'], ['sku', 'Référence interne (SKU)'], ['unit', 'Unité'], ...(can('cost.view') ? [['buy_price', 'Prix achat', 'number']] : []), ['sell_price', 'Prix vente', 'number'], ['min_stock', 'Seuil minimum', 'number'], ['initial_stock', 'Stock initial', 'number']], { unit: 'L' }, async d => { await Po('/products', d); closeM(); go('prod'); }); };
 function editP(id) {
   const p = PSC.find(x => x.id == id);
