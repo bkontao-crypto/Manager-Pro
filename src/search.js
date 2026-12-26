@@ -76,10 +76,10 @@ r.get('/search', wrap(async (req, res) => {
   // Clients station
   if (has(req, 'customer.view', 'sale.create', 'customer.edit')) {
     tasks.push(pool.query(
-      `SELECT id, name, phone, kind, balance
+      `SELECT id, name, phone, kind, balance, code
          FROM customers
         WHERE station_id = $1 AND deleted_at IS NULL
-          AND (name ILIKE $2 OR COALESCE(phone,'') ILIKE $2)
+          AND (name ILIKE $2 OR COALESCE(phone,'') ILIKE $2 OR COALESCE(code,'') ILIKE $2)
         ORDER BY name LIMIT 8`,
       [sid, like]
     ).then(({ rows }) => {
@@ -87,7 +87,7 @@ r.get('/search', wrap(async (req, res) => {
         type: 'Client',
         id: c.id,
         label: c.name,
-        sub: [c.kind, c.phone].filter(Boolean).join(' · '),
+        sub: [c.code, c.kind, c.phone].filter(Boolean).join(' · '),
         go: 'clidet',
         arg: c.id
       }));

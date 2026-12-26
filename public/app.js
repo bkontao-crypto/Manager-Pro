@@ -253,7 +253,7 @@ function form(t, fs, v, ok, extra = '') {
   } catch (_) {}
   // Grouper visuellement les labels d'autorisations par préfixe
   const htmlFields = fs.map(([k, l, ty, o]) => {
-    const lab = `<label data-fkey="${esc(k)}">${l}${ty == 's' ? `<select id="f_${k}" onchange="typeof updateAuthSummary==='function'&&updateAuthSummary()">${o.map(x => { const a = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(a[0])}" ${String(a[0]) == String(v[k]) ? 'selected' : ''}>${esc(a[1])}</option>`; }).join('')}</select>` : ty == 'textarea' ? `<textarea id="f_${k}" rows="8" style="width:100%;font-family:monospace;font-size:12px">${esc(v[k] ?? '')}</textarea>` : `<input id="f_${k}" type="${ty || 'text'}" step="any" value="${esc(v[k] ?? '')}">`}</label>`;
+    const lab = `<label data-fkey="${esc(k)}">${l}${ty == 's' ? `<select id="f_${k}" onchange="typeof updateAuthSummary==='function'&&updateAuthSummary()">${o.map(x => { const a = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(a[0])}" ${String(a[0]) == String(v[k]) ? 'selected' : ''}>${esc(a[1])}</option>`; }).join('')}</select>` : ty == 'textarea' ? `<textarea id="f_${k}" rows="8" style="width:100%;font-family:monospace;font-size:12px">${esc(v[k] ?? '')}</textarea>` : `<input id="f_${k}" type="${ty == 'ro' ? 'text" readonly aria-readonly="true' : ty || 'text'}" step="any" value="${esc(v[k] ?? '')}">`}</label>`;
     return lab;
   }).join('');
   modal(`<h3>${t}</h3>${packBar}<div class="g" style="max-height:55vh;overflow:auto">${htmlFields}</div>${extra}<div class="r"><button class="b2" onclick="closeM()">${esc(tr('cancel', 'Annuler'))}</button><button id="ok">${esc(tr('save', 'Enregistrer'))}</button></div>`);
@@ -830,30 +830,29 @@ const cancelS = id => form('Annuler la vente', [['reason', 'Motif (obligatoire)'
 async function vProd() {
   const hasArch = typeof archQuery === 'function', inactiveView = hasArch && ARCH.products;
   PSC = await G('/products' + (hasArch ? archQuery('products') : ''));
-  return `<div class="bar"><input class="q" placeholder="Rechercher nom, code-barres, SKU…" oninput="flt(this)">${can('price.edit') && !inactiveView ? `<button onclick="addP()">Ajouter un produit</button>` : ''}${can('settings.edit') ? `<button class="b2" onclick="manageProductCategories()">Gérer les catégories</button>` : ''}${can('stock.adjust') ? `<button class="b2" onclick="addMv()">Mouvement de stock</button>` : ''}<button class="b2" onclick="go('stock')">Vue stocks</button><button class="b2" onclick="go('rapports')">Rapports</button>${hasArch ? archToggleBtn('products') : ''}</div>` + (hasArch ? archBanner('products', PSC.length) : '') + T(['Produit', 'Code-barres', 'Catégorie', 'Prix achat', 'Prix vente', 'Stock', 'Seuil', ''], PSC.map(p => [(typeof av === 'function' ? av('products', p.id, p.photo_path, p.name) + ' ' : '') + esc(p.name), esc(p.barcode || p.sku || '—'), esc(p.category_label || p.category), f(p.buy_price), f(p.sell_price), fl(p.stock) + ' ' + esc(p.unit) + (p.stock <= p.min_stock ? ' <span class="tag x">bas</span>' : ''), p.min_stock, hasArch ? archRowBtn('products', p.id, !!inactiveView, p.name) : '']), i => can('price.edit') ? `editP(${PSC[i].id})` : '');
+  return `<div class="bar"><input class="q" placeholder="Rechercher nom, code-barres, identifiant…" oninput="flt(this)">${can('price.edit') && !inactiveView ? `<button onclick="addP()">Ajouter un produit</button>` : ''}${can('settings.edit') ? `<button class="b2" onclick="manageProductCategories()">Gérer les catégories</button>` : ''}${can('stock.adjust') ? `<button class="b2" onclick="addMv()">Mouvement de stock</button>` : ''}<button class="b2" onclick="go('stock')">Vue stocks</button><button class="b2" onclick="go('rapports')">Rapports</button>${hasArch ? archToggleBtn('products') : ''}</div>` + (hasArch ? archBanner('products', PSC.length) : '') + T(['Produit', 'Code-barres', 'Catégorie', 'Prix achat', 'Prix vente', 'Stock', 'Seuil', ''], PSC.map(p => [(typeof av === 'function' ? av('products', p.id, p.photo_path, p.name) + ' ' : '') + esc(p.name), esc(p.barcode || p.sku || '—'), esc(p.category_label || p.category), f(p.buy_price), f(p.sell_price), fl(p.stock) + ' ' + esc(p.unit) + (p.stock <= p.min_stock ? ' <span class="tag x">bas</span>' : ''), p.min_stock, hasArch ? archRowBtn('products', p.id, !!inactiveView, p.name) : '']), i => can('price.edit') ? `editP(${PSC[i].id})` : '');
 }
 let CAT = ['CARBURANT', 'LUBRIFIANT', 'HUILE', 'ACCESSOIRES', 'BOUTIQUE', 'AUTRES'];
 async function loadProductCategories() { const rows = await G('/categories'); CAT = rows.map(x => x.code); return rows; }
 // Fenêtre de gestion des catégories : public/ext-categories.js (window.manageProductCategories).
-const addP = async () => { await loadProductCategories(); form('Produit', [['category', 'Catégorie', 's', CAT], ['name', 'Nom'], ['product_type', 'Type (ex. Huile moteur 15W40)'], ['brand', 'Marque'], ['pack_format', 'Format (ex. 1 L)'], ['barcode', 'Code-barres / EAN'], ['sku', 'Référence interne (SKU)'], ['unit', 'Unité'], ...(can('cost.view') ? [['buy_price', 'Prix achat', 'number']] : []), ['sell_price', 'Prix vente', 'number'], ['min_stock', 'Seuil minimum', 'number'], ['initial_stock', 'Stock initial', 'number']], { unit: 'L' }, async d => { await Po('/products', d); closeM(); go('prod'); }); };
+const addP = async () => { await loadProductCategories(); form('Produit', [['sku', 'Identifiant', 'ro'], ['category', 'Catégorie', 's', CAT], ['name', 'Nom'], ['product_type', 'Type (ex. Huile moteur 15W40)'], ['brand', 'Marque'], ['barcode', 'Code-barres / EAN'], ['unit', 'Unité'], ...(can('cost.view') ? [['buy_price', 'Prix achat', 'number']] : []), ['sell_price', 'Prix vente', 'number'], ['min_stock', 'Seuil minimum', 'number'], ['initial_stock', 'Stock initial', 'number']], { sku: 'Automatique', unit: 'L' }, async d => { delete d.sku; await Po('/products', d); closeM(); go('prod'); }); };
 function editP(id) {
   const p = PSC.find(x => x.id == id);
   if (!p) return toast('Produit introuvable', 'error');
   loadProductCategories().then(() => form('Modifier ' + esc(p.name), [
+    ['sku', 'Identifiant', 'ro'],
     ['category', 'Catégorie', 's', CAT],
     ['name', 'Nom'],
     ['product_type', 'Type (ex. Huile moteur 15W40)'],
     ['brand', 'Marque'],
-    ['pack_format', 'Format (ex. 1 L)'],
     ['barcode', 'Code-barres / EAN'],
-    ['sku', 'Référence interne (SKU)'],
     ['unit', 'Unité'],
     ...(can('cost.view') ? [['buy_price', 'Prix achat', 'number']] : []),
     ['sell_price', 'Prix vente', 'number'],
     ['min_stock', 'Seuil', 'number']
   ], p, async d => {
     const ch = {};
-    for (const k of ['category', 'name', 'product_type', 'brand', 'pack_format', 'barcode', 'sku', 'unit', ...(can('cost.view') ? ['buy_price'] : []), 'sell_price', 'min_stock']) {
+    for (const k of ['category', 'name', 'product_type', 'brand', 'barcode', 'unit', ...(can('cost.view') ? ['buy_price'] : []), 'sell_price', 'min_stock']) {
       if (String(d[k] ?? '') !== String(p[k] ?? '')) ch[k] = d[k];
     }
     if (!Object.keys(ch).length) { closeM(); return; }
@@ -941,10 +940,10 @@ async function vCli() {
   const ls = await G('/customers');
   return `<div class="bar"><input class="q" placeholder="Rechercher" oninput="flt(this)"><button onclick="addCli()">Ajouter un client</button></div>` + T(['', 'Client', 'Type', 'Limite', 'Solde dû', ''], ls.map(c => [av('customers', c.id, c.photo_path, c.name), esc(c.name), c.kind, f(c.credit_limit), f(c.balance), c.balance > 0 ? `<button class="b2" onclick="payCli(${c.id},${c.balance})">Encaisser</button>` : '']));
 }
-const addCli = () => form('Client', [['name', 'Nom'], ['kind', 'Type', 's', ['particulier', 'entreprise', 'professionnel', 'credit']], ['phone', 'Téléphone'], ['address', 'Adresse'], ['credit_limit', 'Limite de crédit', 'number']], {}, async d => { await Po('/customers', d); closeM(); go('cli'); });
+const addCli = () => form('Client', [['code', 'Identifiant', 'ro'], ['name', 'Nom'], ['kind', 'Type', 's', ['particulier', 'entreprise', 'professionnel', 'credit']], ['phone', 'Téléphone'], ['address', 'Adresse'], ['credit_limit', 'Limite de crédit', 'number']], { code: 'Automatique' }, async d => { delete d.code; await Po('/customers', d); closeM(); go('cli'); });
 const payCli = async (id, due) => { await refreshPmAccounts(); const opts = pmAccOpts(['credit']); if (!opts.length) return toast('Aucun compte actif disponible : rattachez un moyen de paiement à un compte (Finance).', 'error'); return form('Encaissement client', [['amount', 'Montant', 'number'], ['method', 'Compte / mode de règlement', 's', opts]], { amount: due, method: opts[0][0] }, async d => { await Po(`/customers/${id}/payments`, d); closeM(); go('cli'); }); };
-async function vEmp() { const ls = await G('/employees'); return `<div class="bar">${can('settings.edit') ? `<button onclick="addEmp()">Ajouter un employé</button>` : ''}</div>` + T(['Matricule', 'Nom', 'Poste', 'Téléphone', 'Statut'], ls.map(e => [esc(e.matricule), esc(e.first_name + ' ' + e.last_name), esc(e.position), esc(e.phone), e.status])); }
-const addEmp = () => form('Employé', [['matricule', 'Matricule'], ['last_name', 'Nom'], ['first_name', 'Prénom'], ['phone', 'Téléphone'], ['position', 'Poste', 's', ['administrateur', 'gérant', 'caissier', 'pompiste', 'superviseur', 'magasinier', 'comptable']]], {}, async d => { await Po('/employees', d); closeM(); go('emp'); });
+async function vEmp() { const ls = await G('/employees'); return `<div class="bar">${can('settings.edit') ? `<button onclick="addEmp()">Ajouter un employé</button>` : ''}</div>` + T(['Identifiant', 'Nom', 'Poste', 'Téléphone', 'Statut'], ls.map(e => [esc(e.matricule), esc(e.first_name + ' ' + e.last_name), esc(e.position), esc(e.phone), e.status])); }
+const addEmp = () => form('Employé', [['matricule', 'Identifiant', 'ro'], ['last_name', 'Nom'], ['first_name', 'Prénom'], ['phone', 'Téléphone'], ['position', 'Poste', 's', ['administrateur', 'gérant', 'caissier', 'pompiste', 'superviseur', 'magasinier', 'comptable']]], { matricule: 'Automatique' }, async d => { delete d.matricule; await Po('/employees', d); closeM(); go('emp'); });
 /* ---------- fournisseurs et achats ---------- */
 async function vFour() {
   const [sp, pu] = await Promise.all([G('/suppliers'), G('/purchases')]);

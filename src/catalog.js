@@ -84,7 +84,7 @@ r.patch('/products/:id/status', need('price.edit'), body(z.object({ active: z.bo
 r.post('/products', need('price.edit'), body(z.object({
   category: z.string(), name: z.string().min(1), unit: z.string().default('L'), buy_price: z.number().min(0).optional(), sell_price: z.number().min(0),
   tax_rate: z.number().min(0).default(0), min_stock: z.number().min(0).default(0), initial_stock: z.number().min(0).default(0),
-  barcode: z.string().max(64).optional().nullable(), sku: z.string().max(64).optional().nullable(),
+  barcode: z.string().max(64).optional().nullable(),
   product_type: z.string().trim().max(80).optional().nullable(), brand: z.string().trim().max(80).optional().nullable(), pack_format: z.string().trim().max(40).optional().nullable(),
 })), wrap(async (req, res) => {
   if (req.body.buy_price !== undefined && !canCost(req)) throw new HttpError(403, "Permission refusée : cost.view (le prix d'achat est réservé aux rôles de gestion)");
@@ -94,7 +94,7 @@ r.post('/products', need('price.edit'), body(z.object({
     if (!cat) throw new HttpError(400, 'Catégorie inconnue');
     const { rows: [p] } = await c.query(
       'INSERT INTO products(station_id, category_id, name, unit, buy_price, sell_price, tax_rate, min_stock, barcode, sku, product_type, brand, pack_format) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *',
-      [req.sid, cat.id, b.name, b.unit, b.buy_price, b.sell_price, b.tax_rate, b.min_stock, b.barcode || null, b.sku || null, b.product_type || null, b.brand || null, b.pack_format || null]);
+      [req.sid, cat.id, b.name, b.unit, b.buy_price, b.sell_price, b.tax_rate, b.min_stock, b.barcode || null, null /* identifiant : attribué par la base */, b.product_type || null, b.brand || null, b.pack_format || null]);
     await c.query('INSERT INTO stock(product_id, station_id, quantity) VALUES ($1,$2,0)', [p.id, req.sid]);
     for (const [type, price] of [['sell', b.sell_price], ['buy', b.buy_price]]) await recordPriceChange(c, { station: req.sid, product: p.id, type, oldPrice: null, newPrice: price, by: req.user.id, note: 'Prix à la création du produit' });
     if (b.initial_stock > 0) await stockMove(c, { station: req.sid, product: p.id, kind: 'entree', qty: b.initial_stock, comment: 'Stock initial', by: req.user.id });
@@ -114,7 +114,6 @@ r.patch('/products/:id', need('price.edit'), body(z.object({
   active: z.boolean(),
   category: z.string().min(1), // code catégorie → résolu en category_id
   barcode: z.string().max(64).nullable(),
-  sku: z.string().max(64).nullable(),
   product_type: z.string().trim().max(80).nullable(),
   brand: z.string().trim().max(80).nullable(),
   pack_format: z.string().trim().max(40).nullable(),
@@ -379,7 +378,6 @@ r.get('/employees/:id(\\d+)', need('settings.edit', 'shift.open', 'report.view',
 }));
 
 r.patch('/employees/:id', need('settings.edit', 'hr.manage'), body(z.object({
-  matricule: z.string().min(1).optional(),
   last_name: z.string().min(1).optional(),
   first_name: z.string().min(1).optional(),
   phone: z.string().optional().nullable(),
@@ -398,7 +396,7 @@ r.patch('/employees/:id', need('settings.edit', 'hr.manage'), body(z.object({
   const fields = [];
   const vals = [id, req.sid];
   const map = {
-    matricule: 'matricule', last_name: 'last_name', first_name: 'first_name',
+    last_name: 'last_name', first_name: 'first_name',
     phone: 'phone', email: 'email', address: 'address', position: 'position',
     status: 'status', notes: 'notes', hired_on: 'hired_on'
   };
@@ -418,14 +416,14 @@ r.patch('/employees/:id', need('settings.edit', 'hr.manage'), body(z.object({
 }));
 
 r.post('/employees', need('settings.edit'), body(z.object({
-  matricule: z.string().min(1), last_name: z.string().min(1), first_name: z.string().min(1), phone: z.string().optional(),
+  last_name: z.string().min(1), first_name: z.string().min(1), phone: z.string().optional(),
   position: z.string().min(1), hired_on: z.string().optional(),
   // user_id n'est plus accepté à la création : le compte s'octroie ensuite via /users
 })), wrap(async (req, res) => {
   const b = req.body;
   const { rows: [e] } = await pool.query(
-    'INSERT INTO employees(station_id, matricule, last_name, first_name, phone, position, hired_on) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
-    [req.sid, b.matricule, b.last_name, b.first_name, b.phone || null, b.position, b.hired_on || null]);
+    'INSERT INTO employees(station_id, last_name, first_name, phone, position, hired_on) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+    [req.sid, b.last_name, b.first_name, b.phone || null, b.position, b.hired_on || null]);
   await audit(pool, req, 'employés', `Création de ${b.first_name} ${b.last_name} (sans compte utilisateur)`, 'employees', e.id, null, b);
   res.status(201).json(e);
 }));

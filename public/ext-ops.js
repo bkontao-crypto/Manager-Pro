@@ -53,7 +53,7 @@
         ${card('Charges pat.', s.employer_charges_total)}
         ${card('Net', s.net_total)}
       </div>
-      ${T(['Matricule', 'Nom', 'Brut', 'ITS', 'INPS S', 'AMO S', 'Net', 'Statut'], (d.lines || []).map(x => [
+      ${T(['Identifiant', 'Nom', 'Brut', 'ITS', 'INPS S', 'AMO S', 'Net', 'Statut'], (d.lines || []).map(x => [
         esc(x.matricule), esc(x.last_name + ' ' + x.first_name), x.gross_pay, x.its_amount, x.inps_employee, x.amo_employee, x.net_pay, esc(x.status)
       ]))}
       <div class="bar">

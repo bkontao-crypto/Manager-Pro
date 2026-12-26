@@ -310,7 +310,7 @@ function productPdf(b, d) {
   // Identité : toujours en tête, quel que soit l'onglet exporté
   out.push({ type: 'kv', title: 'Identité du produit', rows: [
     ['Produit', p.name], ['Catégorie', p.category_label || p.category], ['Statut', p.active ? 'Actif' : 'Inactif (archivé)'],
-    ['Code-barres', p.barcode || '-'], ['Référence (SKU)', p.sku || '-'], ['Unité', p.unit],
+    ['Code-barres', p.barcode || '-'], ['Identifiant', p.sku || '-'], ['Unité', p.unit],
     ['Prix de vente', m(p.sell_price)],
     ...(cost ? [["Prix d'achat", m(p.buy_price)], ['Marge unitaire', k.margin_unit != null ? m(k.margin_unit) + (k.margin_pct != null ? ` (${k.margin_pct} %)` : '') : '-']] : []),
     ['Taxe', p.tax_rate ? p.tax_rate + ' %' : 'Aucune'], ['Stock actuel', `${qn(p.stock)} ${p.unit}`], ['Seuil minimum', `${qn(p.min_stock)} ${p.unit}`],

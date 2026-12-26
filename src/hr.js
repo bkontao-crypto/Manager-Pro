@@ -42,7 +42,7 @@ r.get('/hr/employees/:id', wrap(async (req, res) => {
   res.json({ employee: e, history: h.rows, debts: { initial: d.rows[0].initial, repaid: d.rows[0].repaid, balance: fl(d.rows[0].initial - d.rows[0].repaid) }, advances_outstanding: a.rows[0].outstanding });
 }));
 const patchSchema = z.object({
-  matricule: z.string().min(1), last_name: z.string().min(1), first_name: z.string().min(1), phone: z.string().nullable(), position: z.string().min(1),
+  last_name: z.string().min(1), first_name: z.string().min(1), phone: z.string().nullable(), position: z.string().min(1),
   status: z.enum(['actif', 'suspendu', 'inactif']), address: z.string().nullable(), email: z.string().nullable(), base_salary: z.number().min(0),
   contract_type: z.string().nullable(), hired_on: ymd.nullable(), contract_start: ymd.nullable(), contract_end: ymd.nullable(), user_id: z.number().int().nullable(),
   gender: z.string().nullable(), birth_date: ymd.nullable(), birth_place: z.string().nullable(),
@@ -304,7 +304,7 @@ r.get('/hr/debt-payments/:id/receipt.pdf', wrap(async (req, res) => {
   if (!p || !(req.user.perms.has('hr.view') || req.user.perms.has('hr.debts') || p.user_id === req.user.id)) throw new HttpError(404, 'Reçu introuvable');
   const b = await docs.branding(req.sid);
   const buf = await docs.buildPdf({ b, title: 'REÇU DE PAIEMENT', subtitle: 'Remboursement de dette', ref: p.receipt_no, landscape: false, sections: [
-    { type: 'kv', title: 'Employé', rows: [['Nom', `${p.first_name} ${p.last_name}`], ['Matricule', p.matricule]] },
+    { type: 'kv', title: 'Employé', rows: [['Nom', `${p.first_name} ${p.last_name}`], ['Identifiant', p.matricule]] },
     { type: 'kv', title: 'Opération', rows: [['Motif de la dette', p.reason], ['Dette initiale', `${docs.cellText(p.initial)} ${b.currency}`], ['Montant payé', `${docs.cellText(p.amount)} ${b.currency}`], ['Mode de paiement', p.method === 'retenue_salaire' ? 'Retenue sur salaire' : p.method], ['Date', docs.fmtDate(p.paid_at)], ['Total remboursé à ce jour', `${docs.cellText(p.repaid_to_date)} ${b.currency}`], ['Solde restant', `${docs.cellText(fl(p.initial - p.repaid_to_date))} ${b.currency}`], ['Enregistré par', p.login || '-']] }],
     signatures: [{ label: 'Employé', name: `${p.first_name} ${p.last_name}` }, { label: 'Responsable', name: p.login, status: p.login ? 'Enregistré' : undefined, date: p.paid_at }] });
   docs.send(res, 'pdf', buf, p.receipt_no);
@@ -1734,7 +1734,7 @@ r.get('/hr/payroll/:id/pdf', wrap(async (req, res) => {
   // --- Structure moderne ---
   const empRows = [
     ['Nom', `${s.first_name} ${s.last_name}`],
-    ['Matricule', s.matricule || emp?.matricule || '-'],
+    ['Identifiant', s.matricule || emp?.matricule || '-'],
     ['Poste', s.position || emp?.position || '-'],
     ['Type de contrat', emp?.contract_type || '-'],
     ['Date d\'entrée', emp?.hired_on_s || emp?.hired_on || '-'],
@@ -1894,7 +1894,7 @@ r.get('/hr/employees/:id/finance', wrap(async (req, res) => { const e = await fi
 r.get('/hr/employees/:id/finance.pdf', wrap(async (req, res) => {
   const e = await financeEmp(req), f = await finance(req, e, req.query.month || today().slice(0, 7)), b = await docs.branding(req.sid), cur = b.currency, m = v => `${docs.cellText(fl(v))} ${cur}`, pl = f.remuneration.payslip;
   const buf = await docs.buildPdf({ b, title: 'SITUATION FINANCIÈRE INDIVIDUELLE', subtitle: `${fullName(e)} - ${f.month}`, ref: `SFI-${e.matricule}-${f.month}`, landscape: false, sections: [
-    { type: 'kv', title: 'Employé', rows: [['Nom', fullName(e)], ['Matricule', e.matricule], ['Fonction', e.position]] },
+    { type: 'kv', title: 'Employé', rows: [['Nom', fullName(e)], ['Identifiant', e.matricule], ['Fonction', e.position]] },
     { type: 'kv', title: 'Activité de vente (données opérationnelles, sans lien avec le salaire)', rows: [["Chiffre d'affaires réalisé", m(f.operational.revenue)], ['Litres de carburant vendus', f.operational.liters], ['Opérations enregistrées', f.operational.operations]] },
     { type: 'table', title: 'Rémunération du mois', head: ['Élément', 'Montant'], rows: pl ? [['Bulletin ' + pl.number + ' (' + pl.status + ')', ''], ['Salaire de base', m(pl.base_salary)], ['Primes', m(pl.bonuses)], ['Indemnités', m(pl.allowances)], ['Rémunération brute', m(pl.gross)], ['Avances déduites', m(pl.advances_deducted)], ['Remboursement de dettes retenu', m(pl.debts_deducted)], ['Autres retenues', m(pl.other_deductions)]] : [['Aucun bulletin préparé pour ce mois', '']],
       totals: ['Net à payer (bulletins validés)', m(f.remuneration.net_due)] },

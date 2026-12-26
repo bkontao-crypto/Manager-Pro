@@ -63,7 +63,7 @@ const KINDS = {
     label: 'Employés',
     perm: 'settings.edit',
     columns: [
-      { key: 'matricule', label: 'Matricule', required: true },
+      { key: 'matricule', label: 'Ancien matricule (facultatif)', required: false },
       { key: 'last_name', label: 'Nom', required: true },
       { key: 'first_name', label: 'Prénom', required: true },
       { key: 'phone', label: 'Téléphone', required: false },
@@ -239,9 +239,8 @@ async function importEmployees(c, sid, _userId, row, i) {
   const first = str(row.first_name);
   const mat = str(row.matricule);
   if (!last || !first) throw new Error(`Ligne ${i}: nom et prénom obligatoires`);
-  if (!mat) throw new Error(`Ligne ${i}: matricule obligatoire`);
   const { rows: [exist] } = await c.query(
-    'SELECT id FROM employees WHERE station_id = $1 AND (matricule = $2 OR (lower(last_name)=lower($3) AND lower(first_name)=lower($4))) AND deleted_at IS NULL',
+    'SELECT id FROM employees WHERE station_id = $1 AND (matricule = $2 OR matricule_ancien = $2 OR (lower(last_name)=lower($3) AND lower(first_name)=lower($4))) AND deleted_at IS NULL',
     [sid, mat, last, first]
   );
   if (exist) return { status: 'skip', reason: 'déjà existant', id: exist.id, name: `${first} ${last}` };
@@ -254,7 +253,7 @@ async function importEmployees(c, sid, _userId, row, i) {
   const { rows: [e] } = await c.query(
     `INSERT INTO employees(station_id, matricule, last_name, first_name, phone, position, hired_on)
      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, first_name, last_name`,
-    [sid, mat, last, first, str(row.phone) || null, str(row.position) || null, hired]
+    [sid, mat || null, last, first, str(row.phone) || null, str(row.position) || null, hired]
   );
   return { status: 'ok', id: e.id, name: `${e.first_name} ${e.last_name}` };
 }
@@ -295,7 +294,7 @@ async function importSales(c, sid, userId, row, i) {
   const mat = str(row.employee_matricule);
   if (mat) {
     const { rows: [e] } = await c.query(
-      'SELECT id FROM employees WHERE station_id = $1 AND matricule = $2 AND deleted_at IS NULL',
+      'SELECT id FROM employees WHERE station_id = $1 AND (matricule = $2 OR matricule_ancien = $2) AND deleted_at IS NULL ORDER BY (matricule = $2) DESC, id LIMIT 1',
       [sid, mat]
     );
     if (!e) throw new Error(`Ligne ${i}: matricule employé inconnu « ${mat} »`);

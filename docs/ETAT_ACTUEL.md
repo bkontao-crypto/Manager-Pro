@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-26 (identifiants) : Emp-001, Clt-001, Prd-001 automatiques, non modifiables, numérotés par station (migration 134, inclut la PR #67), branche `feat/identifiants-par-station` (`Dossier CHANGELOG/IDENTIFIANTS_PAR_STATION_2026-12-26.md`). **Prochaine tâche** : fusion puis contrôle sur le site.
+
 > Ajout 2026-12-26 : une seule icône dans l’en-tête des formulaires à sections (`public/ext-skin-pro.js`), branche `fix/icone-double-fenetre`, en PR.
 
 > Ajout 2026-12-25 (4) : clôture de quart par étapes, rapport final et champs Type/Marque/Format (migration 132), branche `feat/assistant-cloture`, en PR, non fusionnée (`Dossier CHANGELOG/ASSISTANT_CLOTURE_QUART_2026-12-25.md`). **Prochaine tâche** : essai par le propriétaire, puis fusion.
@@ -17,6 +19,7 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 > Ajout 2026-12-26 (licence) : à la création, toutes les fonctionnalités sont actives par défaut, fiscalité, comptabilité et signature comprises (demande du propriétaire) ; mode d’essai coupé ; contrats existants inchangés. Branche `feat/licence-tout-actif`, en PR.
 > Ajout 2026-12-25 (2) : annulation du quart en cours par l’administrateur et le gérant (migration 131, `Dossier CHANGELOG/ANNULATION_QUART_EN_COURS_2026-12-25.md`), fusionnée (PR #59, `aa1611c`) et en ligne sur Render le 2026-12-25 00:46 UTC (migration 131 appliquée). **Prochaine tâche** : contrôle sur le site.
 > Ajout 2026-12-26 (catégories) : fenêtre de gestion refaite (`public/ext-categories.js`), nombre de produits par station dans `GET /categories`. Branche `feat/categories-pro`, en PR.
+> Ajout 2026-12-26 (produit) : champ Format retiré du formulaire (colonne conservée) ; « Identifiant » automatique, en premier, non modifiable (`src/product_ref.js`). Branche `feat/produit-identifiant`, en PR. Format : Prd-001.
 
 > Ajout 2026-12-25 : photos et noms des employés sur le quart en cours, branche `feat/photos-employes-quart`, non fusionnée. **Prochaine tâche** : fusion puis contrôle sur le site.
 

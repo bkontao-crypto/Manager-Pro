@@ -128,7 +128,7 @@ async function loadDataset(kind, sid, from, to, req) {
         (!q || [x.name, x.sku, x.barcode, x.category, x.category_label].join(' ').toLowerCase().includes(q)));
       const pct = x => (+x.sell_price > 0 ? Math.round((+x.sell_price - +x.buy_price) / +x.sell_price * 10000) / 100 : null);
       const dprod = {
-        head: ['Produit', 'Référence', 'Code-barres', 'Catégorie', 'Unité', 'Coût', 'Prix de vente', 'Marge %', 'Stock', 'Seuil'],
+        head: ['Produit', 'Identifiant', 'Code-barres', 'Catégorie', 'Unité', 'Coût', 'Prix de vente', 'Marge %', 'Stock', 'Seuil'],
         rows: list.map(x => [x.name, x.sku || '', x.barcode || '', x.category_label || x.category, x.unit, +x.buy_price, +x.sell_price, pct(x), +x.qty, +x.min_stock]),
         sumCols: [],
         filters: [flt.q && 'Recherche : ' + flt.q, catF && 'Catégorie : ' + catF,
