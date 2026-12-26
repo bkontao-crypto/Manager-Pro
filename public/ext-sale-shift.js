@@ -73,6 +73,7 @@
     const pumps = Object.values(pumpMap);
 
     const admin = isLocalAdmin();
+    const manager = can('report.view|finance.view|cash.manage');
     // Employé connecté (pompiste)
     let ownEmpId = null;
     try {
@@ -83,7 +84,7 @@
 
     // Filtrer pompes si pompiste non admin
     let visiblePumps = pumps;
-    if (!admin && ownEmpId && team.length) {
+    if (!admin && !manager && ownEmpId && team.length) {
       const mine = team.find(t => Number(t.id) === Number(ownEmpId));
       const allowed = new Set((mine && mine.pump_ids) || (mine && mine.pump_id != null ? [mine.pump_id] : []));
       if (allowed.size) visiblePumps = pumps.filter(p => allowed.has(Number(p.id)));
@@ -174,6 +175,9 @@
       if (emp) {
         lab.value = emp.name || ('#' + emp.id);
         $('#fe').value = emp.id;
+      } else if (manager && (team.length >= 2 || team.some(t => (t.pump_ids || []).length || t.pump_id != null))) {
+        lab.value = 'Non attribué : enregistrée sur votre compte';
+        $('#fe').value = '';
       } else if (team.length) {
         // Pompe sans employé affecté à l'ouverture : on propose les participants du quart (l'employé connecté d'abord)
         lab.style.display = 'none'; sel.style.display = '';

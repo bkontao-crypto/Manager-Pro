@@ -614,7 +614,8 @@ r.get('/customers/:id/history', need('customer.view', 'sale.create'), refuseOwnO
   const canR = req.user.perms.has('receivable.view');
   const [sales, pays, credits, invs, invPays, cnt] = await Promise.all([
     pool.query(
-      `SELECT s.id, s.invoice_no, s.sold_at, s.total, s.status, NULLIF(TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')), '') AS employee,
+      `SELECT s.id, s.invoice_no, s.sold_at, s.total, s.status, COALESCE(NULLIF(TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')), ''),
+                (SELECT 'Non attribué (' || COALESCE(NULLIF(TRIM(u.full_name), ''), u.login) || ')' FROM users u WHERE u.id = s.sold_by_user_id)) AS employee,
               (SELECT COALESCE(SUM(l.amount), 0) FROM customer_ledger l WHERE l.ref_table = 'sales' AND l.ref_id = s.id AND l.kind = 'credit') AS credit_amount
          FROM sales s LEFT JOIN employees e ON e.id = s.employee_id
        WHERE s.station_id=$1 AND s.customer_id=$2 ORDER BY s.id DESC LIMIT 200`, [req.sid, id]),

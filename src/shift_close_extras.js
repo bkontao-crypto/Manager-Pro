@@ -17,7 +17,14 @@ async function closeData(db, stationId, shiftId) {
        LEFT JOIN employees emp ON emp.user_id = u.id AND emp.station_id = e.station_id AND emp.deleted_at IS NULL
        LEFT JOIN employees re ON re.id = e.responsible_employee_id
       WHERE e.shift_id = $1 AND e.station_id = $2 AND e.deleted_at IS NULL ORDER BY e.id`, [shiftId, stationId]);
+  const { rows: unassigned } = await db.query(
+    `SELECT COALESCE(pu.name, '—') AS pump, COALESCE(NULLIF(TRIM(u.full_name), ''), u.login) AS seller,
+            COUNT(DISTINCT sa.id)::int AS sales, SUM(d.quantity) AS liters, SUM(d.amount) AS amount
+       FROM sales sa JOIN users u ON u.id = sa.sold_by_user_id JOIN sale_details d ON d.sale_id = sa.id LEFT JOIN pumps pu ON pu.id = sa.pump_id
+      WHERE sa.shift_id = $1 AND sa.station_id = $2 AND sa.status = 'valide' AND sa.employee_id IS NULL
+      GROUP BY 1, 2 ORDER BY 1, 2`, [shiftId, stationId]);
   return {
+    unassigned: unassigned.map(x => ({ ...x, liters: Number(x.liters), amount: fl(x.amount) })),
     products: products.map(x => ({ ...x, quantity: Number(x.quantity), amount: fl(x.amount) })),
     expenses: expenses.map(x => ({ ...x, amount: fl(x.amount), comment: x.comment || '', responsible: x.responsible || '—' })),
   };
@@ -58,6 +65,7 @@ async function performance(db, stationId, shiftId, openedAt, employees) {
 // Complète le rapport de quart (dans la transaction de clôture, après les mouvements de stock).
 async function enrichReport(db, stationId, shift, report, stockCounts) {
   const data = await closeData(db, stationId, shift.id);
+  report.unassigned_sales = data.unassigned;
   report.product_sales = data.products;
   report.expense_details = data.expenses;
   const { rows: stock } = await db.query(
