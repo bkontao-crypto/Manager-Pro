@@ -34,7 +34,7 @@ async function overview(pool, req) {
   const { rows: debts } = await pool.query(
     `SELECT c.id, c.name, c.phone, c.email, c.balance, d.amount, d.mine
        FROM customers c JOIN (
-         SELECT s.customer_id, s.sold_at AS at, SUM(pm.amount) AS amount, (s.employee_id IS NOT DISTINCT FROM $2) AS mine
+         SELECT s.customer_id, s.sold_at AS at, SUM(pm.amount) AS amount, COALESCE(s.employee_id = $2, FALSE) AS mine
            FROM sales s JOIN payments pm ON pm.sale_id = s.id AND pm.method = 'credit'
           WHERE s.station_id = $1 AND s.status = 'valide' GROUP BY s.id
          UNION ALL

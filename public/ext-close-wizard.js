@@ -40,17 +40,25 @@
   }
   function buildSteps() {
     var cu = W.cu, team = cu.team || [], multi = team.length >= 2, steps = [];
+    var taken = new Set(team.flatMap(function (t) { return t.pump_ids || []; }));
+    var free = taken.size || multi ? [...new Set((cu.counters || []).filter(function (c) { return !taken.has(c.pump_id) && !idlePump(cu, c.pump_id); }).map(function (c) { return c.pump_id; }))] : [];
+    var sold = W.extra.unassigned || [], split = !multi && (free.length > 0 || sold.length > 0);
+    var floats = team.reduce(function (a, t) { return a + (Number(t.opening_float) || 0); }, 0), rest = fl((Number(cu.opening_cash) || 0) - floats);
+    var others = function (nonCash) {
+      var list = sold.map(function (x) { return line(h(x.pump) + '<small>vendu par ' + h(x.seller) + '</small>', x.sales + ' vente(s)'); }).join('');
+      return { id: 'caisse', title: 'Gérant et autres espèces', html: card('<div class="cwz-muted">Espèces en caisse hors remises des employés : ventes des pompes non attribuées, fonds de caisse non distribué, dette client réglée.' + (!split && rest > 0 ? ' Fonds de caisse à l’ouverture : ' + f(rest) + '.' : '') + '</div>'
+        + (free.length ? '<div class="cwz-h">Non attribué à un employé : ' + h(pumpNames(free)) + '</div>' : '') + list + field('cw_autre', 'Espèces en caisse') + '<input id="cp" type="hidden">')
+        + (nonCash && free.length ? card('<div class="cwz-h">Autres paiements de ces pompes (non encore saisis)</div>' + field('pm', 'Mobile money') + field('pc', 'Carte') + field('pk', 'À crédit')) : '') + (nonCash ? card(clientSelect()) : '') };
+    };
     if (multi) {
       team.forEach(function (t) {
         steps.push({ id: 'remise', emp: t, title: 'Remise de ' + t.name, html: card('<div class="cwz-muted">Pompes : ' + h(pumpNames(t.pump_ids || [])) + (t.opening_float > 0 ? ' · fonds de départ ' + f(t.opening_float) + ', à remettre avec la recette' : '') + '</div>' + payFields(Number(t.id))) });
       });
-      var taken = new Set(team.flatMap(function (t) { return t.pump_ids || []; }));
-      var free = (cu.counters || []).filter(function (c) { return !taken.has(c.pump_id) && !idlePump(cu, c.pump_id); }).map(function (c) { return c.pump_id; });
-      var floats = team.reduce(function (a, t) { return a + (Number(t.opening_float) || 0); }, 0), rest = fl((Number(cu.opening_cash) || 0) - floats);
-      steps.push({ id: 'caisse', title: 'Caisse hors remises', html: card('<div class="cwz-muted">Espèces présentes en caisse qui ne figurent dans aucune remise : fonds de caisse, ventes encaissées sans employé.' + (rest > 0 ? ' Fonds de caisse à l’ouverture : ' + f(rest) + '.' : '') + '</div>' + field('cw_autre', 'Espèces hors remises') + '<input id="cp" type="hidden">')
-        + (free.length ? card('<div class="cwz-h">Pompes sans employé : ' + h(pumpNames(free)) + '</div>' + field('pm', 'Mobile money') + field('pc', 'Carte') + field('pk', 'À crédit')) : '') + card(clientSelect()) });
+      steps.push(others(true));
     } else {
-      steps.push({ id: 'remise', title: team[0] ? 'Remise de ' + team[0].name : 'Remise de caisse', html: card(payFields(0) + clientSelect()) });
+      var fields = split ? field('cw_solo', 'Espèces remises') + field('pm', 'Mobile money') + field('pc', 'Carte') + field('pk', 'À crédit') : payFields(0);
+      steps.push({ id: 'remise', title: team[0] ? 'Remise de ' + team[0].name : 'Remise de caisse', html: card(fields + clientSelect()) });
+      if (split) steps.push(others(false));
     }
     steps.push({ id: 'pompes', title: 'Index des pompes', html: (cu.counters || []).map(function (c, i) {
       return idlePump(cu, c.pump_id) ? '' : card('<div class="cwz-h">' + h(c.pump) + ' · compteur ' + h(c.counter_number) + ' · ' + h(c.product) + '</div>' + line('Index initial', h(c.index_start)) + field('c' + i, 'Index final', 'data-index="' + Number(c.index_start) + '"') + '<div class="cwz-muted" id="cwz-l' + i + '"></div>');
@@ -80,6 +88,7 @@
     if (val('cl_time') && !val('cl_date')) el('cl_date').value = dayNow();
     var team = W.cu.team || [];
     if (team.length >= 2 && el('cp')) el('cp').value = fl(team.reduce(function (a, t) { return a + num('ec' + t.id); }, num('cw_autre')));
+    else if (el('cw_solo') && el('cp')) el('cp').value = fl(num('cw_solo') + num('cw_autre'));
     (W.cu.counters || []).forEach(function (c, i) {
       var out = el('cwz-l' + i);
       if (out) out.textContent = val('c' + i) === '' ? '' : (num('c' + i) < c.index_start ? 'Inférieur à l’index initial' : 'Vendu : ' + f3n(num('c' + i) - c.index_start) + ' L');
@@ -93,7 +102,7 @@
   function message(text) { el('cwz-msg').textContent = text || ''; }
   function missing(step) {
     if (step.id === 'remise') {
-      var id = step.emp ? 'ec' + step.emp.id : 'cp';
+      var id = step.emp ? 'ec' + step.emp.id : (el('cw_solo') ? 'cw_solo' : 'cp');
       if (val(id) === '') return 'Saisissez les espèces remises (0 si rien).';
     }
     if (step.id === 'pompes') {
@@ -179,7 +188,7 @@
       return line('<b>' + h(e.name) + '</b>' + sub, signed(e.cash_gap), gapCls(e.cash_gap));
     }).join('');
     var other = r.unassigned && Number(r.unassigned.cash_gap);
-    if (other && Math.abs(other) > 0.004) rows += line('Non rattaché à un employé<small>caisse hors remises</small>', signed(other), gapCls(other));
+    if (other && Math.abs(other) > 0.004) rows += line('Non attribué à un employé<small>gérant et autres espèces</small>', signed(other), gapCls(other));
     return card('<div class="cwz-h">Écarts par employé</div>' + rows + '<div class="cwz-total">' + line('Écart global', signed(r.cash.gap), 'cwz-h ' + gapCls(r.cash.gap)) + '</div>');
   }
   function stockHtml(r) {
@@ -193,9 +202,15 @@
     return card('<div class="cwz-h">Ventes et encaissements</div>' + line('Carburant', f(r.fuel_total)) + line('Produits', f(r.other_sales.total)) + line('Carburant en mobile money', f(pay.mobile_money)) + line('Carburant par carte', f(pay.carte)) + line('Carburant à crédit', f(pay.credit))
       + line('Caisse théorique', f(r.cash.theoretical), 'cwz-h') + line('Caisse comptée', f(r.cash.counted), 'cwz-h'));
   }
+  function unassignedHtml(r) {
+    var list = r.unassigned_sales || [];
+    return list.length ? card('<div class="cwz-h">Ventes non attribuées à un employé</div>' + list.map(function (x) {
+      return line(h(x.pump) + '<small>vendu par ' + h(x.seller) + ' · ' + f3n(x.liters) + ' L</small>', f(x.amount));
+    }).join('')) : '';
+  }
   function bilanHtml(r) {
     var an = (r.anomalies || []).map(function (a) { return '<li>' + h(a.description) + '</li>'; }).join('');
-    return gapsHtml(r) + cashHtml(r) + (an ? card('<div class="cwz-h cwz-bad">Anomalies : justification obligatoire</div><ul>' + an + '</ul>') : '') + stockHtml(r);
+    return gapsHtml(r) + unassignedHtml(r) + cashHtml(r) + (an ? card('<div class="cwz-h cwz-bad">Anomalies : justification obligatoire</div><ul>' + an + '</ul>') : '') + stockHtml(r);
   }
   function change(now, avg) {
     if (avg == null || !avg) return '—';
@@ -224,7 +239,7 @@
       return line('<b>' + h(e.category) + '</b><small>' + h([e.comment, e.responsible, e.beneficiary].filter(Boolean).join(' · ')) + '</small>' + (e.has_receipt ? '' : '<small class="cwz-bad">justificatif manquant</small>'), f(e.amount));
     }).join('')) : '';
     return '<div class="cwz-report"><div class="cwz-tiles">' + tile('Ventes totales', f(fl(r.fuel_total + r.other_sales.total))) + tile('Litres vendus', f3n(liters) + ' L') + tile('Dépenses', f(spent)) + tile('Écart global', signed(r.cash.gap), gapCls(r.cash.gap)) + '</div>'
-      + gapsHtml(r) + cashHtml(r) + expenses + products + stockHtml(r) + performanceHtml(r) + '</div>';
+      + gapsHtml(r) + unassignedHtml(r) + cashHtml(r) + expenses + products + stockHtml(r) + performanceHtml(r) + '</div>';
   };
 
   /* ---------- écran de clôture : ouvre directement la première étape ---------- */

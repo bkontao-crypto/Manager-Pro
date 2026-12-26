@@ -210,7 +210,7 @@ r.get('/seller-commissions/summary', requireView, wrap(async (req, res) => {
 
   // Agrégat ventes (JOIN sale_details — plus performant que sous-requête corrélée)
   const saleParams = [req.sid];
-  let saleFilter = `s.station_id = $1 AND s.status = 'valide'`;
+  let saleFilter = `s.station_id = $1 AND s.status = 'valide' AND s.employee_id IS NOT NULL`;
   if (from) { saleParams.push(from); saleFilter += ` AND s.sold_at::date >= $${saleParams.length}`; }
   if (to) { saleParams.push(to); saleFilter += ` AND s.sold_at::date <= $${saleParams.length}`; }
   if (!teamView && ownEmployeeId) {
@@ -473,7 +473,7 @@ r.post('/seller-commissions/freeze', requireManage, body(z.object({
            SELECT SUM(sd.amount / (1 + COALESCE(sd.tax_rate, 0) / 100.0)) AS line_ht
              FROM sale_details sd WHERE sd.sale_id = s.id
          ) ht ON true
-        WHERE s.station_id = $1 AND s.status = 'valide'
+        WHERE s.station_id = $1 AND s.status = 'valide' AND s.employee_id IS NOT NULL
           AND s.sold_at::date >= $2 AND s.sold_at::date <= $3
         GROUP BY s.employee_id`,
       [req.sid, period_from, period_to]
