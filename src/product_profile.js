@@ -1,6 +1,7 @@
 // Fiche produit complète : agrégats et comportement, gestion des prix (historique), achats et commandes en cours,
 // historique des mouvements de stock. Lecture isolée par station (req.sid) ; seul POST /products/:id/prices écrit.
 // Période : ?period=30d | 3m | 12m (défaut) | all — même logique que les profils client / fournisseur / employé.
+const { productRef } = require('./product_ref');
 const express = require('express');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit, canCost } = require('./core');
@@ -126,7 +127,7 @@ async function productStats(req, id, P) {
   return {
     meta,
     product: {
-      id: p.id, name: p.name, category: p.category, category_label: p.category_label, unit: p.unit, barcode: p.barcode || null, sku: p.sku || null,
+      id: p.id, name: p.name, category: p.category, category_label: p.category_label, unit: p.unit, barcode: p.barcode || null, sku: p.sku || productRef(p.id),
       buy_price: cost ? n2(buyP) : null, sell_price: n2(sellP), tax_rate: Number(p.tax_rate || 0), min_stock: n3(p.min_stock), stock,
       active: p.active !== false, supplier_id: p.main_supplier_id || null, supplier_name: p.supplier_name || null,
       photo_path: p.photo_path || null
@@ -310,7 +311,7 @@ function productPdf(b, d) {
   // Identité : toujours en tête, quel que soit l'onglet exporté
   out.push({ type: 'kv', title: 'Identité du produit', rows: [
     ['Produit', p.name], ['Catégorie', p.category_label || p.category], ['Statut', p.active ? 'Actif' : 'Inactif (archivé)'],
-    ['Code-barres', p.barcode || '-'], ['Référence (SKU)', p.sku || '-'], ['Unité', p.unit],
+    ['Code-barres', p.barcode || '-'], ['Identifiant', p.sku || '-'], ['Unité', p.unit],
     ['Prix de vente', m(p.sell_price)],
     ...(cost ? [["Prix d'achat", m(p.buy_price)], ['Marge unitaire', k.margin_unit != null ? m(k.margin_unit) + (k.margin_pct != null ? ` (${k.margin_pct} %)` : '') : '-']] : []),
     ['Taxe', p.tax_rate ? p.tax_rate + ' %' : 'Aucune'], ['Stock actuel', `${qn(p.stock)} ${p.unit}`], ['Seuil minimum', `${qn(p.min_stock)} ${p.unit}`],

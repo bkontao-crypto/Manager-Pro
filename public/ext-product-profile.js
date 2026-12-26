@@ -59,7 +59,7 @@
     const p = s.product, k = s.kpis;
     window.__ppCur = { id: p.id, stock: p.stock, unit: p.unit };
     const sub = `${tag(p.category_label || p.category)}${tag(p.active ? 'Actif' : 'Inactif', p.active ? 'ok' : 'x')}${k.low ? tag('Stock bas', 'x') : ''}`;
-    const fields = field('Code-barres', p.barcode ? esc(p.barcode) : '') + field('Référence (SKU)', p.sku ? esc(p.sku) : '') + field('Unité', esc(p.unit))
+    const fields = field('Code-barres', p.barcode ? esc(p.barcode) : '') + field('Identifiant', p.sku ? esc(p.sku) : '') + field('Unité', esc(p.unit))
       + field('Prix de vente', money(p.sell_price)) + (p.buy_price != null ? field("Prix d'achat", money(p.buy_price)) : '')
       + field('Marge unitaire', k.margin_unit != null ? money(k.margin_unit) + (k.margin_pct != null ? ' (' + k.margin_pct + ' %)' : '') : '')
       + field('Taxe', p.tax_rate ? p.tax_rate + ' %' : 'Aucune')

@@ -1,5 +1,6 @@
 // Recherche globale multi-entités (station active).
 'use strict';
+const { PRODUCT_REF_SQL } = require('./product_ref');
 const express = require('express');
 const { pool, HttpError, wrap } = require('./core');
 const { ownOnly, myInvoiceSql, myInvoiceParams } = require('./own_guard');
@@ -54,11 +55,11 @@ r.get('/search', wrap(async (req, res) => {
   // Produits
   if (has(req, 'sale.create', 'report.view', 'stock.adjust', 'price.edit')) {
     tasks.push(pool.query(
-      `SELECT p.id, p.name, p.barcode, p.sku, COALESCE(st.quantity, 0) AS stock, p.unit
+      `SELECT p.id, p.name, p.barcode, ${PRODUCT_REF_SQL} AS sku, COALESCE(st.quantity, 0) AS stock, p.unit
          FROM products p
          LEFT JOIN stock st ON st.product_id = p.id
         WHERE p.station_id = $1 AND p.deleted_at IS NULL
-          AND (p.name ILIKE $2 OR COALESCE(p.barcode,'') ILIKE $2 OR COALESCE(p.sku,'') ILIKE $2)
+          AND (p.name ILIKE $2 OR COALESCE(p.barcode,'') ILIKE $2 OR ${PRODUCT_REF_SQL} ILIKE $2)
         ORDER BY p.name LIMIT 8`,
       [sid, like]
     ).then(({ rows }) => {
