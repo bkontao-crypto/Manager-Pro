@@ -85,4 +85,4 @@ function sha256(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
-module.exports = { isEnabled, upload, download, remove, cleanObjectPath, sha256 };
+module.exports = { isConfigured, isEnabled, upload, download, remove, cleanObjectPath, sha256 };
