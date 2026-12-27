@@ -9,7 +9,7 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-27 : noms des produits à l’étape « Stock physique » ; boutons centrés et mosaïque pour Produits, Clients, Fournisseurs, Employés ; « Premiers pas » sans débordement. Vérifié en local à 360, 820 et 1366 px. Branche `feat/listes-mosaique`, non envoyée. **Prochaine tâche** : mise en ligne après accord.
+> Ajout 2026-12-27 : noms des produits à l’étape « Stock physique » ; boutons centrés et mosaïque pour Produits, Clients, Fournisseurs, Employés ; « Premiers pas » sans débordement. Vérifié en local à 360, 820 et 1366 px. Fusionnée dans `main` (PR #71, `9660d75`) ; déploiement Render non vérifié. **Prochaine tâche** : contrôle sur le site.
 
 > Ajout 2026-12-26 (connexion) : « Se connecter » réparé (`public/index.html` chargeait les bundles en double après des fusions) ; au téléphone, « Se connecter » et ☰ à droite. Fusionnée dans `main` (PR #70, `04c39f2`) ; déploiement Render non vérifié. **Prochaine tâche** : contrôle sur le site.
 
