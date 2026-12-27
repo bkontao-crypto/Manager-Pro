@@ -7,7 +7,7 @@ on:
     paths:
       - 'src/files.js'
       - 'src/supabase_storage.js'
-      - 'migrations/136_supabase_storage.sql'
+      - 'migrations/137_supabase_storage.sql'
       - 'test/supabase-storage-*.js'
       - 'test/supabase-storage-*.sql'
       - 'package.json'
@@ -52,8 +52,8 @@ jobs:
           PGPASSWORD: managerpro_test_only
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/060_stored_files.sql
-      - name: Appliquer la migration 136 et vérifier contraintes sur PostgreSQL jetable
+      - name: Appliquer la migration 137 et vérifier contraintes sur PostgreSQL jetable
         env:
           PGPASSWORD: managerpro_test_only
         run: |
-          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/136_supabase_storage.sql -f test/supabase-storage-migration-integration.sql
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/137_supabase_storage.sql -f test/supabase-storage-migration-integration.sql
