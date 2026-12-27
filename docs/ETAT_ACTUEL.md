@@ -9,9 +9,17 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-27 (filtre présences) : filtre « Du … Au » sur les présences (même CHANGELOG). Branche `feat/presences-filtre-dates`, non fusionnée. **Prochaine tâche** : accord du propriétaire, puis mise en ligne.
+> Ajout 2026-12-27 (filtre présences) : filtre « Du … Au » sur les présences (même CHANGELOG). Accord du propriétaire le 2026-12-27, mise en ligne par fusion. **Prochaine tâche** : contrôle sur le site.
 
 > Ajout 2026-12-27 (présences) : gestion complète des présences, pointage par QR code, présence automatique (migration 135, `Dossier CHANGELOG/GESTION_PRESENCES_2026-12-27.md`). Fusionné (PR #80, 6f3dfe9), déploiement Render déclenché avec succès. **Prochaine tâche** : essai avec un vrai téléphone.
+
+> Ajout 2026-12-27 (rapport de quart) : présentation modernisée (`Dossier CHANGELOG/RAPPORT_QUART_PRESENTATION_2026-12-27.md`). Branche `amelioration/rapport-de-quart`, non fusionnée. **Prochaine tâche** : relecture par le propriétaire (mode sombre, téléphone), puis fusion.
+
+> Ajout 2026-12-27 (notifications immédiates APK) : Firebase, inactif tant que `FCM_GOOGLE_SERVICES` et `FCM_SERVICE_ACCOUNT` ne sont pas renseignées sur Render (`Dossier CHANGELOG/NOTIFICATIONS_IMMEDIATES_APK_2026-12-27.md`). Demandé par le propriétaire. Fusionné (PR #85, f12d022), déployé le 2026-12-27 (statut « live », table `fcm_tokens` vérifiée en base ; APK compilé par GitHub). **Reste** : compte Firebase, nouvel APK, essai sur téléphone.
+
+> Ajout 2026-12-27 (notifications APK) : le bouton ouvre les réglages de l'application (`Dossier CHANGELOG/NOTIFICATIONS_APPLI_ANDROID_2026-12-27.md`). Fusionné (PR #83, dff563c), déployé le 2026-12-27 (statut « live »). **Prochaine tâche** : essai sur téléphone par le propriétaire.
+
+> Ajout 2026-12-27 (clôture compacte) : `Dossier CHANGELOG/CLOTURE_QUART_COMPACTE_2026-12-27.md`. Branche `fix/cloture-compacte`, poussée, non fusionnée.
 
 > Ajout 2026-12-27 (compta) : stock de départ repris en ouverture, plus en résultat (`Dossier CHANGELOG/COMPTA_STOCK_DE_DEPART_2026-12-27.md`). Fusionné (PR #79, f9d23c6), déployé le 2026-12-27 (statut « live »). **Prochaine tâche** : contrôle sur le site par le propriétaire.
 

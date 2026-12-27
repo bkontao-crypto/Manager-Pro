@@ -26,6 +26,10 @@ object Prefs {
     fun setSession(c: Context, tk: String, sid: String) = sp(c).edit().putString("tk", tk).putString("sid", sid).apply()
     fun clearSession(c: Context) = sp(c).edit().remove("tk").remove("sid").remove("seen").apply()
 
+    /** Réglages Firebase reçus du serveur (publics), pour démarrer Firebase même application fermée. */
+    fun pushConfig(c: Context): String? = sp(c).getString("push_config", null)
+    fun setPushConfig(c: Context, json: String) = sp(c).edit().putString("push_config", json).apply()
+
     fun seen(c: Context): Set<String> = sp(c).getStringSet("seen", emptySet()) ?: emptySet()
     fun setSeen(c: Context, s: Set<String>) = sp(c).edit().putStringSet("seen", HashSet(s)).apply()
 }
