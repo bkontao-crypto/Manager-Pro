@@ -107,7 +107,7 @@
     const cats = []; PSC.forEach(p => { if (p.category && !cats.some(c => c[0] === p.category)) cats.push([p.category, catName(p)]); });
     cats.sort((a, b) => a[1].localeCompare(b[1], 'fr'));
     const v = getView();
-    return `<div class="pc-head"><div><h2 class="pc-title">Produits &amp; services</h2><div class="pc-subtitle" id="pc-count">${PSC.length} article(s) au catalogue</div></div>
+    return `<div class="pc-head pl-head"><div><h2 class="pc-title">Produits &amp; services</h2><div class="pc-subtitle" id="pc-count">${PSC.length} article(s) au catalogue</div></div>
       <div class="pc-actions">
         ${can('price.edit') && !inactiveView ? '<button onclick="addP()">＋ Nouveau produit</button>' : ''}
         ${can('price.edit') && !inactiveView ? '<button class="b2" onclick="pcImport()" title="Importer des produits depuis un fichier Excel">⬆ Importer</button><button class="b2" onclick="typeof impDownload===\'function\'&&impDownload(\'products\')" title="Télécharger le modèle Excel à remplir">Modèle</button>' : ''}

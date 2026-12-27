@@ -56,8 +56,8 @@
   var signed = function (v) { return (v > 0.004 ? '+ ' : '') + f(v); };
   var qty = function (v, unit) { return fl(v) + ' ' + h(unit || ''); };
   var productLabel = function (p) {
-    var main = p.product_type || p.product, more = [p.brand, p.pack_format].filter(Boolean).join(' · ');
-    return '<b>' + h(main) + '</b><small>' + h([p.product_type ? p.product : '', more].filter(Boolean).join(' · ')) + '</small>';
+    var main = p.product_type || p.product || p.name, more = [p.brand, p.pack_format].filter(Boolean).join(' · ');
+    return '<b>' + h(main) + '</b><small>' + h([p.product_type ? p.product || p.name : '', more].filter(Boolean).join(' · ')) + '</small>';
   };
   var byCategory = function (list, row) {
     var groups = {};

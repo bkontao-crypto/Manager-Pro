@@ -160,7 +160,7 @@
         try {
           if (!(await allowedKinds()).has(MODULE_IMPORT[route])) return html;
           // Les boutons rejoignent la barre d'actions existante (une seule ligne) ; à défaut, barre séparée.
-          const k = MODULE_IMPORT[route], m = /<div class="bar[^"]*"[^>]*>/.exec(html);
+          const k = MODULE_IMPORT[route], m = /<div class="(?:pc-actions|bar)[^"]*"[^>]*>/.exec(html);
           if (m) {
             let depth = 1, i = m.index + m[0].length; const re = /<div\b|<\/div>/g; re.lastIndex = i; let x;
             while ((x = re.exec(html))) { if (x[0] === '</div>') { depth--; if (!depth) break; } else depth++; }

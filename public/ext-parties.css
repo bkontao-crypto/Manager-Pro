@@ -17,3 +17,43 @@
   .pt-kv { font-size: 1.15rem; }
   .pt-kl { font-size: 10px; }
 }
+
+/* Listes Produits / Clients / Fournisseurs / Employés : en-tête centré, boutons rangés selon l'écran */
+#pg .pc-head.pl-head { flex-direction: column; flex-wrap: nowrap; align-items: center; text-align: center; gap: 14px; margin-bottom: 16px; }
+#pg .pc-head.pl-head .pc-actions { width: 100%; flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#pg .pc-head.pl-head .pc-actions > button { flex: 0 0 auto; margin: 0; min-height: 40px; padding: 8px 16px; font-size: 14px; white-space: nowrap; }
+#pg .pl-head ~ .pc-filters { justify-content: center; }
+#pg .pl-head ~ .pc-filters .pc-vt { margin-left: 0; }
+.pt-note { font-size: 12px; color: var(--m); text-align: center; margin: 0 0 12px; }
+#pt-wrap.pt-list > .pc-grid, #pt-wrap.pt-grid > .pc-tw { display: none; }
+#pg .pc-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: stretch; }
+#pg .pc-card { min-width: 0; text-align: left; }
+#pg .pc-card .pc-media { aspect-ratio: 4 / 3; }
+#pg .pc-card .pc-info { flex: 1; }
+.pc-card .pc-name, .pc-card .pc-sub { overflow-wrap: anywhere; }
+.pc-lab { color: var(--m); font-size: 12px; }
+.pc-val { font-weight: 600; font-size: 13px; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.pc-cact { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 0 10px 12px; }
+.pc-cact:empty { display: none; }
+#pg .pc-cact > button { margin: 0; flex: 1 1 auto; min-height: 36px; }
+@media (max-width: 640px) {
+  #pg .pc-head.pl-head .pc-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #pg .pc-head.pl-head .pc-actions > button { width: 100%; min-width: 0; min-height: 44px; padding: 8px; font-size: 13px; white-space: normal; }
+  #pg .pc-head.pl-head .pc-actions > button:first-child:not(.b2) { grid-column: 1 / -1; }
+  /* un bouton seul sur la dernière ligne prend toute la largeur */
+  #pg .pc-head.pl-head .pc-actions > button:first-child:not(.b2) ~ button:last-child:nth-child(even),
+  #pg .pc-head.pl-head .pc-actions > button.b2:first-child ~ button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #pg .pc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #pg .pc-card .pc-line { flex-wrap: wrap; row-gap: 0; }
+}
+@media (max-width: 340px) { #pg .pc-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Étiquettes : « .tag.g » héritait de la grille « .g » et s'étirait hors de la carte */
+.tag.g, .tag.r { display: inline-block; grid-template-columns: none; flex: none; }
+.tag.g { background: var(--g-bg); color: var(--g-text); }
+.tag.r { background: var(--r-bg); color: var(--r-text); }
+/* Premiers pas : cartes rangées selon la largeur, boutons alignés en bas */
+#pg .cards.onboard-grid { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)) !important; gap: 12px; }
+#pg .onboard-grid > .onboard-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+#pg .onboard-card > div:first-child { width: 100%; }
+#pg .onboard-card > button { margin-top: auto; }
