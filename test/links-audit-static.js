@@ -36,7 +36,7 @@ const same=(c,r)=>{const a=c.n.split('/'),b=r.n.split('/');
 const IGNORE_CALL=[/^POST \/$/];   // appels à chemin entièrement dynamique (ex. Po('/' + kind + ...))
 const orphan=calls.filter(c=>!routes.some(r=>same(c,r))&&!IGNORE_CALL.some(x=>x.test(c.m+' '+c.p)));
 const allFront=pub.map(read).join('\n');
-const EXTERNAL=[/^\/(public|branding|manifest|logo|favicon|login-bg|banner|home|access|c\/)/,/^\/(api\/)?health$/,/^\/superadmin$/,/^\/mobile\/alerts/,/^\/fleet\/authorize/,/^\/me\/advertising\/images/,/^\/admin\/access-keys/];
+const EXTERNAL=[/^\/(public|branding|manifest|logo|favicon|login-bg|banner|home|access|c\/)/,/^\/(api\/)?health$/,/^\/superadmin$/,/^\/mobile\/alerts/,/^\/push\/fcm-/,/^\/fleet\/authorize/,/^\/me\/advertising\/images/,/^\/admin\/access-keys/];
 const unlinked=routes.filter(r=>!calls.some(c=>same(c,r))).filter(r=>{
   if(EXTERNAL.some(x=>x.test(r.p)))return false;
   const key=r.p.replace(/\/:[A-Za-z]+/g,'').split('/').slice(-2).join('/');   // appel construit dynamiquement : on cherche la fin du chemin dans le code du front

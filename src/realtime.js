@@ -64,8 +64,12 @@ async function notifyConversation(convId, extra) {
     const { rows } = await pool.query('SELECT user_id FROM conversation_members WHERE conversation_id = $1', [convId]);
     publish(rows.map(r => r.user_id), 'message', Object.assign({ conversation_id: Number(convId) }, extra || {}));
     // Appareils hors application (aucun flux ouvert) : notification push, sauf l'expéditeur.
-    const offline = rows.map(r => Number(r.user_id)).filter(id => id !== Number(extra && extra.sender_id) && !isOnline(id));
-    if (offline.length) {
+    const others = rows.map(r => Number(r.user_id)).filter(id => id !== Number(extra && extra.sender_id));
+    const offline = others.filter(id => !isOnline(id));
+    // Téléphones (appli Android) : tous les destinataires, car une appli en arrière-plan garde parfois son flux ouvert ;
+    // Android n'affiche rien quand l'application est à l'écran.
+    const toPhones = extra && extra.deleted ? [] : others;
+    if (offline.length || toPhones.length) {
       // Texte réel uniquement pour les alertes automatiques ; message privé : texte générique (confidentialité).
       let payload = { title: 'Manager PRO', body: 'Vous avez un nouveau message.', url: '/' };
       try {
@@ -73,6 +77,7 @@ async function notifyConversation(convId, extra) {
         if (m && m.is_system && m.body) payload = { title: 'Alerte Manager PRO', body: String(m.body).replace(/\s+/g, ' ').slice(0, 140), url: '/' };
       } catch (_) { /* texte générique */ }
       require('./push').pushToUsers(offline, payload);
+      require('./fcm').sendToUsers(toPhones, payload);
     }
   } catch (_) { /* le rafraîchissement périodique rattrape un évènement manqué */ }
 }

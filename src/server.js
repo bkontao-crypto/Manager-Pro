@@ -138,6 +138,7 @@ if (envInt('RATE_LIMIT_USER_MAX', 600) > 0) {   // D2 : plafond par utilisateur 
     keyGenerator: (req) => (req.user && req.user.id ? 'u:' + req.user.id : 'ip:' + req.ip) }));
 }
 app.use('/api', priv);              // profil, utilisateurs, déconnexion
+app.use('/api', require('./fcm').r);        // inscription du téléphone : liée au compte, sans station ni donnée métier
 app.use('/api', station);           // puis l'en-tête X-Station-Id (accès à la station)
 app.use('/api', require('./activity_log').middleware);   // traçabilité : chaque écriture réussie est journalisée au nom (et matricule) de l'utilisateur
 app.use('/api', (req, res, next) => {
