@@ -1,66 +1,85 @@
 # Plan — migration des fichiers vers Supabase Storage
 
 Date : 2026-12-27  
-Branche de préparation : `feat/supabase-storage-test`  
-Statut : préparation et tests uniquement ; aucune migration ni aucun déploiement.
+Branche : \`feat/supabase-storage-test\`  
+Statut : adaptateur central et migration SQL préparés ; tests ajoutés mais pas encore exécutés. Migration non appliquée.
 
 ## Périmètre
 
-Centraliser le stockage des fichiers de Manager PRO dans Supabase Storage privé, tout en conservant PostgreSQL comme registre de métadonnées et de références. Couvrir les photos, pièces jointes, justificatifs, rapports PDF, documents RH/fiscaux, signatures, éléments de marque et sauvegardes identifiés dans le dépôt.
+Déplacer progressivement les fichiers de Manager PRO vers un bucket Supabase Storage privé, en conservant PostgreSQL comme registre des références et métadonnées. Cette première tranche ne couvre que le moteur central \`stored_files\`. Messagerie, justificatifs, achats, rapports, RH/fiscal, signatures et sauvegardes restent à migrer séparément après audit ciblé.
 
-## Architecture cible (à valider par les tests)
+## Première tranche livrée sur la branche
 
-- Bucket privé ; aucun objet public par défaut.
-- Un adaptateur serveur central `src/files.js` (ou module dédié après audit) conserve l'API utilisée par les modules : `save`, `read`, `remove`, `typeOf`.
-- PostgreSQL conserve l'identifiant, la clé d'objet, le MIME, la taille, le hash SHA-256, le propriétaire logique et les métadonnées nécessaires.
-- Les identifiants historiques `stored_files:<uuid>.<ext>` restent lisibles pendant toute la transition.
-- Les règles de taille, formats, droits, rôles, contrats et isolation station/client restent au moins aussi strictes qu'avant.
-- Les clés Supabase privilégiées restent côté serveur. Ne pas créer une seconde identité utilisateur via `auth.uid()` : conserver l'authentification Express/JWT existante.
-- Les opérations multi-systèmes sont conçues pour éviter les références orphelines : upload puis validation DB, suppression d'objet après validation DB, reprises idempotentes.
-- Sauvegarde/restauration doit inclure les objets Storage et vérifier les hashes ; aucun binaire PostgreSQL ne sera supprimé avant vérification de bout en bout.
+- \`src/supabase_storage.js\` : client REST serveur pour upload, download et suppression d'objets.
+- \`src/files.js\` : bascule facultative via \`FILE_STORAGE_BACKEND=supabase\`. Sans ce paramètre, le stockage PostgreSQL historique reste actif.
+- Les références \`stored_files:<uuid>.<ext>\` sont conservées.
+- Les anciens fichiers PostgreSQL restent lisibles après application de la migration 136.
+- Le téléchargement d'un objet Supabase vérifie sa taille et son SHA-256 lorsqu'ils sont enregistrés.
+- Upload objet puis insertion DB ; si l'insertion échoue, tentative de nettoyage de l'objet.
+- Suppression de la référence DB puis nettoyage de l'objet. Un échec de nettoyage est journalisé et peut laisser un objet orphelin à traiter.
+- Migration \`136_supabase_storage.sql\` : colonnes \`storage_provider\` et \`sha256\`, contenu PostgreSQL nullable pour les nouveaux objets externes, contraintes de cohérence. Elle n'a pas été exécutée.
 
-## Contraintes par sous-système à préserver
+## Configuration serveur attendue (non configurée ici)
 
-| Sous-système | Règles relevées dans le code existant |
+- \`FILE_STORAGE_BACKEND=supabase\` pour activer explicitement la nouvelle voie.
+- \`SUPABASE_URL\`
+- \`SUPABASE_SERVICE_ROLE_KEY\` (secret serveur uniquement, jamais dans le frontend ni dans Git).
+- \`SUPABASE_STORAGE_BUCKET\` (bucket privé créé séparément dans l'environnement de test).
+
+Sans activation explicite, \`src/files.js\` continue d'utiliser PostgreSQL. La clé service-role n'est jamais destinée au navigateur. Aucun bucket n'est créé automatiquement.
+
+## Règles métier à préserver
+
+| Sous-système | Règles existantes |
 |---|---|
-| `src/files.js` | 2 Mio ; PNG/JPEG/WebP, PDF seulement lorsque permis ; vérification de signature réelle |
-| Messagerie | Limite 10 Mio ; formats historiques (images, PDF, GIF, TXT, DOC/DOCX, XLS/XLSX) ; contrôle du contrat et appartenance à la conversation/client |
-| Justificatifs de dépenses | 1,5 Mio ; isolation par station |
-| Pièces jointes des achats | 1,5 Mio ; isolation via bon de commande/station |
-| Rapports d'utilisation | PDF ; accès Superadmin |
-| Sauvegardes/restaurations | intégrité, chiffrement et restauration isolée à préserver |
+| \`src/files.js\` | 2 Mio ; PNG/JPEG/WebP, PDF seulement lorsque permis ; contrôle de signature |
+| Messagerie | 10 Mio ; formats historiques ; contrôle contrat, membre et client |
+| Justificatifs dépenses | 1,5 Mio ; isolation par station |
+| Pièces jointes achats | 1,5 Mio ; isolation via bon de commande/station |
+| Rapports utilisation | PDF ; accès Superadmin |
+| Sauvegardes/restaurations | intégrité, chiffrement et restauration isolée |
 
-Ne pas uniformiser les limites ni les types MIME sans décision et tests spécifiques.
+Ne pas uniformiser les limites ni les formats sans tests spécifiques. Les autres circuits de fichiers ne sont pas encore basculés.
 
-## Étapes
+## Sécurité et cohérence
 
-1. Inventorier tous les producteurs/consommateurs de fichiers et les références stockées, y compris le disque Render et les sauvegardes (inventaire runtime encore manquant).
-2. Définir le schéma de métadonnées et les conventions de clés sans exposer de chemin ni de secret.
-3. Implémenter l'adaptateur serveur et la compatibilité des références historiques.
-4. Migrer les sous-systèmes un par un, avec contrôles d'autorisation et d'isolation.
-5. Ajouter export/import des objets dans le mécanisme de sauvegarde/restauration.
-6. Effectuer une migration pilote sur un environnement de test isolé, comparer nombre, taille et SHA-256.
-7. Prévoir une période de double lecture / retour arrière ; ne supprimer les anciens binaires qu'après preuve de restauration.
-8. Après validation explicite du propriétaire : préparer une procédure séparée pour la production. Cette branche n'autorise ni migration réelle ni déploiement.
+- Bucket privé ; aucune URL publique persistante.
+- Clé privilégiée exclusivement côté serveur.
+- Authentification Express/JWT et contrôles d'accès métier conservés ; pas de seconde identité \`auth.uid()\`.
+- Les chemins d'objets sont validés et encodés segment par segment.
+- Vérification de taille et SHA-256 à la lecture pour les nouveaux objets.
+- Ne pas supprimer les anciennes données PostgreSQL avant une migration et une restauration vérifiées.
+- Le nettoyage après suppression peut laisser un objet orphelin si Storage est indisponible ; prévoir une procédure de réconciliation.
 
-## Points bloquants connus
+## Migrations
 
-- L'inventaire du système de fichiers Render/UPLOAD_DIR et des sauvegardes n'est pas accessible par la seule lecture du dépôt et de la base.
-- Le suivi des migrations est contradictoire : `docs/MIGRATIONS_INDEX.md` annonce 093, `docs/MIGRATIONS_NUMEROTATION.md` annonce 103, alors que l'état et les migrations récentes montrent 135. Il faut réconcilier les fichiers présents, la branche et `schema_migrations` avant de réserver un numéro. Aucun numéro de migration n'est attribué dans cette phase.
-- La migration Supabase CLI et le registre applicatif `schema_migrations` sont deux mécanismes distincts ; ne pas les confondre.
+La réconciliation est consignée dans \`docs/MIGRATIONS_RECONCILIATION_2026-12-27.md\`. Le dépôt contient la migration 135 ; les index historiques indiquaient 093 et 103. Aucun fichier 136 préexistant n'a été trouvé ; 136 est retenu uniquement sur cette branche. La migration 136 n'a pas été appliquée à Supabase ni à une autre base.
+
+## Étapes restantes
+
+1. Inventorier les fichiers sur le disque Render (\`UPLOAD_DIR\`), les fichiers générés et les sauvegardes. Cette information n'est pas disponible via le dépôt seul.
+2. Exécuter les tests statiques et unitaires localement sur cette branche.
+3. Tester la migration 136 sur une base PostgreSQL de test jetable et dédiée.
+4. Créer un bucket privé de test et exécuter les tests d'intégration opt-in.
+5. Valider compatibilité, permissions et isolation avant toute bascule.
+6. Migrer séparément messagerie, achats, justificatifs, rapports, RH/fiscal, signatures et sauvegardes.
+7. Construire et tester une sauvegarde/restauration incluant les objets Storage.
+8. Préparer un plan de retour arrière.
+9. Toute action sur production exigera une nouvelle autorisation explicite.
 
 ## Commandes de validation
 
-Les tests unitaires/statics doivent pouvoir tourner sans connexion réseau ni base réelle. Les tests d'intégration/migration utilisent exclusivement un PostgreSQL de test explicitement isolé et des identifiants Supabase Storage de test. Refuser les URLs de production et les noms de projet connus de production.
-
-Les tests destructifs restent désactivés par défaut. Ne jamais utiliser `npm test`, les scripts de restauration ou une variable `DATABASE_URL` non vérifiée contre la base réelle.
+- \`npm run test:supabase-storage\` : suite statique et unitaire sans réseau ni base.
+- \`npm run test:supabase-storage-integration\` : opt-in uniquement, après préparation d'une base et d'un bucket de test.
+- Ne pas exécuter \`npm test\`, les scripts de restauration ou une migration sans avoir vérifié que toutes les connexions visent une base de test dédiée.
+- Aucun test n'est déclaré réussi avant exécution réelle et preuve.
 
 ## Critères d'acceptation
 
-- Compatibilité des références historiques.
-- Aucune exposition publique non autorisée.
+- Références historiques compatibles.
+- Aucun objet public non autorisé.
 - Contrôle de taille, signature, MIME et hash.
 - Isolation client/station/conversation identique ou renforcée.
-- Pas de suppression prématurée de données.
-- Sauvegarde/restauration testée avec objets.
+- Aucun binaire ancien supprimé prématurément.
+- Sauvegarde/restauration des objets vérifiée.
 - Résultats et limites consignés dans le changelog.
