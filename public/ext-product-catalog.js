@@ -5,9 +5,10 @@
   'use strict';
   if (typeof VM === 'undefined' || typeof G === 'undefined') return;
 
-  const VKEY = 'pc_view';
-  const getView = () => { try { return localStorage.getItem(VKEY) === 'grid' ? 'grid' : 'list'; } catch (_) { return 'list'; } };
-  const setView = v => { try { localStorage.setItem(VKEY, v); } catch (_) { /* stockage indisponible */ } };
+  /* La page s'ouvre toujours en mosaïque ; « Liste » ne vaut que tant qu'on reste sur la page. */
+  let VIEW = 'grid';
+  const getView = () => VIEW;
+  const setView = v => { VIEW = v === 'list' ? 'list' : 'grid'; };
 
   let FILT = { q: '', cat: '', stock: '' };
   let CTX = { hasArch: false, inactiveView: false };
@@ -104,6 +105,7 @@
     CTX = { hasArch, inactiveView };
     PSC = await G('/products' + (hasArch ? archQuery('products') : ''));
     FILT = { q: '', cat: '', stock: '' };
+    VIEW = 'grid';
     const cats = []; PSC.forEach(p => { if (p.category && !cats.some(c => c[0] === p.category)) cats.push([p.category, catName(p)]); });
     cats.sort((a, b) => a[1].localeCompare(b[1], 'fr'));
     const v = getView();

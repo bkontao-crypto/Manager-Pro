@@ -40,14 +40,12 @@
   };
 
   /* ---------- Affichage Liste / Mosaïque (clients, fournisseurs, employés) ---------- */
-  const viewKey = k => 'pc_view_' + k;
-  const getView = k => { try { return localStorage.getItem(viewKey(k)) === 'grid' ? 'grid' : 'list'; } catch (_) { return 'list'; } };
+  /* Les listes s'ouvrent toujours en mosaïque ; « Liste » ne vaut que tant qu'on reste sur la page. */
   window.ptView = (k, v) => {
-    try { localStorage.setItem(viewKey(k), v); } catch (_) { /* stockage indisponible */ }
     const w = document.getElementById('pt-wrap'); if (w) w.className = 'pt-' + v;
     document.querySelectorAll('.pc-vt button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   };
-  const toggle = k => { const v = getView(k), b = (m, t) => `<button type="button" data-v="${m}" class="${v === m ? 'on' : ''}" onclick="ptView('${k}','${m}')">${t}</button>`;
+  const toggle = k => { const b = (m, l) => `<button type="button" data-v="${m}" class="${m === 'grid' ? 'on' : ''}" onclick="ptView('${k}','${m}')">${l}</button>`;
     return `<div class="pc-vt" role="group" aria-label="Affichage">${b('list', '☰ Liste')}${b('grid', '▦ Mosaïque')}</div>`; };
   // c : { s: texte de recherche, open: action au clic, title, ent, r: {id,name,photo_path}, badge, sub, lines: [[libellé, html]], actions }
   function card(c) {
@@ -75,7 +73,7 @@
 
   function page(c) {
     const wide = c.rows.length === 0 ? `<p class="pc-empty">${esc(c.emptyText)}</p>` :
-      `<div id="pt-wrap" class="pt-${getView(c.kind)}"><div class="pc-grid">${c.cards.join('')}</div><div class="pc-tw"><table class="pc-tbl"><thead><tr>${c.heads.map(h => `<th class="${h.cls || ''}">${h.t}</th>`).join('')}</tr></thead><tbody id="pt-body">${c.rows.join('')}</tbody></table></div></div>`;
+      `<div id="pt-wrap" class="pt-grid"><div class="pc-grid">${c.cards.join('')}</div><div class="pc-tw"><table class="pc-tbl"><thead><tr>${c.heads.map(h => `<th class="${h.cls || ''}">${h.t}</th>`).join('')}</tr></thead><tbody id="pt-body">${c.rows.join('')}</tbody></table></div></div>`;
     return `<div class="pc-head pl-head"><div><h2 class="pc-title">${esc(c.title)}</h2><div class="pc-subtitle" id="pt-count" data-label="${esc(c.countLabel)}">${c.rows.length} ${esc(c.countLabel)}</div></div><div class="pc-actions">${buttons(c)}</div></div>
       ${typeof archBanner === 'function' ? archBanner(c.kind, c.rows.length) : ''}
       ${c.note || ''}${c.kpis.length ? `<div class="pt-kpis">${c.kpis.join('')}</div>` : ''}
