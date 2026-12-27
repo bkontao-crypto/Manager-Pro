@@ -1,4 +1,6 @@
 # Numérotation des migrations (RG-09)
+> Vérification du dépôt le 2026-12-27 : la mention historique « dernière 103 » est dépassée ; `migrations/135_pointage_presences.sql` existe. `136_supabase_storage.sql` est une préparation de branche de test uniquement, non exécutée. Voir `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`.
+
 
 Règle : une migration s'applique **une seule fois**, dans l'ordre du nom de fichier, sans exécution concurrente
 (verrou consultatif dans `src/migrate.js`). Une migration déjà appliquée **n'est jamais renommée** : `schema_migrations`
