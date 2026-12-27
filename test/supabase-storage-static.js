@@ -23,7 +23,9 @@ const checks = [
   ['rapport d’utilisation réservé au Superadmin', report.includes('needPrincipal')],
   ['clé de service lue uniquement depuis la configuration serveur', adapter.includes('SUPABASE_SERVICE_ROLE_KEY')],
   ['téléchargement via route authentifiée du bucket', adapter.includes("authenticated/'")],
-  ['protection contre la traversée de répertoire', adapter.includes("part === '..'")],\n  ['vérification du caractère privé du bucket distant', adapter.includes('bucket.public !== false')],\n  ['lecture et suppression préservent les objets même si les nouvelles écritures sont coupées', files.includes('storage.isConfigured()')],
+  ['protection contre la traversée de répertoire', adapter.includes("part === '..'")],
+  ['vérification du caractère privé du bucket distant', adapter.includes('bucket.public !== false')],
+  ['lecture et suppression préservent les objets même si les nouvelles écritures sont coupées', files.includes('storage.isConfigured()')],
   ['intégrité de taille et SHA-256 vérifiée à la lecture', files.includes('storage.sha256(bytes) !== row.sha256') && files.includes('bytes.length !== Number(row.file_size)')],
   ['migration conserve les anciennes données PostgreSQL', migration.includes("DEFAULT 'postgres'") && migration.includes('ALTER COLUMN content DROP NOT NULL')],
   ['migration impose la cohérence emplacement/contenu', migration.includes('stored_files_storage_location_check')]
