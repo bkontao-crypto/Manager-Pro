@@ -15,7 +15,11 @@ function config() {
   return { base: base.origin, serviceKey, bucket };
 }
 
-function isConfigured() {\n  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SUPABASE_STORAGE_BUCKET);\n}\n\nfunction isEnabled() {
+function isConfigured() {
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SUPABASE_STORAGE_BUCKET);
+}
+
+function isEnabled() {
   return String(process.env.FILE_STORAGE_BACKEND || '').trim().toLowerCase() === 'supabase';
 }
 
