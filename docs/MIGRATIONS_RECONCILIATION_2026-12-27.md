@@ -7,7 +7,7 @@
 - La migration Storage avait été préparée temporairement sous le numéro 136 avant la synchronisation complète des fichiers ; le test CI a révélé le conflit de numérotation.
 - La migration Storage est désormais nommée `migrations/137_supabase_storage.sql`.
 - Le fichier temporaire `migrations/136_supabase_storage.sql` a été supprimé de la branche de test.
-- Le test de cohérence vérifie maintenant que les doublons historiques observés (027, 040, 059 et 136) sont explicitement connus et que 137 est la migration Storage courante.
+- Le test de cohérence conserve les seuls doublons historiques confirmés (027, 040 et 059), vérifie la présence de `136_fcm_tokens.sql`, l'absence de `136_supabase_storage.sql` et la présence de `137_supabase_storage.sql`.
 
 ## Décision limitée à la branche
 
