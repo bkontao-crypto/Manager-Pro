@@ -11,3 +11,8 @@
 
 ## Non couvert
 Écran de clôture simplifié des comptes sans vue de gestion (et relevé hors ligne) : inchangé. Téléphone réel et site Render non essayés connecté.
+
+## Suite (2026-12-27) : écran simple et hors ligne
+- Mêmes bulles « ? » sur l'ancien écran (employés autorisés à clôturer sans vue de gestion, relevé hors ligne), sans changer la hauteur des champs ni la largeur des colonnes.
+- Précision : le caissier (droit « caisse ») voit l'assistant, pas cet écran ; le pompiste n'a pas le droit de clôturer.
+- Tests : compte avec droits individuels, 1280 et 390 px : dimensions identiques avec et sans aides. `node test/all.js` : `ui.js` en échec (ancien) ; `station-refs.js` bloqué par la limite de connexions en fin de suite, réussi seul. Relevé hors ligne non essayé en navigateur.

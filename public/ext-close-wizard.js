@@ -40,7 +40,7 @@
   function hideTip() {
     var pop = el('cwz-pop'); if (!pop || pop.hidden) return;
     pop.hidden = true;
-    var b = W && W.wrap.querySelector('.cwz-q[aria-expanded="true"]'); if (b) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-describedby'); }
+    var b = document.querySelector('.cwz-q[aria-expanded="true"]'); if (b) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-describedby'); }
   }
   function toggleTip(btn) {
     var was = btn.getAttribute('aria-expanded') === 'true';
@@ -304,6 +304,43 @@
       + (gapsHtml(r) + unassignedHtml(r) + cashHtml(r)).replace(/<button type="button" class="cwz-q"[^>]*>\?<\/button>/g, '')   // bulles d’aide : dans l’assistant seulement
       + expenses + products + stockHtml(r) + performanceHtml(r) + '</div>';
   };
+
+  /* ---------- écran simple (sans vue de gestion, ou hors ligne) : mêmes aides, écran inchangé ---------- */
+  var HEADS = { 'Initial': 'index_start', 'Final': 'c0', 'Espèces remises': 'ec1', 'Mobile money': 'pm', 'Carte': 'pc', 'À crédit': 'pk' };
+  var HEAD_TEXT = { 'Stock système': 'Quantité que le logiciel pense avoir en stock.', 'Physique': 'Quantité réellement mesurée ou comptée. Laissez vide si vous ne l’avez pas contrôlée.' };
+  function decorate() {
+    var cp = el('cp'); if (!cp || cp.closest('#cwz') || cp.dataset.aide) return;
+    cp.dataset.aide = '1';
+    var page = el('pg') || document.body;
+    page.querySelectorAll('label').forEach(function (l) {
+      var c = l.querySelector('input,select,textarea'); if (!c || !helpText(c.id)) return;
+      l.htmlFor = c.id;   // sans cela, toucher l’intitulé activerait le bouton « ? » au lieu du champ
+      var line = document.createElement('span'); line.className = 'cwz-in';   // intitulé et « ? » sur la même ligne
+      while (l.firstChild && l.firstChild !== c) line.appendChild(l.firstChild);
+      line.insertAdjacentHTML('beforeend', tip(helpText(c.id)));
+      l.insertBefore(line, c);
+    });
+    page.querySelectorAll('th').forEach(function (th) {
+      var name = th.textContent.trim(), text = HEADS[name] ? helpText(HEADS[name]) : HEAD_TEXT[name];
+      if (!text || th.querySelector('.cwz-q')) return;
+      var head = document.createElement('span'); head.className = 'cwz-th';   // « ? » posé en exposant : la colonne ne s’élargit pas
+      while (th.firstChild) head.appendChild(th.firstChild);
+      head.insertAdjacentHTML('beforeend', tip(text));
+      th.appendChild(head);
+    });
+    if (!el('cwz-pop')) document.body.insertAdjacentHTML('beforeend', '<div id="cwz-pop" role="tooltip" hidden></div>');
+  }
+  document.addEventListener('click', function (ev) {
+    if (ev.target.closest('#cwz')) return;   // l’assistant gère ses propres bulles
+    var q = ev.target.closest('.cwz-q');
+    if (q) { ev.preventDefault(); ev.stopPropagation(); toggleTip(q); } else if (!ev.target.closest('#cwz-pop')) hideTip();
+  }, true);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') hideTip(); });
+  window.addEventListener('scroll', hideTip, true);
+  if (window.MutationObserver) new MutationObserver(function () {
+    if (el('cp')) decorate();
+    var pop = el('cwz-pop'); if (pop && !pop.closest('#cwz') && !el('cp')) pop.remove();   // écran quitté
+  }).observe(document.body, { childList: true, subtree: true });
 
   /* ---------- écran de clôture : ouvre directement la première étape ---------- */
   VM.clot = async function () {
