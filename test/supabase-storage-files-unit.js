@@ -25,7 +25,7 @@ const fakePool = { async query(sql, params = []) {
   throw new Error('SQL inattendu : ' + sql);
 } };
 const fakeStorage = {
-  isEnabled: () => true,
+  isEnabled: () => true,\n  isConfigured: () => true,
   upload: async (key, bytes) => ({ path: key, size: bytes.length, sha256: 'a'.repeat(64) }),
   download: async () => Buffer.from(downloadedBytes),
   sha256: () => downloadedHash,
