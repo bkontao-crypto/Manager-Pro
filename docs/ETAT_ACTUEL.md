@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-27 (clôture, écran simple) : aides « ? » sur l’écran de clôture sans vue de gestion (`public/ext-close-wizard.js`). **Prochaine tâche** : contrôle sur le site.
+
 > Ajout 2026-12-27 (mosaïque) : Produits, Clients, Fournisseurs et Employés s’ouvrent toujours en mosaïque. Branche `feat/mosaique-par-defaut`, non envoyée. **Prochaine tâche** : mise en ligne après accord.
 
 > Ajout 2026-12-27 : noms des produits à l’étape « Stock physique » ; boutons centrés et mosaïque pour Produits, Clients, Fournisseurs, Employés ; « Premiers pas » sans débordement. Vérifié en local à 360, 820 et 1366 px. Fusionnée dans `main` (PR #71, `9660d75`) ; déploiement Render non vérifié. **Prochaine tâche** : contrôle sur le site.
