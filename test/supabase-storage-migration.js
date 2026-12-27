@@ -14,6 +14,8 @@ for (const n of nums) counts.set(n, (counts.get(n) || 0) + 1);
 const duplicates = [...counts].filter(([, count]) => count > 1).map(([n]) => String(n).padStart(3, '0'));
 assert.deepStrictEqual(duplicates.sort(), ['027', '040', '059', '136'], 'Les doublons historiques ont changé : ' + duplicates.join(', '));
 assert.ok(fs.existsSync(path.join(dir, '135_pointage_presences.sql')), 'Migration 135 absente');
+assert.ok(fs.existsSync(path.join(dir, '136_fcm_tokens.sql')), 'Migration 136 FCM déjà fusionnée absente');
+assert.ok(!fs.existsSync(path.join(dir, '136_supabase_storage.sql')), 'Conflit : la migration Storage ne doit pas réutiliser le numéro 136');
 const storageMigration = path.join(dir, '137_supabase_storage.sql');
 assert.ok(fs.existsSync(storageMigration), 'Migration 137 de préparation absente');
 const sql = fs.readFileSync(storageMigration, 'utf8');
