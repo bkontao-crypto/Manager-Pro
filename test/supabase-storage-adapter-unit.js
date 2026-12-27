@@ -10,17 +10,20 @@ const saved = {
 const originalFetch = global.fetch;
 const calls = [];
 const payload = Buffer.from('storage-unit-test');
+let bucketPublic = false;
 process.env.FILE_STORAGE_BACKEND = 'supabase';
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-server-secret';
 process.env.SUPABASE_STORAGE_BUCKET = 'manager-pro-test';
 global.fetch = async (url, options = {}) => {
   calls.push({ url: String(url), options });
+  if (String(url).includes('/storage/v1/bucket/')) return new Response(JSON.stringify({ public: bucketPublic }), { status: 200 });
   if (options.method === 'GET') return new Response(payload, { status: 200 });
   return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 };
 (async () => {
   try {
+    assert.strictEqual(storage.isConfigured(), true);
     assert.strictEqual(storage.isEnabled(), true);
     assert.strictEqual(storage.cleanObjectPath('station-1/photo one.png'), 'station-1/photo%20one.png');
     assert.throws(() => storage.cleanObjectPath('../outside.png'), /invalide/);
@@ -29,13 +32,16 @@ global.fetch = async (url, options = {}) => {
     assert.match(uploaded.sha256, /^[0-9a-f]{64}$/);
     assert.strictEqual((await storage.download('station-1/photo.png')).toString(), payload.toString());
     await storage.remove('station-1/photo.png');
-    assert.strictEqual(calls.length, 3);
-    assert.ok(calls[0].url.includes('/storage/v1/object/manager-pro-test/station-1/photo.png'));
-    assert.strictEqual(calls[0].options.method, 'POST');
-    assert.strictEqual(calls[0].options.headers.apikey, 'test-server-secret');
-    assert.ok(calls[1].url.includes('/storage/v1/object/authenticated/manager-pro-test/'));
-    assert.strictEqual(calls[2].options.method, 'DELETE');
-    console.log('7/7 tests adaptateur Supabase réussis');
+    assert.strictEqual(calls.length, 6);
+    assert.ok(calls[0].url.includes('/storage/v1/bucket/manager-pro-test'));
+    assert.ok(calls[1].url.includes('/storage/v1/object/manager-pro-test/station-1/photo.png'));
+    assert.strictEqual(calls[1].options.method, 'POST');
+    assert.strictEqual(calls[1].options.headers.apikey, 'test-server-secret');
+    assert.ok(calls[3].url.includes('/storage/v1/object/authenticated/manager-pro-test/'));
+    assert.strictEqual(calls[5].options.method, 'DELETE');
+    bucketPublic = true;
+    await assert.rejects(() => storage.upload('station-1/public.png', payload, 'image/png'), /doit exister et être privé/);
+    console.log('8/8 tests adaptateur Supabase réussis');
   } finally {
     global.fetch = originalFetch;
     for (const [key, value] of Object.entries(saved)) {
