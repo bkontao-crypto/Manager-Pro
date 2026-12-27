@@ -3,7 +3,7 @@
 const assert = require('assert'); const Module = require('module'); const path = require('path');
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const pool = { query: async () => { throw new Error('requête non simulée'); } };
-const core = { pool, HttpError, tx: async fn => fn(pool), wrap: fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next),
+const core = { pool, HttpError, hasManagerView: req => ['report.view', 'finance.view', 'cash.manage'].some(p => req.user.perms.has(p)), tx: async fn => fn(pool), wrap: fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next),
   body: schema => (req, res, next) => { const r = schema.safeParse(req.body); if (!r.success) return next(new HttpError(400, 'Données invalides')); req.body = r.data; next(); } };
 const sent = [];
 const messaging = { deliverSystemMessage: async m => { sent.push(m); return { ok: true }; }, clientAdminIds: async () => [1] };

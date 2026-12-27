@@ -5,6 +5,8 @@ const express = require('express');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit, canCost } = require('./core');
 const { _internals: PS } = require('./profile_stats');
+const { ownOnly } = require('./own_guard');
+const { myEmployeeId } = require('./shift_own_scope');
 const docs = require('./docs');
 const r = express.Router();
 
@@ -56,42 +58,47 @@ async function loadProduct(sid, id) {
 async function productStats(req, id, P) {
   const sid = req.sid, cost = canCost(req);
   const p = await loadProduct(sid, id);
+  // Compte sans droit de gestion : ses seules ventes, jamais celles des collègues ni les totaux de la station.
+  const own = ownOnly(req);
+  const empId = own ? Number(await myEmployeeId(pool, req)) || 0 : 0;
+  const mine = own ? ` AND sa.employee_id = ${empId}` : '';
+  const noSales = own ? " AND m.kind <> 'vente'" : '';
   const [keys, meta, monthly, flow, tot, rank, weekday, customers, employees, kinds, supplied, lastBuy, open, prices] = await Promise.all([
     P.keys(), P.meta(),
     q(`SELECT ${P.bucket('sa.sold_at')} AS month, SUM(d.quantity) AS qty, SUM(d.amount) AS revenue, SUM(d.quantity * d.unit_cost) AS cost
          FROM sale_details d JOIN sales sa ON sa.id = d.sale_id
-        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${P.chartAnd('sa.sold_at')} GROUP BY 1`, [sid, id]),
+        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${mine}${P.chartAnd('sa.sold_at')} GROUP BY 1`, [sid, id]),
     q(`SELECT ${P.bucket('m.created_at')} AS month,
               COALESCE(SUM(m.quantity) FILTER (WHERE m.quantity > 0), 0) AS in_qty,
               COALESCE(-SUM(m.quantity) FILTER (WHERE m.quantity < 0), 0) AS out_qty
-         FROM stock_movements m WHERE m.station_id = $1 AND m.product_id = $2${P.chartAnd('m.created_at')} GROUP BY 1`, [sid, id]),
+         FROM stock_movements m WHERE m.station_id = $1 AND m.product_id = $2${noSales}${P.chartAnd('m.created_at')} GROUP BY 1`, [sid, id]),
     q(`SELECT COALESCE(SUM(d.quantity) FILTER (WHERE ${P.inP('sa.sold_at')}), 0) AS qty,
               COALESCE(SUM(d.amount) FILTER (WHERE ${P.inP('sa.sold_at')}), 0) AS revenue,
               COALESCE(SUM(d.quantity * d.unit_cost) FILTER (WHERE ${P.inP('sa.sold_at')}), 0) AS cost,
               (COUNT(DISTINCT sa.id) FILTER (WHERE ${P.inP('sa.sold_at')}))::int AS tickets,
               MIN(sa.sold_at) AS first_at, MAX(sa.sold_at) AS last_at
          FROM sale_details d JOIN sales sa ON sa.id = d.sale_id
-        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'`, [sid, id]),
+        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${mine}`, [sid, id]),
     q(`WITH per AS (
          SELECT d.product_id, SUM(d.amount) AS revenue FROM sale_details d JOIN sales sa ON sa.id = d.sale_id
-          WHERE sa.station_id = $1 AND sa.status = 'valide'${P.and('sa.sold_at')} GROUP BY d.product_id)
+          WHERE sa.station_id = $1 AND sa.status = 'valide'${mine}${P.and('sa.sold_at')} GROUP BY d.product_id)
        SELECT (SELECT COALESCE(SUM(revenue), 0) FROM per) AS total_revenue,
               (SELECT COUNT(*) FROM per)::int AS n_products,
               (SELECT COUNT(*) + 1 FROM per WHERE revenue > COALESCE((SELECT revenue FROM per WHERE product_id = $2), 0))::int AS rank,
               EXISTS (SELECT 1 FROM per WHERE product_id = $2) AS sold`, [sid, id]),
     q(`SELECT EXTRACT(ISODOW FROM sa.sold_at)::int AS dow, SUM(d.quantity) AS qty, SUM(d.amount) AS revenue
          FROM sale_details d JOIN sales sa ON sa.id = d.sale_id
-        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${P.and('sa.sold_at')} GROUP BY 1 ORDER BY 1`, [sid, id]),
+        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${mine}${P.and('sa.sold_at')} GROUP BY 1 ORDER BY 1`, [sid, id]),
     q(`SELECT c.id AS id, COALESCE(c.name, 'Vente comptoir') AS name, SUM(d.quantity) AS qty, SUM(d.amount) AS amount
          FROM sale_details d JOIN sales sa ON sa.id = d.sale_id LEFT JOIN customers c ON c.id = sa.customer_id
-        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${P.and('sa.sold_at')}
+        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${mine}${P.and('sa.sold_at')}
         GROUP BY c.id, 2 ORDER BY 4 DESC LIMIT 6`, [sid, id]),
     q(`SELECT e.id AS id, TRIM(e.first_name || ' ' || e.last_name) AS name, SUM(d.quantity) AS qty, SUM(d.amount) AS amount
          FROM sale_details d JOIN sales sa ON sa.id = d.sale_id JOIN employees e ON e.id = sa.employee_id
-        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${P.and('sa.sold_at')}
+        WHERE sa.station_id = $1 AND d.product_id = $2 AND sa.status = 'valide'${mine}${P.and('sa.sold_at')}
         GROUP BY e.id, 2 ORDER BY 4 DESC LIMIT 6`, [sid, id]),
     q(`SELECT m.kind, COUNT(*)::int AS n, SUM(m.quantity) AS qty FROM stock_movements m
-        WHERE m.station_id = $1 AND m.product_id = $2${P.and('m.created_at')} GROUP BY m.kind ORDER BY 2 DESC`, [sid, id]),
+        WHERE m.station_id = $1 AND m.product_id = $2${noSales}${P.and('m.created_at')} GROUP BY m.kind ORDER BY 2 DESC`, [sid, id]),
     q(`SELECT s.id AS id, s.name AS supplier, SUM(d.qty_received) AS qty, SUM(d.qty_received * d.unit_cost) AS amount
          FROM purchase_details d JOIN purchases pu ON pu.id = d.purchase_id JOIN suppliers s ON s.id = pu.supplier_id
         WHERE pu.station_id = $1 AND d.product_id = $2 AND pu.status <> 'annule' AND d.qty_received > 0${P.and('pu.ordered_at')}

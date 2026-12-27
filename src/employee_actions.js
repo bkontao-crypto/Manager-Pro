@@ -5,7 +5,7 @@
 //  - un rejet n'annule rien et ne déclenche aucune retenue : il oblige simplement à une réponse du gérant.
 const express = require('express');
 const { z } = require('zod');
-const { pool, HttpError, wrap, body } = require('./core');
+const { pool, HttpError, wrap, body, hasManagerView } = require('./core');
 const r = express.Router();
 
 const VIEW_OTHERS = ['hr.view', 'hr.gaps', 'hr.payroll', 'role.assign', 'user.manage'];
@@ -151,7 +151,7 @@ r.get('/hr/employees/:id/customer-debts', wrap(async (req, res) => {
   const { rows: [e] } = await pool.query('SELECT id, user_id FROM employees WHERE id = $1 AND station_id = $2 AND deleted_at IS NULL', [req.params.id, req.sid]);
   if (!e) throw new HttpError(404, 'Employé introuvable');
   const self = e.user_id != null && e.user_id === req.user.id;
-  if (!self && !VIEW_OTHERS.concat(['receivable.view', 'customer.view']).some(p => req.user.perms.has(p))) throw new HttpError(403, 'Historique réservé à l\'employé et à ses responsables');
+  if (!self && !VIEW_OTHERS.some(p => req.user.perms.has(p)) && !hasManagerView(req)) throw new HttpError(403, 'Historique réservé à l\'employé et à ses responsables');
   const { rows } = await pool.query(
     `SELECT sa.id AS sale_id, sa.sold_at, cu.id AS customer_id, cu.name AS customer, cl.amount, sa.status AS sale_status,
             COALESCE((SELECT SUM(cp.amount) FROM customer_payments cp WHERE cp.sale_id = sa.id), 0) AS paid_linked
