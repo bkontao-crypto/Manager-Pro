@@ -56,3 +56,5 @@ Exécuter et corriger les tests unitaires/static sur la branche, puis tester le 
 - Aucune modification de `main`, aucune migration sur le projet Supabase réel, aucun déploiement Render.
 
 - Réconciliation de numérotation après synchronisation avec `main` : la migration `136_fcm_tokens.sql` existait déjà sur la branche. La migration Storage a donc été renumérotée en `137_supabase_storage.sql` ; le premier fichier 136 a été supprimé de la branche. La migration 137 a ensuite été appliquée avec succès au projet de test (idempotente après l'essai initial). Le test CI de numérotation autorise désormais le doublon historique 136 constaté.
+
+- CI PostgreSQL jetable : run `52178085307` terminé avec succès ; suite hors ligne, migration 060, migration 137 et assertions SQL de compatibilité/contraintes ont toutes réussi. Après suppression définitive du fichier Storage numéroté 136, un test complémentaire vérifiant l'absence de régression est lancé (run `52178195197`, en attente au dernier contrôle).
