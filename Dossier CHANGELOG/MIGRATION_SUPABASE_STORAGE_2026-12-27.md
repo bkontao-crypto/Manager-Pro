@@ -16,6 +16,7 @@ Branche : `feat/supabase-storage-test`, créée depuis le commit `b1bdb56c067727
 - Migration additive préparée : `migrations/136_supabase_storage.sql` (NON exécutée).
 - Tests statiques, unitaires, sécurité, intégration opt-in et inventaire migration.
 - Commande `npm run test:supabase-storage`.
+- Workflow GitHub Actions `.github/workflows/supabase-storage-tests.yml` limité à la branche de test, sans secrets, base de données ni déploiement.
 
 ## Garde-fous
 
@@ -33,7 +34,7 @@ Réconciliation consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. 
 
 ## Résultats
 
-Tests ajoutés, mais **aucun résultat d'exécution n'est revendiqué** : aucun runner CI n'a été déclenché/retourné pour ces commits. Les tests devront être exécutés dans un environnement local ou CI isolé.
+Tests ajoutés, mais **aucun résultat d'exécution n'est revendiqué** : aucun résultat GitHub Actions n'est encore remonté pour le commit du workflow. Le runner doit exécuter les tests sur la branche isolée.
 
 ## Prochaine étape
 
