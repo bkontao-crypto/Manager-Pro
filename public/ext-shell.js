@@ -32,7 +32,7 @@
     {
       label: 'Ressources humaines', labelKey: 'nav_group_hr', icon: '👥', keys: ['emp'], children: [
         { label: 'Pilotage RH', labelKey: 'nav_group_hr_pilot', icon: '📋', keys: ['rhdash', 'rh', 'gestecarts', 'rhalerts', 'rhr', 'audrh', 'rhme'] },
-        { label: 'Présence & planning', labelKey: 'nav_group_hr_attendance', icon: '🗓️', keys: ['rhatt', 'rhleaves', 'rhot', 'rhsched', 'rhteams'] },
+        { label: 'Présence & planning', labelKey: 'nav_group_hr_attendance', icon: '🗓️', keys: ['pointage', 'rhatt', 'rhleaves', 'rhot', 'rhsched', 'rhteams'] },
         { label: 'Compétences & suivi', labelKey: 'nav_group_hr_skills', icon: '🎓', keys: ['rhcontracts', 'rhdocs', 'rhskills', 'rhtrain', 'rheval', 'rhdisc'] },
         { label: 'Paie', labelKey: 'nav_group_hr_payroll', icon: '💵', keys: ['rhctl', 'rhperiods', 'rhrules', 'declarations', 'act'] }
       ]

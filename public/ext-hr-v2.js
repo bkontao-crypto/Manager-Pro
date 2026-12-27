@@ -67,16 +67,6 @@
       <div class="bar"><button class="b2" onclick="go('rhdash')">Retour</button></div>`;
   }
 
-  async function vRhAtt() {
-    const today = new Date().toISOString().slice(0, 10);
-    const rows = await G(`/hr/v2/attendance?from=${today}&to=${today}`).catch(() => []);
-    return `<h2 style="margin-top:0">Présences du jour</h2>
-      ${T(['Employé', 'Statut', 'Retard (min)', 'Notes'], (rows || []).map(a => [
-        esc(a.employee), esc(a.status), a.late_minutes || 0, esc(a.notes || '')
-      ]))}
-      <div class="bar"><button class="b2" onclick="go('rhdash')">Retour</button></div>`;
-  }
-
   async function vRhOt() {
     const d = await G('/hr/v2/overtime').catch(() => ({ lines: [] }));
     const rows = d.lines || [];
@@ -210,6 +200,6 @@
   });
   Object.assign(VM, {
     rhdash: vRhDash, rhctl: vRhCtl, rhalerts: vRhAlerts, rhleaves: vRhLeaves,
-    rhatt: vRhAtt, rhot: vRhOt, rhcontracts: vRhContracts, rhdocs: vRhDocs, rhsched: vRhSched, rhperiods: vRhPeriods, rhsettings: vRhSettings
+    rhot: vRhOt, rhcontracts: vRhContracts, rhdocs: vRhDocs, rhsched: vRhSched, rhperiods: vRhPeriods, rhsettings: vRhSettings
   });
 })();

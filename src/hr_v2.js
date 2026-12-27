@@ -13,6 +13,9 @@ const r = express.Router();
 const D = c => `to_char(${c}, 'YYYY-MM-DD')`;
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const today = () => new Date().toISOString().slice(0, 10);
+// Heure « HH:MM » → date et heure complètes (GMT) ; une valeur déjà complète est conservée.
+const stamp = (day, t) => !t ? null : /^\d{2}:\d{2}(:\d{2})?$/.test(t)
+  ? `${day instanceof Date ? `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}` : day}T${t}Z` : t;
 
 const DEFAULT_MODULES = {
   dossier: true, contracts: true, documents: true, schedule: true,
@@ -263,7 +266,7 @@ r.post('/hr/v2/attendance', any('hr.attendance.manage', 'hr.manage'), requireMod
        status = EXCLUDED.status, time_in = EXCLUDED.time_in, time_out = EXCLUDED.time_out,
        late_minutes = EXCLUDED.late_minutes, notes = EXCLUDED.notes, updated_at = now()
      RETURNING id`,
-    [req.sid, b.employee_id, b.work_date, b.status, b.time_in || null, b.time_out || null, b.late_minutes || 0, b.notes || null, req.user.id]
+    [req.sid, b.employee_id, b.work_date, b.status, stamp(b.work_date, b.time_in), stamp(b.work_date, b.time_out), b.late_minutes || 0, b.notes || null, req.user.id]
   );
   await audit(pool, req, 'rh', `Présence ${b.work_date} ${b.status}`, 'hr_attendance', x.id, null, b);
   if (b.status === 'absent' || b.status === 'retard') {
@@ -296,7 +299,7 @@ r.post('/hr/v2/attendance/:id/correct', any('hr.attendance.correct', 'hr.manage'
        late_minutes = COALESCE($6, late_minutes), corrected_by = $7, correction_reason = $8,
        previous_values = $9::jsonb, updated_at = now()
      WHERE id = $1 AND station_id = $2 RETURNING id`,
-    [old.id, req.sid, b.status || null, b.time_in ?? null, b.time_out ?? null, b.late_minutes ?? null,
+    [old.id, req.sid, b.status || null, stamp(old.work_date, b.time_in), stamp(old.work_date, b.time_out), b.late_minutes ?? null,
       req.user.id, b.reason, JSON.stringify({ status: old.status, time_in: old.time_in, time_out: old.time_out, late_minutes: old.late_minutes })]
   );
   await audit(pool, req, 'rh', `Correction présence ${old.id} : ${b.reason}`, 'hr_attendance', x.id,

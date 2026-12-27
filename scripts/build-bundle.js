@@ -71,7 +71,7 @@ const BUNDLES = [
     '/ext-my-profile.js', '/ext-myday.js', '/ext-push.js', '/ext-confort.js',
     '/ext-help.js', '/ext-sidebar-pub.js', '/ext-about.js', '/ext-aide-demo.js',
     '/ext-calc.js', '/ext-offline-sales.js', '/ext-offline-close.js', '/qr-decoder.js',
-    '/ext-qr-scan.js', '/ext-quart-view.js', '/ext-pompiste-home.js', '/ext-close-wizard.js',
+    '/ext-qr-scan.js', '/ext-quart-view.js', '/ext-pompiste-home.js', '/ext-pointage.js', '/ext-close-wizard.js',
     '/pwa.js', '/ext-vitals.js'
   ]]
 ];

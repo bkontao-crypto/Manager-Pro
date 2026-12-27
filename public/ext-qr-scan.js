@@ -29,7 +29,8 @@
   }
 
   /** Ouvre le scanner et appelle onText({ code } ou { short_ref }) une seule fois, puis libère la caméra. */
-  async function openScanner(onText) {
+  async function openScanner(onText, opts) {
+    const o = opts || {};   // titre, consigne et libellé du bouton : le même scanner sert au pointage de présence
     if (hasNative()) {   // Application Android : lecteur ML Kit natif (formats QR inclus), pas de WebView getUserMedia
       let done = false;
       window.__mpScanHandler = c => { if (done || !window.__qrScanWanted) return false; done = true; window.__qrScanWanted = false; onText({ code: String(c || '') }); return true; };   // même forme d'objet que sur le Web : un texte brut serait refusé (JSON invalide)
@@ -40,21 +41,21 @@
     const old = document.getElementById('qrs_overlay'); if (old) old.remove();
     const ov = document.createElement('div'); ov.id = 'qrs_overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Scanner une pompe');
     ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
-    ov.innerHTML = '<div style="background:var(--card,#fff);color:var(--fg,#111);border-radius:14px;padding:16px;width:100%;max-width:420px;max-height:96vh;overflow:auto">' + ('<h3>Scanner une pompe</h3><p class="muted" style="margin-top:0">Placez le QR Code de la pompe dans le cadre.</p>' +
+    ov.innerHTML = '<div style="background:var(--card,#fff);color:var(--fg,#111);border-radius:14px;padding:16px;width:100%;max-width:420px;max-height:96vh;overflow:auto">' + ('<h3>' + esc_(o.title || 'Scanner une pompe') + '</h3><p class="muted" style="margin-top:0">' + esc_(o.hint || '') + (o.hint ? '' : 'Placez le QR Code de la pompe dans le cadre.') + '</p>' +
       '<div style="position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:1/1;max-width:360px;margin:0 auto">' +
       '<video id="qrs_video" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video>' +
       '<div style="position:absolute;inset:18%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none"></div></div>' +
       '<p id="qrs_msg" class="muted" style="text-align:center;min-height:1.4em">Démarrage de la caméra…</p>' +
-      '<details style="margin:6px 0"><summary>La caméra ne fonctionne pas ? Saisir la référence</summary>' +
-      '<label>Référence imprimée sous le QR Code (ex. 7F3K-9A2C)<input id="qrs_ref" autocomplete="off" maxlength="12" placeholder="XXXX-XXXX"></label><div class="r"><button type="button" id="qrs_refok" class="b2">Valider la référence</button></div></details>' +
-      '<div class="r"><button type="button" class="b2" id="qrs_close">Fermer sans vente</button></div>') + '</div>';
+      (o.noRef ? '' : '<details style="margin:6px 0"><summary>La caméra ne fonctionne pas ? Saisir la référence</summary>' +
+      '<label>Référence imprimée sous le QR Code (ex. 7F3K-9A2C)<input id="qrs_ref" autocomplete="off" maxlength="12" placeholder="XXXX-XXXX"></label><div class="r"><button type="button" id="qrs_refok" class="b2">Valider la référence</button></div></details>') + '' +
+      '<div class="r"><button type="button" class="b2" id="qrs_close">' + esc_(o.closeLabel || 'Fermer sans vente') + '</button></div>') + '</div>';
     document.body.appendChild(ov);
     const msg = t => { const m = document.getElementById('qrs_msg'); if (m) m.textContent = t; };
     const drop = () => { stopCamera(); const o = document.getElementById('qrs_overlay'); if (o) o.remove(); };
     const finish = payload => { drop(); onText(payload); };
     const cancel = drop;
     document.getElementById('qrs_close').onclick = cancel;
-    document.getElementById('qrs_refok').onclick = () => { const v = (document.getElementById('qrs_ref').value || '').trim(); if (v) finish({ short_ref: v }); };
+    if (!o.noRef) document.getElementById('qrs_refok').onclick = () => { const v = (document.getElementById('qrs_ref').value || '').trim(); if (v) finish({ short_ref: v }); };
     // fermeture du dialogue par un autre moyen (Échap, clic extérieur…) : la caméra doit être libérée
     const watch = setInterval(() => { if (!document.getElementById('qrs_video')) { clearInterval(watch); stopCamera(); } }, 400);
 
@@ -158,6 +159,7 @@
     if (!formVisible()) return say('Ouvrez un quart pour enregistrer une vente.', 'error');
     openScanner(onScanned);
   };
+  window.smpScanQr = openScanner;
   window.addEventListener('pagehide', stopCamera);
 
   /* ---------------------------------------------------------------- Vue d'administration « Gestion des QR Codes » */
