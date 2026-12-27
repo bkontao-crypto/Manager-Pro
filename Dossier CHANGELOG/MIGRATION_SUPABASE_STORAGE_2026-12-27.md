@@ -46,11 +46,13 @@ Exécuter et corriger les tests unitaires/static sur la branche, puis tester le 
 - Organisation Supabase vérifiée : formule `free`. Devis de création du projet de test : `0 $/mois`.
 - Projet séparé `Manager_Pro_Storage_Test`, région `us-west-2`, état `ACTIVE_HEALTHY`. Aucun clonage de données de production.
 - Migration de base minimale `060_stored_files.sql` appliquée sur ce projet de test pour reconstituer la table historique.
-- Migration `136_supabase_storage.sql` appliquée sur ce projet de test ; succès confirmé par Supabase.
+- Migration `137_supabase_storage.sql` appliquée sur ce projet de test ; succès confirmé par Supabase.
 - Bucket `manager-pro-storage-test` créé ; vérification SQL : `public=false`.
 - Vérification de structure : colonnes `storage_provider` et `sha256` présentes ; contrainte de cohérence et index présents.
-- CI mise à jour sur la branche uniquement : service PostgreSQL 17 éphémère, migration 060 puis migration 136, scénario SQL de compatibilité historique, stockage externe, refus d'un emplacement incohérent et refus d'un hash invalide.
+- CI mise à jour sur la branche uniquement : service PostgreSQL 17 éphémère, migration 060 puis migration 137, scénario SQL de compatibilité historique, stockage externe, refus d'un emplacement incohérent et refus d'un hash invalide.
 - Run GitHub Actions `52177930949` pour le commit `e8be20cc7e28d65827ac8fc6182085ae4b3c2865` : en cours au dernier contrôle ; ne pas déclarer le test CI réussi avant résultat final.
 - Alerte Supabase critique relevée sur le projet test : RLS désactivé sur `public.stored_files`. Aucune politique n'a été inventée ni activée automatiquement. Il faut définir le modèle d'accès avant de connecter l'application.
 - Tests HTTP réels Storage non exécutés : la clé privilégiée du projet test n'est pas disponible via les actions de gestion utilisées. Ne jamais exposer cette clé dans Git ou dans le navigateur.
 - Aucune modification de `main`, aucune migration sur le projet Supabase réel, aucun déploiement Render.
+
+- Réconciliation de numérotation après synchronisation avec `main` : la migration `136_fcm_tokens.sql` existait déjà sur la branche. La migration Storage a donc été renumérotée en `137_supabase_storage.sql` ; le premier fichier 136 a été supprimé de la branche. La migration 137 a ensuite été appliquée avec succès au projet de test (idempotente après l'essai initial). Le test CI de numérotation autorise désormais le doublon historique 136 constaté.
