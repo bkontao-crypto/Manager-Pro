@@ -1,20 +1,20 @@
 # Réconciliation des migrations — 2026-12-27
 
-## Résultat de l'audit du dépôt
+## Résultat de l'audit après synchronisation avec main
 
-- `migrations/135_pointage_presences.sql` existe sur `main` et sur la branche de test.
-- `docs/ETAT_ACTUEL.md` décrit explicitement la migration 135.
-- `docs/MIGRATIONS_INDEX.md` est ancien et annonce encore 093.
-- `docs/MIGRATIONS_NUMEROTATION.md` annonce 103.
-- La recherche du dépôt pour un préfixe `136_` ne retourne aucun fichier existant.
-- Le registre applicatif Supabase `public.schema_migrations` avait été consulté en lecture seule lors de l'audit précédent et allait jusqu'à 135. Aucun nouvel accès ni changement de la base réelle n'est effectué dans cette phase.
+- `migrations/135_pointage_presences.sql` existe.
+- `migrations/136_fcm_tokens.sql` existe déjà sur la branche synchronisée avec `main`.
+- La migration Storage avait été préparée temporairement sous le numéro 136 avant la synchronisation complète des fichiers ; le test CI a révélé le conflit de numérotation.
+- La migration Storage est désormais nommée `migrations/137_supabase_storage.sql`.
+- Le fichier temporaire `migrations/136_supabase_storage.sql` a été supprimé de la branche de test.
+- Le test de cohérence vérifie maintenant que les doublons historiques observés (027, 040, 059 et 136) sont explicitement connus et que 137 est la migration Storage courante.
 
 ## Décision limitée à la branche
 
-Le numéro **136** est retenu pour le fichier de migration de préparation sur cette branche, car 135 est le dernier fichier présent et appliqué documenté et aucun 136 existant n'a été trouvé.
+Le numéro **137** est retenu pour la migration Storage, immédiatement après la migration 136 déjà existante pour les jetons FCM.
 
-Cette décision ne signifie PAS que la migration 136 a été exécutée. Elle ne doit être appliquée qu'à une base PostgreSQL de test dédiée, après revue SQL et validation de la suite de tests.
+La migration 137 a été appliquée au projet Supabase de test isolé. Cela ne signifie PAS qu'elle a été exécutée sur le projet réel. Aucune migration n'a été exécutée sur la base de production.
 
 ## Suivi documentaire
 
-Les deux index historiques restent à corriger dans le cadre d'une tâche documentaire distincte ; ce rapport explicite la divergence sans réécrire leur historique.
+Les index historiques `docs/MIGRATIONS_INDEX.md` et `docs/MIGRATIONS_NUMEROTATION.md` restent à réconcilier dans une tâche documentaire distincte ; cette note corrige la décision prise pour la migration Storage sans réécrire leur historique.
