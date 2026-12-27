@@ -1,5 +1,5 @@
 'use strict';
-// Inventaire non destructif : ce test n'applique aucune migration et ne réserve aucun numéro.
+// Inventaire non destructif : ce test n'applique aucune migration.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -11,10 +11,15 @@ assert.deepStrictEqual(invalid, [], 'Noms de migration non conformes : ' + inval
 const nums = names.map(n => Number(n.slice(0, 3)));
 const counts = new Map();
 for (const n of nums) counts.set(n, (counts.get(n) || 0) + 1);
-const duplicates = [...counts].filter(([n, count]) => count > 1).map(([n]) => String(n).padStart(3, '0'));
-assert.deepStrictEqual(duplicates.sort(), ['027','040','059'], 'Les doublons historiques ont changé : ' + duplicates.join(', '));
-const max = Math.max(...nums);
-assert.ok(fs.existsSync(path.join(dir, '135_pointage_presences.sql')), 'La migration 135 documentée dans ETAT_ACTUEL.md est absente de ce checkout');
-assert.ok(!names.some(n => /supabase_storage/i.test(n)), 'Aucune migration Supabase Storage ne doit être ajoutée pendant cette phase');
-console.log('Inventaire migrations : ' + names.length + ' fichiers ; dernier numéro présent : ' + max);
-console.log('Aucune migration exécutée ni aucun numéro réservé.');
+const duplicates = [...counts].filter(([, count]) => count > 1).map(([n]) => String(n).padStart(3, '0'));
+assert.deepStrictEqual(duplicates.sort(), ['027', '040', '059'], 'Les doublons historiques ont changé : ' + duplicates.join(', '));
+assert.ok(fs.existsSync(path.join(dir, '135_pointage_presences.sql')), 'Migration 135 absente');
+const storageMigration = path.join(dir, '136_supabase_storage.sql');
+assert.ok(fs.existsSync(storageMigration), 'Migration 136 de préparation absente');
+const sql = fs.readFileSync(storageMigration, 'utf8');
+for (const token of ['ALTER COLUMN content DROP NOT NULL', "DEFAULT 'postgres'", 'storage_provider', 'sha256', 'stored_files_storage_location_check']) {
+  assert.ok(sql.includes(token), 'Élément de migration manquant : ' + token);
+}
+assert.ok(!names.some(n => Number(n.slice(0, 3)) > 136), 'Un numéro supérieur à 136 est présent : réconcilier avant de continuer');
+console.log('Inventaire migrations : ' + names.length + ' fichiers ; migration de préparation 136 présente.');
+console.log('Aucune migration exécutée sur une base.');
