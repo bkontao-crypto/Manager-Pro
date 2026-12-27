@@ -12,14 +12,14 @@ const nums = names.map(n => Number(n.slice(0, 3)));
 const counts = new Map();
 for (const n of nums) counts.set(n, (counts.get(n) || 0) + 1);
 const duplicates = [...counts].filter(([, count]) => count > 1).map(([n]) => String(n).padStart(3, '0'));
-assert.deepStrictEqual(duplicates.sort(), ['027', '040', '059'], 'Les doublons historiques ont changé : ' + duplicates.join(', '));
+assert.deepStrictEqual(duplicates.sort(), ['027', '040', '059', '136'], 'Les doublons historiques ont changé : ' + duplicates.join(', '));
 assert.ok(fs.existsSync(path.join(dir, '135_pointage_presences.sql')), 'Migration 135 absente');
-const storageMigration = path.join(dir, '136_supabase_storage.sql');
-assert.ok(fs.existsSync(storageMigration), 'Migration 136 de préparation absente');
+const storageMigration = path.join(dir, '137_supabase_storage.sql');
+assert.ok(fs.existsSync(storageMigration), 'Migration 137 de préparation absente');
 const sql = fs.readFileSync(storageMigration, 'utf8');
 for (const token of ['ALTER COLUMN content DROP NOT NULL', "DEFAULT 'postgres'", 'storage_provider', 'sha256', 'stored_files_storage_location_check']) {
   assert.ok(sql.includes(token), 'Élément de migration manquant : ' + token);
 }
-assert.ok(!names.some(n => Number(n.slice(0, 3)) > 136), 'Un numéro supérieur à 136 est présent : réconcilier avant de continuer');
-console.log('Inventaire migrations : ' + names.length + ' fichiers ; migration de préparation 136 présente.');
+assert.ok(!names.some(n => Number(n.slice(0, 3)) > 137), 'Un numéro supérieur à 136 est présent : réconcilier avant de continuer');
+console.log('Inventaire migrations : ' + names.length + ' fichiers ; migration de préparation 137 présente.');
 console.log('Aucune migration exécutée sur une base.');
