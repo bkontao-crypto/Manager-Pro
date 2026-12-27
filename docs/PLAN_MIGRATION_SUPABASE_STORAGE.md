@@ -2,7 +2,7 @@
 
 Date : 2026-12-27  
 Branche : `feat/supabase-storage-test`  
-Statut : adaptateur central et migration SQL préparés ; suite statique/unitaire hors ligne exécutée avec succès par GitHub Actions (run 52164453424, job `storage-tests`). Tests d'intégration Storage et validation SQL sur base isolée restent à faire. Migration non appliquée.
+Statut : adaptateur central et migration SQL préparés sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (coût annoncé : 0 $), schéma de base minimale puis migration 136 appliqués et vérifiés sur ce projet uniquement. Bucket privé `manager-pro-storage-test` créé et vérifié. CI PostgreSQL 17 jetable ajoutée ; run 52177930949 en cours au dernier contrôle. Alerte critique à traiter avant usage applicatif : RLS désactivé sur `public.stored_files` dans le projet test. Aucun changement de production.
 
 ## Périmètre
 
@@ -60,8 +60,8 @@ La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-2
 ## Étapes restantes
 
 1. Inventorier les fichiers sur le disque Render (`UPLOAD_DIR`), les fichiers générés et les sauvegardes. Cette information n'est pas disponible via le dépôt seul.
-2. Tester la migration 136 sur une base PostgreSQL de test jetable et dédiée.
-3. Créer un bucket privé de test et exécuter les tests d'intégration opt-in.
+2. [x] Tester la migration 136 sur une base Supabase Free dédiée sans données réelles ; exécution confirmée.
+3. [x] Créer un bucket privé `manager-pro-storage-test` ; privé confirmé. [ ] Exécuter les tests HTTP Storage réels avec une clé de service de test, non exposée au dépôt.
 5. Valider compatibilité, permissions et isolation avant toute bascule.
 6. Migrer séparément messagerie, achats, justificatifs, rapports, RH/fiscal, signatures et sauvegardes.
 7. Construire et tester une sauvegarde/restauration incluant les objets Storage.
