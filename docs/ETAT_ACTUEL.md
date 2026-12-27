@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-27 (notifications APK) : le bouton ouvre les réglages de l'application (`Dossier CHANGELOG/NOTIFICATIONS_APPLI_ANDROID_2026-12-27.md`). **Prochaine tâche** : essai sur téléphone.
+
 > Ajout 2026-12-27 (clôture compacte) : `Dossier CHANGELOG/CLOTURE_QUART_COMPACTE_2026-12-27.md`. Branche `fix/cloture-compacte`, poussée, non fusionnée.
 
 > Ajout 2026-12-27 (présences) : gestion complète des présences, pointage par QR code, présence automatique (migration 135, `Dossier CHANGELOG/GESTION_PRESENCES_2026-12-27.md`). Branche `feat/gestion-presences`, non fusionnée. **Prochaine tâche** : accord du propriétaire, fusion, puis essai avec un vrai téléphone.
