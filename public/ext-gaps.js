@@ -403,7 +403,62 @@
     await Pu('/admin/stations/' + Number(id) + '/permission-caps', { caps: caps }); ok('Plafonds enregistrés');
   });
 
+  /* ───────── Gestion des écarts : responsable = toute la station ; employé = les siens (imposé par le serveur) ───────── */
+  var GF = null;
+  var monthStart = function () { return today().slice(0, 8) + '01'; };
+  var KINDS = { caisse: 'Caisse', stock: 'Stock', anomalie: 'Anomalie' };
+  var STATES = { en_attente: 'En attente', accepte: 'Accepté', conteste: 'Contesté', regularise: 'Régularisé', cloture: 'Clôturé' };
+  var sel = function (id, label, map, cur_, all) {
+    return '<label>' + label + '<select id="' + id + '"><option value="">' + all + '</option>' + Object.keys(map).map(function (k) { return '<option value="' + k + '"' + (cur_ === k ? ' selected' : '') + '>' + map[k] + '</option>'; }).join('') + '</select></label>';
+  };
+  var amount = function (kind, v) { return kind === 'stock' ? fmtN(v) : f(v); };
+  VM.gestecarts = async function () {
+    if (!GF) GF = { from: monthStart(), to: today(), employee_id: '', kind: '', status: '' };
+    var q = Object.keys(GF).filter(function (k) { return GF[k]; }).map(function (k) { return k + '=' + encodeURIComponent(GF[k]); }).join('&');
+    var d = await G('/hr/gaps/space?' + q), all = d.scope === 'all';
+    var money = function (kind) { return d.sums.filter(function (s) { return s.kind === kind; }).reduce(function (a, s) { return { minus: a.minus + Number(s.minus), plus: a.plus + Number(s.plus), total: a.total + Number(s.total), n: a.n + s.n }; }, { minus: 0, plus: 0, total: 0, n: 0 }); };
+    var c = money('caisse'), an = money('anomalie'), stock = {};
+    d.sums.filter(function (s) { return s.kind === 'stock'; }).forEach(function (s) { var k = s.product || 'Sans produit'; stock[k] = (stock[k] || 0) + Number(s.total); });
+    var filters = '<div class="bar" style="flex-wrap:wrap;gap:8px;align-items:end"><label>Du<input type="date" id="ge-from" value="' + d.from + '"></label><label>Au<input type="date" id="ge-to" value="' + d.to + '"></label>' +
+      (all ? '<label>Employé<select id="ge-emp"><option value="">Tous les employés</option><option value="none"' + (GF.employee_id === 'none' ? ' selected' : '') + '>Non attribués</option>' + opts(d.employees, 'id', 'name', GF.employee_id) + '</select></label>' : '') +
+      sel('ge-kind', 'Type', KINDS, GF.kind, 'Tous') + sel('ge-status', 'État', STATES, GF.status, 'Tous') +
+      '<button type="button" onclick="geFilter()">Filtrer</button><button class="b2" type="button" onclick="geReset()">Mois en cours</button></div>';
+    var cards = '<div class="cards">' + card('Nombre d’écarts', d.count) + card('Manquants de caisse', f(c.minus)) + card('Excédents de caisse', f(c.plus)) + card('Total caisse (net)', f(c.total)) +
+      (an.n ? card('Anomalies chiffrées', f(an.total), an.n + ' anomalie(s)') : '') +
+      Object.keys(stock).map(function (k) { return card('Stock · ' + esc(k), fmtN(stock[k]), 'quantité'); }).join('') + '</div>';
+    var byEmp = '';
+    if (all) {
+      var m = {};
+      d.sums.forEach(function (s) {
+        var k = s.employee_id || 'none', x = m[k] || (m[k] = { name: s.employee, n: 0, caisse: 0, anomalie: 0, stock: [] });
+        x.n += s.n;
+        if (s.kind === 'stock') x.stock.push(esc(s.product || '—') + ' : ' + fmtN(s.total)); else x[s.kind] += Number(s.total);
+      });
+      var lines = Object.keys(m).map(function (k) { var x = m[k]; return [x.name ? esc(x.name) : '<i>non attribué</i>', x.n, f(x.caisse), f(x.anomalie), x.stock.join('<br>') || '—']; });
+      if (lines.length) byEmp = '<h3>Total par employé</h3>' + T(['Employé', 'Écarts', 'Caisse (net)', 'Anomalies', 'Stock (quantité)'], lines);
+    }
+    var rows = d.rows.map(function (g) {
+      var mine = d.me && g.employee_id === d.me, act = [];
+      if (g.status !== 'cloture' && (mine || can_('hr.gaps'))) act.push('<button class="b2" type="button" onclick="gapJust(' + g.id + ')">Justifier</button>');
+      if (all && can_('hr.gaps') && !g.employee_id) act.push('<button type="button" onclick="assignGap(' + g.id + ')">Attribuer</button>');
+      if (all && (can_('hr.gaps') || can_('hr.payroll')) && NEXT[g.status]) act.push('<button type="button" onclick="gapDecide(' + g.id + ',\'' + g.status + '\')">Décider</button>');
+      if (all && g.employee_id) act.push('<button class="b2" type="button" onclick="ETAB=\'ecarts\';go(\'empf\',' + g.employee_id + ')">Fiche</button>');
+      var row = [fd(g.date), esc(g.shift_number), esc(KINDS[g.kind] || g.kind) + (g.product ? ' · ' + esc(g.product) : ''), amount(g.kind, g.amount)];
+      if (all) row.push(g.employee ? esc(g.employee) : '<i>non attribué</i>');
+      row.push('<span class="tag x">' + esc(STATES[g.status] || g.status) + '</span>', esc(g.employee_justification || '—'), esc(g.manager_decision || '—'), act.join(' '));
+      return row;
+    });
+    var head = ['Date', 'Quart', 'Type', 'Écart'].concat(all ? ['Employé'] : [], ['État', 'Justification', 'Décision', '']);
+    var list = rows.length ? T(head, rows) : '<p class="muted">Aucun écart sur cette période.</p>';
+    return '<h2 style="margin-top:0">' + (all ? 'Gestion des écarts' : 'Mes écarts') + '</h2>' +
+      (!all && !d.me ? '<p class="warn">Votre compte n’est lié à aucune fiche employé. Demandez à votre responsable de le faire.</p>' : '') +
+      filters + cards + byEmp + '<h3>Détail</h3>' + (d.count > d.rows.length ? '<p class="muted">Les ' + d.rows.length + ' plus récents sont affichés ; les totaux portent sur les ' + d.count + '.</p>' : '') + list;
+  };
+  window.geFilter = function () { GF = { from: val('ge-from') || monthStart(), to: val('ge-to') || today(), employee_id: val('ge-emp'), kind: val('ge-kind'), status: val('ge-status') }; go('gestecarts'); };
+  window.geReset = function () { GF = null; go('gestecarts'); };
+
   /* ───────── Déclarations ───────── */
+  V.gestecarts = ['Gestion des écarts', 'hr.view|hr.gaps|hr.leave.request|sale.create|shift.open|shift.report.own'];
   V.rhteams = ['Équipes', 'hr.schedule.view|hr.view|hr.manage'];
   V.rhskills = ['Compétences', 'hr.skills.view|hr.view|hr.manage'];
   V.rhtrain = ['Formations', 'hr.training.view|hr.view|hr.manage'];
@@ -420,5 +475,5 @@
   V.msgroles = ['Diffusion de messages', 'settings.edit|user.manage'];
   V.caps = ['Plafonds de droits', 'user.manage'];
   try { SUPERADMIN_VIEWS.add('caps'); } catch (_) { /* ensemble indisponible */ }
-  if (typeof NAV_ICONS !== 'undefined') Object.assign(NAV_ICONS, { rhteams: '👥', rhskills: '🎓', rhtrain: '📚', rheval: '📝', rhdisc: '⚖️', rhme: '🙋', rhrules: '🧮', transferts: '🔁', histcompteurs: '🕘', licence: '🔑', moidash: '🎛️', fiscalest: '🧾', ctrlfin: '🧮', msgroles: '📢', caps: '🔒' });
+  if (typeof NAV_ICONS !== 'undefined') Object.assign(NAV_ICONS, { gestecarts: '⚖️', rhteams: '👥', rhskills: '🎓', rhtrain: '📚', rheval: '📝', rhdisc: '⚖️', rhme: '🙋', rhrules: '🧮', transferts: '🔁', histcompteurs: '🕘', licence: '🔑', moidash: '🎛️', fiscalest: '🧾', ctrlfin: '🧮', msgroles: '📢', caps: '🔒' });
 })();
