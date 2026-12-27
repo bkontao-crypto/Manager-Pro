@@ -35,7 +35,6 @@ global.fetch = async (url, options = {}) => {
     assert.strictEqual(calls[0].options.headers.apikey, 'test-server-secret');
     assert.ok(calls[1].url.includes('/storage/v1/object/authenticated/manager-pro-test/'));
     assert.strictEqual(calls[2].options.method, 'DELETE');
-    assert.ok(!JSON.stringify(calls).includes('test-server-secret') || calls[0].options.headers.apikey === 'test-server-secret');
     console.log('7/7 tests adaptateur Supabase réussis');
   } finally {
     global.fetch = originalFetch;
