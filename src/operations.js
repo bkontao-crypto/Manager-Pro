@@ -1,4 +1,5 @@
 // Ventes, dépenses, caisse, stock, encaissement des créances clients.
+const { ownOnly } = require('./own_guard');
 const express = require('express');
 const { swallow } = require('./safe');
 const { z } = require('zod');
@@ -583,8 +584,8 @@ r.get('/stock/overview', need('stock.adjust', 'report.view', 'sale.create'), wra
      FROM stock_movements m
      JOIN products p ON p.id = m.product_id
      LEFT JOIN users u ON u.id = m.created_by
-     WHERE m.station_id = $1
-     ORDER BY m.id DESC LIMIT 40`, [s]
+     WHERE m.station_id = $1 AND (NOT $2 OR m.kind <> 'vente')
+     ORDER BY m.id DESC LIMIT 40`, [s, ownOnly(req)]
   );
   const byKind = {};
   for (const m of recent) {
