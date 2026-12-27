@@ -1,17 +1,24 @@
 'use strict';
-// Garde-fous statiques de sécurité ; les tests HTTP d'autorisation seront ajoutés avec l'adaptateur.
 const assert = require('assert');
 const fs = require('fs');
-const source = fs.readFileSync('src/files.js', 'utf8');
+const adapter = fs.readFileSync('src/supabase_storage.js', 'utf8');
+const files = fs.readFileSync('src/files.js', 'utf8');
 const messaging = fs.readFileSync('src/messaging.js', 'utf8');
+const publicFiles = fs.readdirSync('public').filter(name => /\.(?:js|html)$/i.test(name));
+const publicText = publicFiles.map(name => fs.readFileSync(require('path').join('public', name), 'utf8')).join('\n');
 const checks = [
-  ['aucune clé Supabase privilégiée codée en dur', !/(service_role|sb_secret_[A-Za-z0-9_-]{12,})/.test(source)],
-  ['les secrets ne doivent pas être exposés au frontend', !/public\/(?:app|ext)[^\n]*SUPABASE_SERVICE_ROLE_KEY/.test(source)],
-  ['la messagerie garde la validation d'appartenance', /isMember\(/.test(messaging)],
-  ['la messagerie garde la séparation client', /client_id/.test(messaging)],
-  ['aucun bucket public ne doit être configuré par défaut', !/public\s*:\s*true/.test(source)],
+  ['aucune clé de service codée en dur', !/(service_role|sb_secret_[A-Za-z0-9_-]{12,})/.test(adapter)],
+  ['clé serveur non référencée dans les fichiers frontend', !publicText.includes('SUPABASE_SERVICE_ROLE_KEY')],
+  ['le moteur n’active Storage que par un choix explicite', /FILE_STORAGE_BACKEND/.test(adapter) && /=== 'supabase'/.test(adapter)],
+  ['bucket explicitement configuré', /SUPABASE_STORAGE_BUCKET/.test(adapter)],
+  ['URL HTTPS exigée hors localhost', /SUPABASE_URL doit utiliser HTTPS/.test(adapter)],
+  ['téléchargement utilise le chemin authentifié', adapter.includes("authenticated/'")],
+  ['pas de bucket public déclaré', !/public\s*:\s*true/.test(adapter)],
+  ['messagerie conserve le contrôle d’appartenance', /isMember\(/.test(messaging)],
+  ['messagerie conserve l’isolation client', /client_id/.test(messaging)],
+  ['lecture vérifie le hash des objets Supabase', files.includes('storage.sha256(bytes) !== row.sha256')]
 ];
 let failed = 0;
 for (const [name, ok] of checks) { console.log((ok ? 'OK' : 'FAIL') + ' - ' + name); if (!ok) failed++; }
-console.log(`${checks.length - failed}/${checks.length} contrôles réussis`);
+console.log((checks.length - failed) + '/' + checks.length + ' contrôles réussis');
 if (failed) process.exit(1);
