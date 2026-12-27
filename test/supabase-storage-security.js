@@ -13,7 +13,8 @@ const checks = [
   ['bucket explicitement configuré', /SUPABASE_STORAGE_BUCKET/.test(adapter)],
   ['URL HTTPS exigée hors localhost', /SUPABASE_URL doit utiliser HTTPS/.test(adapter)],
   ['téléchargement utilise le chemin authentifié', adapter.includes("authenticated/'")],
-  ['pas de bucket public déclaré', !/public\s*:\s*true/.test(adapter)],
+  ['le bucket distant doit être privé', adapter.includes('bucket.public !== false')],
+  ['lecture des objets indépendante du drapeau d’écriture', files.includes('storage.isConfigured()')],
   ['messagerie conserve le contrôle d’appartenance', /isMember\(/.test(messaging)],
   ['messagerie conserve l’isolation client', /client_id/.test(messaging)],
   ['lecture vérifie le hash des objets Supabase', files.includes('storage.sha256(bytes) !== row.sha256')]
