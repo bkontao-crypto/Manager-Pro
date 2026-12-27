@@ -11,7 +11,7 @@ Déplacer progressivement les fichiers de Manager PRO vers un bucket Supabase St
 ## Première tranche livrée sur la branche
 
 - `src/supabase_storage.js` : client REST serveur pour upload, download et suppression d'objets.
-- `src/files.js` : bascule facultative via `FILE_STORAGE_BACKEND=supabase`. Sans ce paramètre, le stockage PostgreSQL historique reste actif.
+- `src/files.js` : bascule facultative via `FILE_STORAGE_BACKEND=supabase`. Sans ce paramètre, les nouvelles écritures restent dans PostgreSQL ; la lecture/suppression des objets Supabase déjà créés reste possible si les variables de connexion sont conservées.
 - Les références `stored_files:<uuid>.<ext>` sont conservées.
 - Les anciens fichiers PostgreSQL restent lisibles après application de la migration 136. Les objets Supabase restent accessibles en lecture/suppression si les variables de connexion sont présentes, même lorsque l'écriture Supabase est désactivée.
 - Le téléchargement d'un objet Supabase vérifie sa taille et son SHA-256 lorsqu'ils sont enregistrés.
@@ -25,6 +25,8 @@ Déplacer progressivement les fichiers de Manager PRO vers un bucket Supabase St
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY` (secret serveur uniquement, jamais dans le frontend ni dans Git).
 - `SUPABASE_STORAGE_BUCKET` (bucket privé créé séparément dans l'environnement de test).
+
+L'adaptateur vérifie à chaque opération que le bucket existe et renvoie `public=false`. Garder les variables Supabase tant que des objets externes existent, même si `FILE_STORAGE_BACKEND` est remis à `postgres`.
 
 Sans activation explicite, les nouveaux fichiers continuent d'être écrits dans PostgreSQL. Si les variables Supabase restent configurées, les anciennes références déjà stockées dans le bucket restent lisibles et supprimables même après désactivation des nouvelles écritures. Conserver ces variables tant que des objets Supabase existent. La clé service-role n'est jamais destinée au navigateur. Avant chaque opération, l'adaptateur vérifie que le bucket existe et que `public=false`. Aucun bucket n'est créé automatiquement.
 
