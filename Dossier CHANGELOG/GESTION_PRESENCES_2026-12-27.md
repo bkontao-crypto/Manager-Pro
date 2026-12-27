@@ -18,3 +18,10 @@
 - Navigateur Chromium (ordinateur et 390 px), scan réel du QR code avec caméra simulée.
 - Tests statiques : 7 échecs, identiques à ceux de `main`.
 - Non testés : appareil Android réel, impression du QR code, site en ligne.
+
+## Ajout : filtre entre deux dates (2026-12-27)
+
+- Onglet « Présences » : champs « Du » et « Au », bouton « Aujourd’hui ».
+- Un seul jour : tous les employés, y compris les non pointés. Plusieurs jours : les présences enregistrées, avec la date.
+- Nouvelle route de lecture `GET /hr/v2/pointage/list?from=&to=` (mêmes droits que l'écran, 2000 lignes au plus). Aucune migration.
+- Vérifié : `test/pointage.js` (dont 4 contrôles du filtre) et essai dans le navigateur (ordinateur), sans erreur.
