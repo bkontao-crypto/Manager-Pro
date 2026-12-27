@@ -297,14 +297,41 @@
   window.cwzReport = function (r) {
     var liters = (r.counters || []).reduce(function (a, c) { return a + (Number(c.liters) || 0); }, 0);
     var spent = (r.expense_details || []).reduce(function (a, e) { return a + e.amount; }, 0);
-    var tile = function (label, value, cls) { return '<div class="cwz-tile"><span>' + label + '</span><b class="' + (cls || '') + '">' + value + '</b></div>'; };
-    var products = (r.product_sales || []).length ? '<div class="cwz-h">Produits vendus</div>' + byCategory(r.product_sales, function (p) { return line(productLabel(p) + '<small>' + qty(p.quantity, p.unit) + '</small>', f(p.amount)); }) : '';
-    var expenses = (r.expense_details || []).length ? card('<div class="cwz-h">Dépenses</div>' + r.expense_details.map(function (e) {
-      return line('<b>' + h(e.category) + '</b><small>' + h([e.comment, e.responsible, e.beneficiary].filter(Boolean).join(' · ')) + '</small>' + (e.has_receipt ? '' : '<small class="cwz-bad">justificatif manquant</small>'), f(e.amount));
-    }).join('')) : '';
-    return '<div class="cwz-report"><div class="cwz-tiles">' + tile('Ventes totales', f(fl(r.fuel_total + r.other_sales.total))) + tile('Litres vendus', f3n(liters) + ' L') + tile('Dépenses', f(spent)) + tile('Écart global', signed(r.cash.gap), gapCls(r.cash.gap)) + '</div>'
-      + (gapsHtml(r) + unassignedHtml(r) + cashHtml(r)).replace(/<button type="button" class="cwz-q"[^>]*>\?<\/button>/g, '')   // bulles d’aide : dans l’assistant seulement
-      + expenses + products + stockHtml(r) + performanceHtml(r) + '</div>';
+    var noTips = function (x) { return x.replace(/<button type="button" class="cwz-q"[^>]*>\?<\/button>/g, ''); };   // bulles d’aide : dans l’assistant seulement
+    var gap = Number(r.cash.gap) || 0, state = gap < -0.004 ? ['bad', '⚠️', 'Manquant en caisse : justification à vérifier'] : gap > 0.004 ? ['warn', '➕', 'Excédent en caisse : à vérifier'] : ['ok', '✅', 'Caisse équilibrée'];
+    var kpi = function (tone, ico, label, value) { return '<div class="rq-kpi rq-' + tone + '"><i aria-hidden="true">' + ico + '</i><div><span>' + label + '</span><b>' + value + '</b></div></div>'; };
+    var sec = function (tone, ico, title, body) { return '<section class="rq-sec rq-' + tone + '"><h3><i aria-hidden="true">' + ico + '</i>' + title + '</h3>' + body + '</section>'; };
+    var pill = function (v) { if (v == null) return '<em class="rq-pill">Non calculé</em>'; var t = v < -0.004 ? ['bad', 'Manquant'] : v > 0.004 ? ['warn', 'Excédent'] : ['ok', 'Juste']; return '<em class="rq-pill rq-' + t[0] + '">' + t[1] + ' · ' + signed(v) + '</em>'; };
+
+    var emps = (r.employees || []).map(function (e) {
+      return line('<b>' + h(e.name) + '</b>' + (e.cash_gap == null || e.expected_cash == null ? '' : '<small>Attendu ' + f(e.expected_cash) + ' · Remis ' + f(e.counted_cash) + '</small>'), pill(e.cash_gap));
+    }).join('');
+    var other = r.unassigned && Number(r.unassigned.cash_gap);
+    if (other && Math.abs(other) > 0.004) emps += line('<b>Non attribué à un employé</b><small>Gérant et autres espèces</small>', pill(other));
+    emps += '<div class="rq-total">' + line('Écart global', pill(r.cash.gap)) + '</div>';
+
+    var pay = r.fuel_payments || {};
+    var sales = line('⛽ Carburant', f(r.fuel_total)) + line('🛒 Produits', f(r.other_sales.total))
+      + '<div class="rq-sub">Paiements carburant hors espèces</div>'
+      + line('<em class="rq-pill rq-warn">Mobile money</em>', f(pay.mobile_money)) + line('<em class="rq-pill rq-info">Carte</em>', f(pay.carte)) + line('<em class="rq-pill rq-violet">Crédit</em>', f(pay.credit))
+      + '<div class="rq-total">' + line('Caisse théorique', f(r.cash.theoretical)) + line('Caisse comptée', f(r.cash.counted)) + '</div>';
+
+    var expenses = (r.expense_details || []).map(function (e) {
+      return line('<b>' + h(e.category) + '</b><small>' + h([e.comment, e.responsible, e.beneficiary].filter(Boolean).join(' · ')) + '</small>' + (e.has_receipt ? '<em class="rq-pill rq-ok">Justifié</em>' : '<em class="rq-pill rq-bad">Justificatif manquant</em>'), f(e.amount));
+    }).join('') || '<p class="rq-empty">Aucune dépense pendant ce quart.</p>';
+
+    var products = (r.product_sales || []).length ? byCategory(r.product_sales, function (p) { return line(productLabel(p) + '<small>' + qty(p.quantity, p.unit) + '</small>', f(p.amount)); }) : '<p class="rq-empty">Aucun produit vendu pendant ce quart.</p>';
+
+    var stock = byCategory(r.stock_available || [], function (p) {
+      var low = p.min_stock > 0 && p.quantity <= p.min_stock;
+      return line(productLabel(p) + (p.counted ? '<small>Mesuré à la clôture</small>' : ''), qty(p.quantity, p.unit) + ' <em class="rq-pill rq-' + (low ? 'bad">Seuil atteint' : 'ok">Disponible') + '</em>');
+    });
+
+    var unassigned = noTips(unassignedHtml(r)), perf = performanceHtml(r);
+    return '<div class="cwz-report rq"><div class="rq-state rq-' + state[0] + '" role="status"><i aria-hidden="true">' + state[1] + '</i>' + state[2] + '</div>'
+      + '<div class="rq-kpis">' + kpi('info', '💰', 'Ventes totales', f(fl(r.fuel_total + r.other_sales.total))) + kpi('violet', '⛽', 'Litres vendus', f3n(liters) + ' L') + kpi('warn', '🧾', 'Dépenses', f(spent)) + kpi(state[0] === 'ok' ? 'ok' : state[0], '⚖️', 'Écart global', signed(r.cash.gap)) + '</div>'
+      + '<div class="rq-grid">' + sec('bad', '👥', 'Écarts par employé', emps) + sec('info', '💳', 'Ventes et encaissements', sales) + sec('warn', '🧾', 'Dépenses', expenses) + sec('violet', '🛒', 'Produits vendus', products) + sec('ok', '🛢️', 'Stocks disponibles', stock) + '</div>'
+      + unassigned + perf + '</div>';
   };
 
   /* ---------- écran simple (sans vue de gestion, ou hors ligne) : mêmes aides, écran inchangé ---------- */
