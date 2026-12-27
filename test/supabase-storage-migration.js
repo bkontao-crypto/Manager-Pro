@@ -1,13 +1,20 @@
 'use strict';
-// Vérification de migration en environnement isolé uniquement. Aucun SQL n'est appliqué par ce fichier.
+// Inventaire non destructif : ce test n'applique aucune migration et ne réserve aucun numéro.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const migrationDir = path.join(__dirname, '..', 'migrations');
-const names = fs.readdirSync(migrationDir).filter(n => /^\d{3}_.+\.sql$/.test(n)).sort();
-const max = Math.max(0, ...names.map(n => Number(n.slice(0, 3))));
-assert.ok(names.length, 'Aucune migration existante trouvée');
-console.log('Dernier numéro présent dans ce checkout : ' + max);
-console.log('Aucun numéro réservé : les suivis 093 / 103 / 135 doivent être réconciliés avant création du SQL.');
-assert.ok(!fs.existsSync(path.join(migrationDir, '136_supabase_storage.sql')),
-  'Ne pas créer une migration avant réconciliation du registre et des branches.');
+const dir = path.join(__dirname, '..', 'migrations');
+const names = fs.readdirSync(dir).filter(n => n.endsWith('.sql')).sort();
+assert.ok(names.length, 'Aucun fichier de migration trouvé');
+const invalid = names.filter(n => !/^\d{3}_[a-z0-9_.-]+\.sql$/i.test(n));
+assert.deepStrictEqual(invalid, [], 'Noms de migration non conformes : ' + invalid.join(', '));
+const nums = names.map(n => Number(n.slice(0, 3)));
+const counts = new Map();
+for (const n of nums) counts.set(n, (counts.get(n) || 0) + 1);
+const duplicates = [...counts].filter(([n, count]) => count > 1).map(([n]) => String(n).padStart(3, '0'));
+assert.deepStrictEqual(duplicates.sort(), ['027','040','059'], 'Les doublons historiques ont changé : ' + duplicates.join(', '));
+const max = Math.max(...nums);
+assert.ok(fs.existsSync(path.join(dir, '135_pointage_presences.sql')), 'La migration 135 documentée dans ETAT_ACTUEL.md est absente de ce checkout');
+assert.ok(!names.some(n => /supabase_storage/i.test(n)), 'Aucune migration Supabase Storage ne doit être ajoutée pendant cette phase');
+console.log('Inventaire migrations : ' + names.length + ' fichiers ; dernier numéro présent : ' + max);
+console.log('Aucune migration exécutée ni aucun numéro réservé.');
