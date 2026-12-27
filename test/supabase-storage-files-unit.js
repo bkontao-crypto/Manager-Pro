@@ -10,6 +10,7 @@ let removeCalls = [];
 const originalBytes = Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0,0,0,0,0]);
 let downloadedBytes = Buffer.from(originalBytes);
 let downloadedHash = 'a'.repeat(64);
+let writesEnabled = true;
 const fakePool = { async query(sql, params = []) {
   calls.push({ sql, params });
   if (/^INSERT INTO stored_files/.test(sql)) {
@@ -25,7 +26,7 @@ const fakePool = { async query(sql, params = []) {
   throw new Error('SQL inattendu : ' + sql);
 } };
 const fakeStorage = {
-  isEnabled: () => true,
+  isEnabled: () => writesEnabled,
   isConfigured: () => true,
   upload: async (key, bytes) => ({ path: key, size: bytes.length, sha256: 'a'.repeat(64) }),
   download: async () => Buffer.from(downloadedBytes),
@@ -44,6 +45,7 @@ const files = require('../src/files');
     assert.strictEqual(row.provider, 'supabase');
     assert.strictEqual(row.content, null);
     assert.strictEqual(row.sha, 'a'.repeat(64));
+    writesEnabled = false; // simulation d’un rollback des nouvelles écritures
     assert.deepStrictEqual(await files.read(ref), originalBytes);
     assert.strictEqual(await files.typeOf(ref), 'image/png');
     downloadedBytes = Buffer.from('wrong-size');
@@ -55,8 +57,11 @@ const files = require('../src/files');
     await files.remove(ref);
     assert.strictEqual(row, null);
     assert.deepStrictEqual(removeCalls, [key]);
+    const legacyRef = await files.save('station-1/photo', 'data:image/png;base64,' + originalBytes.toString('base64'));
+    assert.deepStrictEqual(row.content, originalBytes);
+    assert.deepStrictEqual(await files.read(legacyRef), originalBytes);
     assert.ok(calls.some(c => /storage_provider,sha256/.test(c.sql)));
-    console.log('9/9 tests branchement et intégrité réussis');
+    console.log('11/11 tests branchement, intégrité et retour arrière réussis');
   } finally {
     delete require.cache[filesPath];
     if (originalCore) require.cache[corePath] = originalCore; else delete require.cache[corePath];
