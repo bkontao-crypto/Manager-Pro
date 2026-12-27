@@ -1,27 +1,40 @@
 # Préparation — Supabase Storage (2026-12-27)
 
-Statut : **en cours — branche de test uniquement**.
+Statut : **partiel — adaptateur central ajouté sur branche de test ; tests non exécutés**.
 
 ## Autorisation et limites
 
-Le propriétaire autorise la préparation du code sur une nouvelle branche de test. Sont exclus : toute modification de `main`, toute migration sur la base Supabase réelle, toute modification de données réelles et tout déploiement en production.
+Le propriétaire autorise le développement sur une nouvelle branche de test uniquement. Exclus : modification de \`main\`, migration sur la base Supabase réelle, modification de données réelles et déploiement en production.
 
-Branche créée : `feat/supabase-storage-test`, à partir du commit `b1bdb56c067727851372823b8f5441e3d62bf5a5` de `main` après resynchronisation de l'état distant.
+Branche : \`feat/supabase-storage-test\`, créée depuis le commit \`b1bdb56c067727851372823b8f5441e3d62bf5a5\` de \`main\`.
 
-## Préparation engagée
+## Changements sur cette branche
 
-- Dossier de planification et tests contractuels.
-- Couverture prévue : statique, unitaire, intégration, sécurité, compatibilité/migration.
-- Aucun code de production ni fichier SQL de migration ajouté à cette étape.
+- Dossier \`Dossier CHANGELOG/\`, plan technique et dossier de tests créés.
+- Adaptateur REST serveur \`src/supabase_storage.js\`.
+- Moteur central \`src/files.js\` compatible PostgreSQL historique et Supabase Storage sur activation explicite.
+- Migration additive préparée : \`migrations/136_supabase_storage.sql\` (NON exécutée).
+- Tests statiques, unitaires, sécurité, intégration opt-in et inventaire migration.
+- Commande \`npm run test:supabase-storage\`.
 
-## Constats à traiter
+## Garde-fous
 
-- L'API actuelle `src/files.js` stocke les octets dans `stored_files.content` et lit aussi les chemins historiques sous `UPLOAD_DIR`.
-- Messagerie, achats, justificatifs de dépenses et rapports ont des circuits de stockage distincts et des limites/types spécifiques.
-- Les règles d'accès existantes (JWT/permissions, client, station, membre de conversation et contrat) doivent être conservées.
-- L'inventaire runtime du disque Render et des sauvegardes reste nécessaire.
-- Les documents de numérotation sont incohérents (093 / 103 / 135). Aucun nouveau numéro ne doit être choisi avant réconciliation.
+- Sans \`FILE_STORAGE_BACKEND=supabase\`, le moteur garde l'ancien stockage PostgreSQL.
+- Bucket configuré par variable d'environnement ; aucun bucket créé automatiquement.
+- Clé service-role exclusivement côté serveur.
+- Taille et SHA-256 vérifiés à la lecture.
+- Les références \`stored_files:<uuid>.<ext>\` restent inchangées.
+- Les autres circuits de fichiers (messagerie, achats, dépenses, rapports, RH/fiscal, sauvegardes) ne sont pas encore migrés.
+- L'inventaire runtime du disque Render et des sauvegardes est toujours requis.
 
-## Résultats des tests
+## Numérotation
 
-À compléter après création et exécution réelle des tests. Aucun test n'est déclaré réussi à ce stade.
+Réconciliation consignée dans \`docs/MIGRATIONS_RECONCILIATION_2026-12-27.md\`. La migration 135 est présente ; aucun 136 préexistant n'a été trouvé. Le fichier 136 est ajouté uniquement à cette branche. Aucun SQL n'a été exécuté sur une base.
+
+## Résultats
+
+Tests ajoutés, mais **aucun résultat d'exécution n'est revendiqué** : aucun runner CI n'a été déclenché/retourné pour ces commits. Les tests devront être exécutés dans un environnement local ou CI isolé.
+
+## Prochaine étape
+
+Exécuter et corriger les tests unitaires/static sur la branche, puis tester le SQL 136 sur une base PostgreSQL jetable. Ne pas connecter cette étape à Supabase réel ni Render production.
