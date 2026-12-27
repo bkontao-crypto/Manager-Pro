@@ -21,6 +21,9 @@
     localStorage.setItem(PREF_KEY, v ? '1' : '0');
   }
 
+  // Application Android : la vue web n'a pas les notifications « navigateur » ; l'application a les siennes, réglées dans ses réglages natifs.
+  const inApp = () => !('Notification' in window) && !!(window.AndroidBridge && window.AndroidBridge.openSettings);
+
   async function ensurePermission() {
     if (!('Notification' in window)) {
       toast('Notifications non supportées par ce navigateur', 'error');
@@ -123,6 +126,7 @@
   window.smpPushSync = serverSubscribe;
 
   window.enablePushNotifications = async function () {
+    if (inApp()) return window.AndroidBridge.openSettings();
     const ok = await ensurePermission();
     if (!ok) return;
     setEnabled(true);
@@ -224,7 +228,7 @@
     if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
     return fr;
   };
-  const pushLabel = () => enabled() ? '🔔 ' + tr('push_notifications_on', 'Notifications : ON') : '🔔 ' + tr('push_enable', 'Activer les notifications');
+  const pushLabel = () => inApp() ? '🔔 ' + tr('push_app_settings', 'Notifications du téléphone') : enabled() ? '🔔 ' + tr('push_notifications_on', 'Notifications : ON') : '🔔 ' + tr('push_enable', 'Activer les notifications');
   const bellLabel = () => soundOn() ? '🔊 ' + tr('bell_sound_on', 'Son de la cloche : ON') : '🔇 ' + tr('bell_sound_off', 'Son de la cloche : OFF');
   const prevInit = window.initShell;
   window.initShell = async function () {
@@ -238,7 +242,7 @@
       a.tabIndex = 0;
       a.onclick = function () {
         if (typeof closeUserMenu === 'function') closeUserMenu();
-        if (enabled()) disablePushNotifications();
+        if (enabled() && !inApp()) disablePushNotifications();
         else enablePushNotifications();
         a.textContent = pushLabel();
       };
