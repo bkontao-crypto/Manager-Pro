@@ -89,7 +89,7 @@
       '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Progression</span><b>' + completed + ' / ' + steps.length + ' (' + pct + '%)</b></div>' +
       '<div class="progress-bar"><div class="progress-bar-fill" style="width:' + pct + '%"></div></div>' +
       '</div>' +
-      '<div class="cards">' + cards + '</div>' +
+      '<div class="cards onboard-grid">' + cards + '</div>' +
       '<div class="r" style="margin-top:16px;flex-wrap:wrap;gap:8px">' +
       '<button class="b2" onclick="go(\'direction\')">Vue direction</button>' +
       '<button class="b2" onclick="go(\'dash\')">Dashboard classique</button>' +
