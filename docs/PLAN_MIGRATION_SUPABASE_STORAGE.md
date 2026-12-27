@@ -2,7 +2,7 @@
 
 Date : 2026-12-27  
 Branche : `feat/supabase-storage-test`  
-Statut : adaptateur central et migration SQL préparés sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (coût annoncé : 0 $), schéma de base minimale puis migration 137 appliqués et vérifiés sur ce projet uniquement. Bucket privé `manager-pro-storage-test` créé et vérifié. CI PostgreSQL 17 jetable ajoutée ; run 52177930949 en cours au dernier contrôle. Alerte critique à traiter avant usage applicatif : RLS désactivé sur `public.stored_files` dans le projet test. Aucun changement de production.
+Statut : adaptateur central et migration SQL préparés sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (coût annoncé : 0 $), schéma de base minimale puis migration 137 appliqués et vérifiés sur ce projet uniquement. Bucket privé `manager-pro-storage-test` créé et vérifié. CI PostgreSQL 17 jetable ajoutée ; run 52178085307 réussi ; contrôle complémentaire du nommage de migration en attente dans le run 52178195197. Alerte critique à traiter avant usage applicatif : RLS désactivé sur `public.stored_files` dans le projet test. Aucun changement de production.
 
 ## Périmètre
 
