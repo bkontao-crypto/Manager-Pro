@@ -1,0 +1,34 @@
+name: Tests Supabase Storage (branche de test)
+
+on:
+  push:
+    branches:
+      - feat/supabase-storage-test
+    paths:
+      - 'src/files.js'
+      - 'src/supabase_storage.js'
+      - 'migrations/136_supabase_storage.sql'
+      - 'test/supabase-storage-*.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/supabase-storage-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  storage-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer la branche de test
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances verrouillées
+        run: npm ci --no-audit --no-fund
+      - name: Exécuter les tests hors ligne Supabase
+        run: npm run test:supabase-storage
