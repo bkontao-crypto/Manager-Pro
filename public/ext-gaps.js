@@ -159,21 +159,6 @@
   });
   window.gapLeaveSave = run(async function () { await Po('/hr/v2/leaves', { employee_id: +val('lv-e'), leave_type_id: +val('lv-t') || null, start_date: val('lv-s'), end_date: val('lv-f'), days: Number(val('lv-d')), reason: val('lv-r') || null }); closeM(); ok('Demande enregistrée'); go('rhleaves'); });
 
-  /* ───────── Présences : correction ───────── */
-  var origAtt = VM.rhatt;
-  VM.rhatt = async function () {
-    var html = origAtt ? await origAtt() : '', m = await hrMods(); if (!m.attendance || !(can_('hr.attendance.correct') || can_('hr.manage'))) return html;
-    var to = today(), from = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), rows = await G('/hr/v2/attendance?from=' + from + '&to=' + to).catch(function () { return []; });
-    return html + '<div class="card"><b>Corriger une présence (7 derniers jours)</b><p class="muted">Toute correction est motivée et journalisée.</p>' +
-      T(['Date', 'Employé', 'Statut', 'Entrée', 'Sortie', ''], rows.map(function (a) { return [fd(a.work_date), esc(a.employee || ''), esc(a.status), esc((a.time_in || '').slice(0, 5)), esc((a.time_out || '').slice(0, 5)), '<button class="b2" type="button" onclick="gapAttFix(' + a.id + ',\'' + esc(a.status) + '\')">Corriger</button>']; })) + '</div>';
-  };
-  window.gapAttFix = run(async function (id, st) {
-    var S = ['present', 'absent', 'retard', 'conge', 'maladie', 'mission', 'repos', 'autre'];
-    modal('<h3>Corriger la présence</h3><label>Statut<select id="at-s">' + S.map(function (x) { return '<option' + (x === st ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label><div class="g"><label>Entrée<input id="at-i" type="time"></label><label>Sortie<input id="at-o" type="time"></label></div><label>Motif (obligatoire)<input id="at-r"></label>' +
-      '<div class="r"><button class="b2" type="button" onclick="closeM()">Annuler</button><button type="button" onclick="gapAttSave(' + id + ')">Enregistrer</button></div>');
-  });
-  window.gapAttSave = run(async function (id) { await Po('/hr/v2/attendance/' + id + '/correct', { status: val('at-s'), time_in: val('at-i') || null, time_out: val('at-o') || null, reason: val('at-r') }); closeM(); ok('Présence corrigée'); go('rhatt'); });
-
   /* ───────── Heures supplémentaires : heures approuvées du mois ───────── */
   var origOt = VM.rhot;
   VM.rhot = async function () {

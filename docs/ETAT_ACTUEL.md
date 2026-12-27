@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-27 (présences) : gestion complète des présences, pointage par QR code, présence automatique (migration 135, `Dossier CHANGELOG/GESTION_PRESENCES_2026-12-27.md`). Branche `feat/gestion-presences`, non fusionnée. **Prochaine tâche** : accord du propriétaire, fusion, puis essai avec un vrai téléphone.
+
 > Ajout 2026-12-27 (compta) : stock de départ repris en ouverture, plus en résultat (`Dossier CHANGELOG/COMPTA_STOCK_DE_DEPART_2026-12-27.md`). Fusionné (PR #79, f9d23c6), déployé le 2026-12-27 (statut « live »). **Prochaine tâche** : contrôle sur le site par le propriétaire.
 
 > Ajout 2026-12-27 (erreur interne) : limite de connexions à la base corrigée (`Dossier CHANGELOG/CONNEXIONS_BASE_ERREUR_INTERNE_2026-12-27.md`). Fusionné (PR #78, 0322512), déployé le 2026-12-27 (statut « live »). **Prochaine tâche** : contrôle de la Comptabilité sur le site par le propriétaire (non fait par l’agent).

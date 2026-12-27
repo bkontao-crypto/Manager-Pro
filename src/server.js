@@ -298,6 +298,7 @@ app.use('/api', require('./seller_commissions')); // Commissions vendeurs / pomp
 app.use('/api', require('./profile_stats')); // Statistiques agrégées des profils client / fournisseur / employé
 app.use('/api', require('./product_profile')); // Fiche produit : agrégats, prix, achats, historique des stocks
 app.use('/api', require('./hr_v2')); // RH V2 (extension non destructive)
+app.use('/api', require('./pointage')); // Présences : pointage, QR code, réglages
 app.use('/api', require('./payroll_activation')); // Activation AMO/INPS/ITS avec formulaire taux
 app.use('/api', require('./contracts').r); // Contrats clients
 app.use('/api', require('./ops_plus')); // Dashboard jour J, déclarations, notif, audit
