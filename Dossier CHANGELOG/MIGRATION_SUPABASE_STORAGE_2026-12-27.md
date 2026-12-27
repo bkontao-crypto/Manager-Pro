@@ -1,6 +1,6 @@
 # Préparation — Supabase Storage (2026-12-27)
 
-Statut : **partiel — adaptateur central ajouté sur branche de test ; tests non exécutés**.
+Statut : **partiel — adaptateur sur branche de test ; tests statiques/unitaires et SQL PostgreSQL jetable réussis ; tests HTTP Storage réels et RLS à finaliser**.
 
 ## Autorisation et limites
 
@@ -13,7 +13,7 @@ Branche : `feat/supabase-storage-test`, créée depuis le commit `b1bdb56c067727
 - Dossier `Dossier CHANGELOG/`, plan technique et dossier de tests créés.
 - Adaptateur REST serveur `src/supabase_storage.js`.
 - Moteur central `src/files.js` compatible PostgreSQL historique et Supabase Storage sur activation explicite.
-- Migration additive préparée : `migrations/136_supabase_storage.sql` (NON exécutée).
+- Migration additive : `migrations/137_supabase_storage.sql` (appliquée uniquement sur le projet Supabase de test isolé).
 - Tests statiques, unitaires, sécurité, intégration opt-in et inventaire migration.
 - Commande `npm run test:supabase-storage`.
 - Workflow GitHub Actions `.github/workflows/supabase-storage-tests.yml` limité à la branche de test, sans secrets, base de données ni déploiement.
@@ -30,15 +30,15 @@ Branche : `feat/supabase-storage-test`, créée depuis le commit `b1bdb56c067727
 
 ## Numérotation
 
-Réconciliation consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. La migration 135 est présente ; aucun 136 préexistant n'a été trouvé. Le fichier 136 est ajouté uniquement à cette branche. Aucun SQL n'a été exécuté sur une base.
+Réconciliation consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. Les migrations 135 et `136_fcm_tokens.sql` sont présentes ; la migration Storage est `137_supabase_storage.sql`. Elle a été exécutée uniquement sur le projet Supabase de test isolé.
 
 ## Résultats
 
-Tests ajoutés, mais **aucun résultat d'exécution n'est revendiqué** : aucun résultat GitHub Actions n'est encore remonté pour le commit du workflow. Le runner doit exécuter les tests sur la branche isolée.
+Tests statiques/unitaires et SQL sur PostgreSQL 17 jetable réussis (run `52178085307`). Le contrôle final de non-régression du numéro 136 est en attente (run `52178195197`). Les tests HTTP Storage réels restent à faire.
 
 ## Prochaine étape
 
-Exécuter et corriger les tests unitaires/static sur la branche, puis tester le SQL 136 sur une base PostgreSQL jetable. Ne pas connecter cette étape à Supabase réel ni Render production.
+Finaliser le contrôle CI de numérotation, traiter l'alerte RLS du projet de test, puis exécuter l'intégration HTTP Storage avec une clé de test gardée secrète. Ne pas connecter cette étape à Render production.
 
 
 ## Mise à jour — environnement gratuit de test (2026-12-27)
