@@ -17,7 +17,7 @@ Déplacer progressivement les fichiers de Manager PRO vers un bucket Supabase St
 - Le téléchargement d'un objet Supabase vérifie sa taille et son SHA-256 lorsqu'ils sont enregistrés.
 - Upload objet puis insertion DB ; si l'insertion échoue, tentative de nettoyage de l'objet.
 - Suppression de la référence DB puis nettoyage de l'objet. Un échec de nettoyage est journalisé et peut laisser un objet orphelin à traiter.
-- Migration `137_supabase_storage.sql` : colonnes `storage_provider` et `sha256`, contenu PostgreSQL nullable pour les nouveaux objets externes, contraintes de cohérence. Elle n'a pas été exécutée.
+- Migration `137_supabase_storage.sql` : colonnes `storage_provider` et `sha256`, contenu PostgreSQL nullable pour les nouveaux objets externes, contraintes de cohérence. Elle a été appliquée sur le projet de test isolé uniquement.
 
 ## Configuration serveur attendue (non configurée ici)
 
@@ -55,7 +55,7 @@ Ne pas uniformiser les limites ni les formats sans tests spécifiques. Les autre
 
 ## Migrations
 
-La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. Le dépôt contient la migration 135 ; les index historiques indiquaient 093 et 103. Aucun fichier 136 préexistant n'a été trouvé ; 136 est retenu uniquement sur cette branche. La migration 137 n'a pas été appliquée à Supabase ni à une autre base.
+La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. Le dépôt contient `135_pointage_presences.sql` et `136_fcm_tokens.sql`. La migration Storage utilise le numéro 137 pour éviter le conflit. Elle est appliquée sur le projet de test isolé, jamais sur la base réelle.
 
 ## Étapes restantes
 
