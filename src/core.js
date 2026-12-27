@@ -10,11 +10,15 @@ types.setTypeParser(20, v => parseInt(v, 10)); // BIGINT → nombre
 // Le défaut de pg (max 10, sans timeout) saturait dès que le tableau de bord lançait
 // ses requêtes en parallèle. Les défauts ci-dessous restent prudents pour Neon.
 const envNum = (k, d) => { const v = Number(process.env[k]); return Number.isFinite(v) && v > 0 ? v : d; };
+// Le pooler Supabase en mode « session » (port 5432) n'accorde que 15 connexions : au-delà, la requête échoue
+// (EMAXCONNSESSION, « Erreur interne » à l'écran). On reste dessous, avec une marge pour les sauvegardes et le
+// recouvrement entre deux versions au déploiement ; les requêtes en trop attendent leur tour.
+const sessionPooler = /pooler\.supabase\.com(:5432)?\//.test(process.env.DATABASE_URL || '');
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: envNum('PG_POOL_MAX', 20),
+  max: Math.min(envNum('PG_POOL_MAX', 10), sessionPooler ? 10 : Infinity),
   idleTimeoutMillis: envNum('PG_IDLE_TIMEOUT_MS', 30000),
-  connectionTimeoutMillis: envNum('PG_CONNECTION_TIMEOUT_MS', 5000),
+  connectionTimeoutMillis: envNum('PG_CONNECTION_TIMEOUT_MS', 15000),
   statement_timeout: envNum('PG_STATEMENT_TIMEOUT_MS', 15000),
   query_timeout: envNum('PG_QUERY_TIMEOUT_MS', 20000),
   keepAlive: true,
