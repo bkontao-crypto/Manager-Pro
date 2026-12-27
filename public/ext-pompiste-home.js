@@ -123,6 +123,14 @@ body:has(.pp) #smp-calc-btn{display:none!important}
 .pp button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 .pp .pp-past{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:700}
 .pp .pp-past .pp-find{margin-left:auto}
+.pp .pp-kpis{grid-template-columns:1fr 1fr}
+.pp .pp-k.rec,.pp .pp-fuels{grid-column:1/-1}
+.pp .pp-k.rec b{font-size:clamp(26px,8vw,34px)}
+.pp .pp-k.det{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.12);border-left:0}
+.pp .pp-fuels{padding:0 10px 6px}
+.pp .pp-fr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.12);font-size:13px;font-weight:700;color:#e2e8f0}
+.pp .pp-fr small{margin-left:8px;font-weight:600;color:#94a3b8}
+.pp .pp-fr b{color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (max-width:400px){.pp .pp-c{gap:8px;padding:10px 8px;font-size:13px}.pp .pp-ic{flex-basis:34px;height:34px;border-radius:10px}.pp .pp-ic svg{width:19px;height:19px}}
 @media (prefers-reduced-motion:no-preference){.pp>*{animation:pp-in .28s ease-out both}@keyframes pp-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
 :root[data-theme="dark"] .pp .pp-note-lock,body.dark .pp .pp-note-lock{background:#2a1a0c;border-color:#7c2d12;color:#fdba74}
@@ -150,6 +158,22 @@ body:has(.pp) #smp-calc-btn{display:none!important}
   const quartOuvert = cu => !!(cu && cu.id && !cu.closed_at);
   const recette = cu => (cu.pumps || []).reduce((s, p) => s + num(p.recette), 0);
   const dettes = cu => num(cu.credit && cu.credit.total);
+  const boutique = cu => num(cu.sales && cu.sales.total);
+  // Recette par carburant : les carburants des compteurs du compte (à 0 tant que rien n'est vendu), puis les ventes par pompe.
+  function parCarburant(cu) {
+    const m = new Map();
+    const ligne = (id, nom) => { const k = String(id); if (!m.has(k)) m.set(k, { nom: nom || 'Carburant', recette: 0, volume: 0 }); return m.get(k); };
+    const miennes = new Set((cu.pumps || []).map(p => String(p.pump_id)));
+    (cu.counters || []).filter(c => miennes.has(String(c.pump_id))).forEach(c => ligne(c.product_id, c.product));
+    (cu.pumps || []).forEach(p => (p.products || []).forEach(x => { const l = ligne(x.product_id, x.name); l.recette += num(x.recette); l.volume += num(x.volume); }));
+    return [...m.values()];
+  }
+  function detailRecettes(cu) {
+    const ligne = (nom, info, montant) => `<div class="pp-fr"><span>${esc(nom)}${info ? `<small>${esc(info)}</small>` : ''}</span><b>${esc(nfr(montant))}</b></div>`;
+    const lignes = parCarburant(cu).map(c => ligne(c.nom, nfr(c.volume, 1) + ' L', c.recette));
+    if (boutique(cu)) lignes.push(ligne('Boutique', '', boutique(cu)));
+    return lignes.join('');
+  }
   const pad = n => String(n).padStart(2, '0');
   function heureOuverture(cu) {
     if (!cu.opened_at) return '';
@@ -292,9 +316,9 @@ body:has(.pp) #smp-calc-btn{display:none!important}
         <span class="pp-date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</span>
         ${statut}
         <div class="pp-kpis">
-          <div class="pp-k rec"><div class="lbl">Recette</div><b>${esc(nfr(recette(cu || {})))}</b><small>FCFA</small></div>
+          <div class="pp-k rec"><div class="lbl">Recette globale</div><b>${esc(nfr(recette(cu || {}) + boutique(cu || {})))}</b><small>FCFA</small></div>
+          ${ouvert && detailRecettes(cu) ? `<div class="pp-fuels">${detailRecettes(cu)}</div>` : ''}
           <div class="pp-k det"><div class="lbl">Dettes</div><b>${esc(nfr(dettes(cu || {})))}</b><small>FCFA</small></div>
-          <div class="pp-k gap"><div class="lbl">Écart caisse</div><b>—</b><small>à la clôture</small></div>
         </div>
         ${actions}
       </div>
