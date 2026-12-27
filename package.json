@@ -215,7 +215,13 @@
     "test:qr-static": "node test/qr-static.js",
     "test:qr-db": "node test/qr-db-scenarios.js",
     "test:qr-scanner-browser": "python3 -I scripts/dev/verify-qr-scanner-browser.py docs/qr-tests/exemples/etiquette-test-photo.png public",
-    "test:qr-pdf": "python3 -I scripts/dev/verify-qr-pdf.py"
+    "test:qr-pdf": "python3 -I scripts/dev/verify-qr-pdf.py",
+    "test:supabase-storage-static": "node test/supabase-storage-static.js",
+    "test:supabase-storage-unit": "node test/supabase-storage-unit.js",
+    "test:supabase-storage-integration": "node test/supabase-storage-integration.js",
+    "test:supabase-storage-security": "node test/supabase-storage-security.js",
+    "test:supabase-storage-migration": "node test/supabase-storage-migration.js",
+    "test:supabase-storage": "npm run test:supabase-storage-static && npm run test:supabase-storage-security && npm run test:supabase-storage-migration"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
