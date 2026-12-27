@@ -7,6 +7,7 @@ const messaging = fs.readFileSync('src/messaging.js', 'utf8');
 const purchase = fs.readFileSync('src/purchase_orders.js', 'utf8');
 const extras = fs.readFileSync('src/manager_extras.js', 'utf8');
 const report = fs.readFileSync('src/usage_report.js', 'utf8');
+const adapter = fs.readFileSync('src/supabase_storage.js', 'utf8');
 const checks = [
   ['références historiques stockées sous stored_files conservées', /stored_files:/.test(files)],
   ['lecture du contenu PostgreSQL historique conservée', /SELECT content FROM stored_files WHERE id=\$1/.test(files)],
@@ -20,6 +21,9 @@ const checks = [
   ['pièces jointes des achats conservées dans leur circuit métier', /purchase_attachments/.test(purchase)],
   ['justificatifs de dépenses conservés dans leur circuit métier', /expense_receipts/.test(extras)],
   ['rapport d’utilisation toujours réservé au Superadmin', /needPrincipal/.test(report)],
+  ['adaptateur serveur utilise une clé de service depuis l’environnement', /SUPABASE_SERVICE_ROLE_KEY/.test(adapter) && !/service_role\\s*[:=]\\s*['\"][^'\"]+['\"]/.test(adapter)],
+  ['téléchargement passe par la route authentifiée du bucket privé', /authenticated\\//.test(adapter)],
+  ['chemin Storage refuse la traversée de répertoire', /part === '\.\.'/ .test(adapter)],
 ];
 let failed = 0;
 for (const [name, ok] of checks) { console.log((ok ? 'OK' : 'FAIL') + ' - ' + name); if (!ok) failed++; }
