@@ -111,7 +111,11 @@ async function loadSources(sid, to) {
     q(`SELECT p.id, ${day('p.paid_at::date')} AS day, d.employee_id, p.amount::float AS amount, p.method, p.source
          FROM employee_debt_payments p JOIN employee_debts d ON d.id=p.debt_id WHERE d.station_id=$1 AND d.status<>'annule' AND p.paid_at::date<=$2::date`),
     q(`SELECT p.id, COALESCE(st.quantity,0)::float AS qty, COALESCE(p.buy_price,0)::float AS price FROM products p LEFT JOIN stock st ON st.product_id=p.id WHERE p.station_id=$1 AND p.deleted_at IS NULL`, [sid]),
-    q(`SELECT m.product_id, ${day('m.created_at::date')} AS day, SUM(m.quantity)::float AS qty FROM stock_movements m WHERE m.station_id=$1 GROUP BY 1,2`, [sid]),
+    // open_qty : stock de départ (saisi à la création du produit ou importé, toujours le premier mouvement du produit) — un solde d'ouverture, pas un gain.
+    q(`SELECT m.product_id, ${day('m.created_at::date')} AS day, SUM(m.quantity)::float AS qty,
+         COALESCE(SUM(m.quantity) FILTER (WHERE m.kind='entree' AND m.comment IN ('Stock initial','Import Excel')
+           AND NOT EXISTS (SELECT 1 FROM stock_movements p WHERE p.product_id=m.product_id AND p.id<m.id)),0)::float AS open_qty
+       FROM stock_movements m WHERE m.station_id=$1 GROUP BY 1,2`, [sid]),
     q(`SELECT id, label, category, ${day('acquired_on')} AS acquired_on, cost::float AS cost, residual_value::float AS residual_value, life_years::float AS life_years, funding, status,
               ${day('disposed_on')} AS disposed_on, disposal_price::float AS disposal_price, disposal_method FROM acc_assets WHERE station_id=$1`, [sid]),
     q(`SELECT id, number, journal, ${day('entry_date')} AS date, label, reference FROM acc_entries WHERE station_id=$1 AND status='valide' AND entry_date<=$2::date`),

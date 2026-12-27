@@ -307,9 +307,19 @@ function deriveEntries(src, opts) {
 
   if (src.stock && (src.stock.products || []).length) {
     const valueAt = makeStockValuer(src.stock);
-    let prev = v0;
+    // Stock de départ : repris en ouverture (capitaux) à sa date de saisie, hors variation de stock donc hors résultat.
+    const price = new Map(src.stock.products.map(p => [p.id, num(p.price)]));
+    const openings = new Map();
+    (src.stock.moves || []).forEach(m => {
+      const v = r2(num(m.open_qty) * (price.get(m.product_id) || 0));
+      if (v > 0 && inRange(m.day)) openings.set(m.day, r2((openings.get(m.day) || 0) + v));
+    });
+    openings.forEach((v, d) => B.add('AN', d, 'STOCK-DEPART ' + d, 'Stock de départ au ' + d, 'opening', [Dr('311', v), Cr('101', v, { label: 'Apports et soldes d’ouverture' })]));
+    let prev = v0, prevDay = '';
     checkpoints.forEach(c => {
-      const v = valueAt(c), dlt = r2(v - prev); prev = v;
+      let added = 0;
+      openings.forEach((v, d) => { if (d > prevDay && d <= c) added += v; });
+      const v = valueAt(c), dlt = r2(v - prev - added); prev = v; prevDay = c;
       if (Math.abs(dlt) >= 0.005) B.add('ST', c, 'INV ' + c, 'Variation de stock au ' + c, 'stock', dlt > 0 ? [Dr('311', dlt), Cr('6031', dlt)] : [Dr('6031', -dlt), Cr('311', -dlt)]);
     });
   }

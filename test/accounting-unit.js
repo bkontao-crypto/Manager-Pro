@@ -160,3 +160,16 @@ console.log(`✔ Moteur comptable : ${n} contrôles réussis`);
   ok(!l2.some(l => l.account === '571'), 'un avoir ne touche pas la trésorerie');
 }
 console.log('✔ Avoirs');
+
+// Stock de départ : solde d'ouverture, jamais un gain ; les autres ajouts restent en variation de stock
+{
+  const stock = { products: [{ id: 1, qty: 200, price: 850 }, { id: 2, qty: 1095, price: 200 }],
+    moves: [{ product_id: 1, day: '2026-12-27', qty: 200, open_qty: 200 }, { product_id: 2, day: '2026-12-26', qty: 100, open_qty: 100 }, { product_id: 2, day: '2026-12-27', qty: 995, open_qty: 0 }] };
+  const all = E.deriveEntries({ methods, stock }, { from: '2026-12-27', to: '2026-12-27' });
+  const lines = E.flatten(all), sum = (acc, f) => lines.filter(l => l.account === acc).reduce((a, l) => a + f(l), 0);
+  near(sum('6031', l => l.credit - l.debit), 995 * 200, 'seul l’ajout hors stock de départ passe en variation');
+  near(sum('101', l => l.credit - l.debit), 200 * 850 + 100 * 200, 'stock de départ en capitaux');
+  near(sum('311', l => l.debit - l.credit), 200 * 850 + 1095 * 200, 'stock au bilan = quantité × prix d’achat');
+  all.forEach(e => near(E.entryTotals(e).debit, E.entryTotals(e).credit, 'écriture équilibrée'));
+}
+console.log('✔ Stock de départ');
