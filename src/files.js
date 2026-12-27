@@ -12,7 +12,7 @@ const idOf=rel=>{if(typeof rel!=='string'||!rel.startsWith('stored_files:'))retu
 const legacyPath=rel=>{if(typeof rel!=='string'||!rel||path.isAbsolute(rel))return null;const root=path.resolve(process.env.UPLOAD_DIR||'./uploads'),p=path.resolve(root,rel);return p.startsWith(root+path.sep)?p:null;};
 async function save(dir,dataUrl,allowPdf=false){
   const{buf,ext}=decode(dataUrl,allowPdf),id=crypto.randomUUID();
-  const key=String(dir).replace(/[^a-zA-Z0-9/_-]/g,'').slice(0,180)+'/'+id+'.'+ext;
+  const folder=String(dir).replace(/[^a-zA-Z0-9/_-]/g,'').replace(/^\\/+|\\/+$/g,'').slice(0,180);\n  const key=(folder?folder+'/':'')+id+'.'+ext;
   const useStorage=storage.isEnabled();
   if(useStorage){
     const uploaded=await storage.upload(key,buf,TYPES[ext]);
@@ -20,7 +20,7 @@ async function save(dir,dataUrl,allowPdf=false){
       await pool.query('INSERT INTO stored_files(id,storage_key,mime_type,file_size,content,storage_provider,sha256) VALUES($1,$2,$3,$4,$5,$6,$7)',
         [id,key,TYPES[ext],buf.length,null,'supabase',uploaded.sha256]);
     }catch(error){
-      await storage.remove(key).catch(()=>{});
+      await storage.remove(key).catch(cleanupError=>console.error('Supabase Storage upload cleanup failed:',cleanupError.message));
       throw error;
     }
   }else{
@@ -33,10 +33,10 @@ async function read(rel){
   const id=idOf(rel);
   if(id){
     if(storage.isEnabled()){
-      const{rows}=await pool.query('SELECT content,storage_key,storage_provider FROM stored_files WHERE id=$1',[id]);
+      const{rows}=await pool.query('SELECT content,storage_key,storage_provider,file_size,sha256 FROM stored_files WHERE id=$1',[id]);
       const row=rows[0];
       if(!row)return null;
-      if(row.storage_provider==='supabase')return storage.download(row.storage_key);
+      if(row.storage_provider==='supabase'){\n        const bytes=await storage.download(row.storage_key);\n        if(row.file_size!=null&&bytes.length!==Number(row.file_size))throw new Error('Intégrité du fichier Storage invalide (taille différente).');\n        if(row.sha256&&storage.sha256(bytes)!==row.sha256)throw new Error('Intégrité du fichier Storage invalide (SHA-256 différent).');\n        return bytes;\n      }
       return row.content?Buffer.from(row.content):null;
     }
     const{rows}=await pool.query('SELECT content FROM stored_files WHERE id=$1',[id]);
