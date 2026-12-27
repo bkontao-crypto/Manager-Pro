@@ -221,7 +221,9 @@
     "test:supabase-storage-integration": "node test/supabase-storage-integration.js",
     "test:supabase-storage-security": "node test/supabase-storage-security.js",
     "test:supabase-storage-migration": "node test/supabase-storage-migration.js",
-    "test:supabase-storage": "npm run test:supabase-storage-static && npm run test:supabase-storage-security && npm run test:supabase-storage-migration"
+    "test:supabase-storage": "npm run test:supabase-storage-static && npm run test:supabase-storage-unit && npm run test:supabase-storage-adapter && npm run test:supabase-storage-files && npm run test:supabase-storage-security && npm run test:supabase-storage-migration",
+    "test:supabase-storage-adapter": "node test/supabase-storage-adapter-unit.js",
+    "test:supabase-storage-files": "node test/supabase-storage-files-unit.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
