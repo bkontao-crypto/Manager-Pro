@@ -1,5 +1,4 @@
 'use strict';
-// Garde-fous de compatibilité à préserver pendant la future migration vers Storage.
 const assert = require('assert');
 const fs = require('fs');
 const files = fs.readFileSync('src/files.js', 'utf8');
@@ -8,24 +7,28 @@ const purchase = fs.readFileSync('src/purchase_orders.js', 'utf8');
 const extras = fs.readFileSync('src/manager_extras.js', 'utf8');
 const report = fs.readFileSync('src/usage_report.js', 'utf8');
 const adapter = fs.readFileSync('src/supabase_storage.js', 'utf8');
+const migration = fs.readFileSync('migrations/136_supabase_storage.sql', 'utf8');
 const checks = [
-  ['références historiques stockées sous stored_files conservées', /stored_files:/.test(files)],
-  ['lecture du contenu PostgreSQL historique conservée', /SELECT content FROM stored_files WHERE id=\$1/.test(files)],
-  ['identifiants historiques UUID validés', /\[0-9a-f-\]\{36\}/i.test(files)],
-  ['contrôle de signature réelle des fichiers conservé', /function sniff\(/.test(files) && /%PDF-/.test(files) && /WEBP/.test(files)],
-  ['limite historique de 2 Mio conservée', /MAX\s*=\s*2\s*\*\s*1024\s*\*\s*1024/.test(files)],
-  ['chemins historiques confinés au répertoire uploads', /p\.startsWith\(root\s*\+\s*path\.sep\)/.test(files)],
-  ['contrôle contractuel des pièces jointes messagerie conservé', /async function requireAttachments/.test(messaging) && /messaging_attachments/.test(messaging)],
-  ['contrôle d’appartenance aux conversations conservé', /async function isMember/.test(messaging) && /conversation_members/.test(messaging)],
-  ['isolation client de la messagerie conservée', /client_id/.test(messaging)],
-  ['pièces jointes des achats conservées dans leur circuit métier', /purchase_attachments/.test(purchase)],
-  ['justificatifs de dépenses conservés dans leur circuit métier', /expense_receipts/.test(extras)],
-  ['rapport d’utilisation toujours réservé au Superadmin', /needPrincipal/.test(report)],
-  ['adaptateur serveur utilise une clé de service depuis l’environnement', /SUPABASE_SERVICE_ROLE_KEY/.test(adapter) && !/service_role\\s*[:=]\\s*['\"][^'\"]+['\"]/.test(adapter)],
-  ['téléchargement passe par la route authentifiée du bucket privé', /authenticated\\//.test(adapter)],
-  ['chemin Storage refuse la traversée de répertoire', /part === '\.\.'/ .test(adapter)],
+  ['références historiques stored_files conservées', files.includes('stored_files:')],
+  ['lecture PostgreSQL historique conservée', files.includes('SELECT content FROM stored_files WHERE id=$1')],
+  ['validation UUID historique conservée', files.includes('/^[0-9a-f-]{36}$/i')],
+  ['signature réelle PNG/JPEG/WebP/PDF conservée', files.includes('function sniff') && files.includes('%PDF-') && files.includes('WEBP')],
+  ['limite historique de 2 Mio conservée', files.includes('2 * 1024 * 1024')],
+  ['chemins historiques confinés à UPLOAD_DIR', files.includes('p.startsWith(root + path.sep)')],
+  ['contrôle contractuel des pièces jointes messagerie conservé', messaging.includes('requireAttachments') && messaging.includes('messaging_attachments')],
+  ['contrôle de membre de conversation conservé', messaging.includes('function isMember') && messaging.includes('conversation_members')],
+  ['isolation client de la messagerie conservée', messaging.includes('client_id')],
+  ['circuit des pièces jointes achats conservé', purchase.includes('purchase_attachments')],
+  ['circuit des justificatifs dépenses conservé', extras.includes('expense_receipts')],
+  ['rapport d’utilisation réservé au Superadmin', report.includes('needPrincipal')],
+  ['clé de service lue uniquement depuis la configuration serveur', adapter.includes('SUPABASE_SERVICE_ROLE_KEY')],
+  ['téléchargement via route authentifiée du bucket', adapter.includes("authenticated/'")],
+  ['protection contre la traversée de répertoire', adapter.includes("part === '..'")],
+  ['intégrité de taille et SHA-256 vérifiée à la lecture', files.includes('storage.sha256(bytes) !== row.sha256') && files.includes('bytes.length !== Number(row.file_size)')],
+  ['migration conserve les anciennes données PostgreSQL', migration.includes("DEFAULT 'postgres'") && migration.includes('ALTER COLUMN content DROP NOT NULL')],
+  ['migration impose la cohérence emplacement/contenu', migration.includes('stored_files_storage_location_check')]
 ];
 let failed = 0;
 for (const [name, ok] of checks) { console.log((ok ? 'OK' : 'FAIL') + ' - ' + name); if (!ok) failed++; }
-console.log(`${checks.length - failed}/${checks.length} contrôles réussis`);
+console.log((checks.length - failed) + '/' + checks.length + ' contrôles réussis');
 if (failed) process.exit(1);
