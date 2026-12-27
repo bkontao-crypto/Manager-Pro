@@ -9,6 +9,7 @@ on:
       - 'src/supabase_storage.js'
       - 'migrations/136_supabase_storage.sql'
       - 'test/supabase-storage-*.js'
+      - 'test/supabase-storage-*.sql'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/supabase-storage-tests.yml'
@@ -20,6 +21,20 @@ jobs:
   storage-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: managerpro
+          POSTGRES_PASSWORD: managerpro_test_only
+          POSTGRES_DB: managerpro_storage_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U managerpro -d managerpro_storage_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Récupérer la branche de test
         uses: actions/checkout@v4
@@ -32,3 +47,13 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Exécuter les tests hors ligne Supabase
         run: npm run test:supabase-storage
+      - name: Préparer le schéma historique minimal isolé
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/060_stored_files.sql
+      - name: Appliquer la migration 136 et vérifier contraintes sur PostgreSQL jetable
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/136_supabase_storage.sql -f test/supabase-storage-migration-integration.sql
