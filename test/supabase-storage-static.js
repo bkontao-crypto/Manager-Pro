@@ -23,7 +23,7 @@ const checks = [
   ['rapport d’utilisation réservé au Superadmin', report.includes('needPrincipal')],
   ['clé de service lue uniquement depuis la configuration serveur', adapter.includes('SUPABASE_SERVICE_ROLE_KEY')],
   ['téléchargement via route authentifiée du bucket', adapter.includes("authenticated/'")],
-  ['protection contre la traversée de répertoire', adapter.includes("part === '..'")],
+  ['protection contre la traversée de répertoire', adapter.includes("part === '..'") && adapter.includes('bucket.public !== false')],
   ['intégrité de taille et SHA-256 vérifiée à la lecture', files.includes('storage.sha256(bytes) !== row.sha256') && files.includes('bytes.length !== Number(row.file_size)')],
   ['migration conserve les anciennes données PostgreSQL', migration.includes("DEFAULT 'postgres'") && migration.includes('ALTER COLUMN content DROP NOT NULL')],
   ['migration impose la cohérence emplacement/contenu', migration.includes('stored_files_storage_location_check')]
