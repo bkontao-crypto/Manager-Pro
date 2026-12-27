@@ -5,6 +5,7 @@ const { pool, tx, fl, HttpError, wrap, body, need, audit, settle } = require('./
 const files = require('./files');
 const { getSetting } = require('./admin');
 const docs = require('./docs');
+const { myEmployeeId } = require('./shift_own_scope');
 const r = express.Router();
 
 const D = c => `to_char(${c}, 'YYYY-MM-DD')`;
@@ -114,6 +115,33 @@ r.get('/hr/gaps', need('hr.view', 'hr.gaps'), wrap(async (req, res) => {
   const { rows } = await pool.query(`${GAP_SQL} WHERE g.station_id = $1 AND ($2::text IS NULL OR g.status = $2) AND ($3::bigint IS NULL OR g.employee_id = $3) AND ($4::boolean IS NOT TRUE OR g.employee_id IS NULL) ORDER BY g.id DESC LIMIT 200`,
     [req.sid, req.query.status || null, req.query.employee_id ? +req.query.employee_id : null, req.query.unassigned === '1']);
   res.json(rows);
+}));
+// Espace « Gestion des écarts » : le responsable RH voit toute la station, tout autre compte uniquement SES écarts (identité tirée du compte, jamais de la requête).
+// La date d'un écart est celle de la clôture du quart (une clôture saisie après coup reste dans sa période).
+r.get('/hr/gaps/space', wrap(async (req, res) => {
+  const all = req.user.perms.has('hr.view') || req.user.perms.has('hr.gaps');
+  const [from, to] = range(req);
+  if (from > to) throw new HttpError(400, 'La date de début doit précéder la date de fin');
+  const me = await myEmployeeId(pool, req);
+  const wanted = all ? (parseInt(req.query.employee_id, 10) || null) : me;
+  const unassigned = all && req.query.employee_id === 'none';
+  const kind = ['caisse', 'stock', 'anomalie'].includes(req.query.kind) ? req.query.kind : null;
+  const status = Object.keys(NEXT).includes(req.query.status) ? req.query.status : null;
+  const day = 'COALESCE(sh.closed_at, g.created_at)::date';
+  const where = `g.station_id = $1 AND ${day} BETWEEN $2::date AND $3::date AND ($4::bigint IS NULL OR g.employee_id = $4)
+    AND ($5::boolean IS NOT TRUE OR g.employee_id IS NULL) AND ($6::text IS NULL OR g.kind = $6) AND ($7::text IS NULL OR g.status = $7) AND ($8::boolean OR g.employee_id = $4)`;
+  const args = [req.sid, from, to, wanted, unassigned, kind, status, all];
+  const base = 'FROM employee_gaps g JOIN shifts sh ON sh.id = g.shift_id LEFT JOIN products p ON p.id = g.product_id LEFT JOIN employees e ON e.id = g.employee_id';
+  const [list, sums, emps] = await Promise.all([
+    pool.query(`SELECT g.id, g.shift_id, sh.number AS shift_number, ${D(day)} AS date, g.kind, g.amount, g.status, g.employee_id, e.first_name || ' ' || e.last_name AS employee,
+        p.name AS product, g.employee_justification, g.manager_decision ${base} WHERE ${where} ORDER BY ${day} DESC, g.id DESC LIMIT 1000`, args),
+    // Les écarts de stock sont des quantités : totalisés par produit, jamais additionnés à l'argent.
+    pool.query(`SELECT g.employee_id, e.first_name || ' ' || e.last_name AS employee, g.kind, p.name AS product, COUNT(*)::int AS n,
+        COALESCE(SUM(g.amount) FILTER (WHERE g.amount < 0), 0) AS minus, COALESCE(SUM(g.amount) FILTER (WHERE g.amount > 0), 0) AS plus, COALESCE(SUM(g.amount), 0) AS total
+        ${base} WHERE ${where} GROUP BY 1, 2, 3, 4 ORDER BY 2 NULLS LAST, 3, 4`, args),
+    all ? pool.query("SELECT id, first_name || ' ' || last_name AS name FROM employees WHERE station_id = $1 AND deleted_at IS NULL ORDER BY 2", [req.sid]) : { rows: [] },
+  ]);
+  res.json({ scope: all ? 'all' : 'own', from, to, me, rows: list.rows, sums: sums.rows, count: sums.rows.reduce((a, x) => a + x.n, 0), employees: emps.rows });
 }));
 // Récidive : employés ayant des écarts sur plusieurs quarts dans la fenêtre (réglages gap_recurrence_days / gap_recurrence_min). Signal à examiner, jamais une sanction.
 r.get('/hr/gaps/recurrence', need('hr.view', 'hr.gaps'), wrap(async (req, res) => {

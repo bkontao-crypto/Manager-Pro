@@ -683,7 +683,7 @@ async function dlFile(path, name) {
 }
 /* écarts */
 const NEXT = { en_attente: ['accepte', 'conteste', 'cloture'], conteste: ['accepte', 'cloture'], accepte: ['regularise', 'cloture'], regularise: ['cloture'] };
-const gapJust = id => form('Justification', [['text', 'Explication']], {}, async d => { await Po(`/hr/gaps/${id}/justify`, d); closeM(); go('empf', arg); });
+const gapJust = id => form('Justification', [['text', 'Explication']], {}, async d => { await Po(`/hr/gaps/${id}/justify`, d); closeM(); go(cur, arg); });
 const gapDecide = (id, st) => form('Décision du gérant', [['status', 'Nouvel état', 's', NEXT[st] || []], ['decision', 'Décision / justification']], {}, async d => { await Po(`/hr/gaps/${id}/decide`, d); closeM(); go(cur, arg); });
 const gapDebt = (id, amt) => form("Créer une dette à partir de l'écart", [['amount', 'Montant de la dette', 'number'], ['reason', 'Motif']], { amount: amt }, async d => { await Po(`/hr/gaps/${id}/to-debt`, d); closeM(); setTab('dettes'); });
 async function gapHist(id) { const g = (window.EGP || []).find(x => x.id == id); modal('<h3>Historique de l\'écart</h3>' + T(['Date', 'Action', 'De', 'Vers', 'Note', 'Par'], (g.events || []).map(x => [dt(x.created_at), esc(x.action), esc(x.from_status || ''), esc(x.to_status || ''), esc(x.note || ''), esc(x.login)])) + '<div class="r"><button class="b2" onclick="closeM()">Fermer</button></div>'); }
@@ -757,7 +757,7 @@ async function vRh() {
   <button class="b2" onclick="go('act')">Activation progressive</button>
   <button class="b2" onclick="go('audrh')">Audit RH</button></div>` + T(['N°', 'Employé', 'Brut', 'Retenues', 'Net', 'État'], sl.map(s => [esc(s.number), `<a style="cursor:pointer" onclick="ETAB='paie';go('empf',${s.employee_id})">${esc(s.employee)}</a>`, f(s.gross), f(s.total_deductions), f(s.net_pay), `<span class="tag ${s.status == 'paye' ? '' : 'x'}">${s.status}</span>`]));
 }
-async function assignGap(id) { const em = await G('/employees'); form("Attribuer l'écart", [['employee_id', 'Employé', 's', em.map(e => [e.id, e.first_name + ' ' + e.last_name])]], {}, async d => { try { await Po(`/hr/gaps/${id}/assign`, { employee_id: +d.employee_id }); } catch (e) { if (/force/.test(e.message)) { await Po(`/hr/gaps/${id}/assign`, { employee_id: +d.employee_id, force: true }); } else throw e; } closeM(); go('rh'); }); }
+async function assignGap(id) { const em = await G('/employees'); form("Attribuer l'écart", [['employee_id', 'Employé', 's', em.map(e => [e.id, e.first_name + ' ' + e.last_name])]], {}, async d => { try { await Po(`/hr/gaps/${id}/assign`, { employee_id: +d.employee_id }); } catch (e) { if (/force/.test(e.message)) { await Po(`/hr/gaps/${id}/assign`, { employee_id: +d.employee_id, force: true }); } else throw e; } closeM(); go(cur, arg); }); }
 async function vMoi() {
   const m = await G('/hr/me').catch(() => null);
   if (!m || !m.id) {

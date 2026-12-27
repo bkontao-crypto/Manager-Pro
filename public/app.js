@@ -312,7 +312,7 @@ const contractAllowsView = k => {
     return flagOn('can_access_finance', true) && modOn('finance', true);
   }
   // RH
-  if (['rhdash','rh','rhalerts','rhr','audrh','rhatt','rhleaves','rhot','rhsched','rhcontracts','rhdocs','rhctl','rhperiods','declarations','act','rhsettings','rhme','rhteams','rhskills','rhtrain','rheval','rhdisc','rhrules','empf'].includes(k)) {
+  if (['rhdash','rh','rhalerts','rhr','audrh','rhatt','rhleaves','rhot','rhsched','rhcontracts','rhdocs','rhctl','rhperiods','declarations','act','rhsettings','rhme','rhteams','rhskills','rhtrain','rheval','rhdisc','rhrules','gestecarts','empf'].includes(k)) {
     return featTruthy(f.can_access_hr) || featTruthy(mods.hr) || flagOn('can_access_hr', true);
   }
   // Rapports / exports

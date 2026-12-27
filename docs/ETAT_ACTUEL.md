@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-27 (écarts) : écran « Gestion des écarts » (gérant : tout ; employé : les siens), `Dossier CHANGELOG/ESPACE_GESTION_ECARTS_2026-12-27.md`. **Prochaine tâche** : contrôle sur le site.
+
 > Ajout 2026-12-27 (confidentialité employé) : trois fuites de chiffres corrigées (`Dossier CHANGELOG/EMPLOYE_CHIFFRES_PERSONNELS_2026-12-27.md`). Branche `fix/employe-chiffres-personnels`, non fusionnée. **Prochaine tâche** : fusion puis contrôle sur le site.
 
 > Ajout 2026-12-27 (accueil employé, suite) : recette globale et par carburant, écart de caisse retiré de l’accueil. Branche `feat/accueil-recettes-carburant`, non fusionnée. **Prochaine tâche** : fusion puis contrôle sur le site.
