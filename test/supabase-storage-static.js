@@ -7,7 +7,7 @@ const purchase = fs.readFileSync('src/purchase_orders.js', 'utf8');
 const extras = fs.readFileSync('src/manager_extras.js', 'utf8');
 const report = fs.readFileSync('src/usage_report.js', 'utf8');
 const adapter = fs.readFileSync('src/supabase_storage.js', 'utf8');
-const migration = fs.readFileSync('migrations/136_supabase_storage.sql', 'utf8');
+const migration = fs.readFileSync('migrations/137_supabase_storage.sql', 'utf8');
 const checks = [
   ['références historiques stored_files conservées', files.includes('stored_files:')],
   ['lecture PostgreSQL historique conservée', files.includes('SELECT content FROM stored_files WHERE id=$1')],
