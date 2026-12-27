@@ -5,4 +5,4 @@
 - Index initial affiché comme champ automatique non modifiable.
 - Unité à côté du nom du produit ; « Annuler » à la première étape.
 - Fichiers : `public/ext-close-wizard.js`, `public/ext-close-wizard.css`, puis `npm run build`.
-- Non poussé, non déployé. Rendu vérifié dans Chrome (1366 et 390 px) avec des données simulées.
+- Poussé sur la branche `fix/cloture-compacte`, non fusionné, non déployé. Rendu vérifié dans Chrome (1366 et 390 px) avec des données simulées.
