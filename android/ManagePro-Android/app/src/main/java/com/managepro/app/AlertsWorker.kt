@@ -41,7 +41,7 @@ class AlertsWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
                     Prefs.setSeen(c, current)
                     Result.success()
                 }
-                401, 403 -> { Prefs.clearSession(c); Result.success() }   // session expirée : on attend la prochaine connexion
+                401, 403 -> { Push.unregister(c); Prefs.clearSession(c); Result.success() }   // session expirée : on attend la prochaine connexion
                 else -> Result.retry()
             }
         } catch (e: Exception) { Result.retry() }

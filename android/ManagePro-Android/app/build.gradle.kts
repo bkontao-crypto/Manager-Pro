@@ -10,8 +10,8 @@ android {
     defaultConfig {
         minSdk = 29                 // Android 10+ : enregistrement des fichiers sans permission de stockage
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         applicationId = "com.managepro.app"
 
         // >>> Adresse du site : modifiez ici UNIQUEMENT (sans paramètre ?utm_source=...)
@@ -54,5 +54,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.biometric:biometric:1.1.0")                       // verrouillage empreinte / code
     implementation("androidx.work:work-runtime-ktx:2.9.1")                    // notifications (vérification périodique)
+    implementation("com.google.firebase:firebase-messaging:24.0.1")           // notifications immédiates (messages)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0") // scan code-barres sans permission caméra
 }

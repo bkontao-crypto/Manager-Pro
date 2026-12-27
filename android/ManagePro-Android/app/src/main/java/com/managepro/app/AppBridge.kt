@@ -114,7 +114,8 @@ class AppBridge(private val a: MainActivity) {
     @JavascriptInterface fun scan() = a.runOnUiThread { a.startScan() }
     @JavascriptInterface fun focusChanged(textFocused: Boolean) = a.runOnUiThread { a.showScanButton(textFocused) }
     @JavascriptInterface fun setSession(token: String, stationId: String) {
-        if (token.isBlank()) Prefs.clearSession(a) else Prefs.setSession(a, token, stationId)
+        if (token.isBlank()) { if (Prefs.session(a) != null) Push.unregister(a); Prefs.clearSession(a) }
+        else { Prefs.setSession(a, token, stationId); Push.sync(a) }
     }
     /** Le site indique si un geste vers le bas ne doit PAS déclencher « tirer pour actualiser ». */
     @JavascriptInterface fun refreshBlocked(blocked: Boolean) { a.refreshBlocked = blocked }

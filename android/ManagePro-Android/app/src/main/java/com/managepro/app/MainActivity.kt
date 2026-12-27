@@ -271,7 +271,7 @@ class MainActivity : AppCompatActivity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 0) }
         fun sw(label: String, on: Boolean, change: (Boolean) -> Unit) = MaterialSwitch(this).apply { text = label; isChecked = on; setOnCheckedChangeListener { _, v -> change(v) }; col.addView(this) }
         sw("Verrouillage empreinte / code", Prefs.lockEnabled(this)) { Prefs.setLock(this, it) }
-        if (BuildConfig.ALERTS) sw("Notifications (stock, factures, fiscal, quart)", Prefs.notifEnabled(this)) { Prefs.setNotif(this, it) }
+        if (BuildConfig.ALERTS) sw("Notifications (messages, stock, factures, fiscal, quart)", Prefs.notifEnabled(this)) { Prefs.setNotif(this, it); if (it) Push.sync(this) else Push.unregister(this) }
         if (!BuildConfig.BT_PRINT) { MaterialAlertDialogBuilder(this).setTitle(R.string.settings).setView(col).setPositiveButton("Fermer", null).show(); return }
         val printer = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "Imprimante Bluetooth : ${Prefs.printerName(this@MainActivity) ?: "aucune"}"; setOnClickListener { choosePrinter() }
