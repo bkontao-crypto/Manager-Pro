@@ -2,7 +2,7 @@
 
 Date : 2026-12-27  
 Branche : `feat/supabase-storage-test`  
-Statut : adaptateur central et migration SQL préparés sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (coût annoncé : 0 $), schéma de base minimale puis migration 136 appliqués et vérifiés sur ce projet uniquement. Bucket privé `manager-pro-storage-test` créé et vérifié. CI PostgreSQL 17 jetable ajoutée ; run 52177930949 en cours au dernier contrôle. Alerte critique à traiter avant usage applicatif : RLS désactivé sur `public.stored_files` dans le projet test. Aucun changement de production.
+Statut : adaptateur central et migration SQL préparés sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (coût annoncé : 0 $), schéma de base minimale puis migration 137 appliqués et vérifiés sur ce projet uniquement. Bucket privé `manager-pro-storage-test` créé et vérifié. CI PostgreSQL 17 jetable ajoutée ; run 52177930949 en cours au dernier contrôle. Alerte critique à traiter avant usage applicatif : RLS désactivé sur `public.stored_files` dans le projet test. Aucun changement de production.
 
 ## Périmètre
 
@@ -13,11 +13,11 @@ Déplacer progressivement les fichiers de Manager PRO vers un bucket Supabase St
 - `src/supabase_storage.js` : client REST serveur pour upload, download et suppression d'objets.
 - `src/files.js` : bascule facultative via `FILE_STORAGE_BACKEND=supabase`. Sans ce paramètre, les nouvelles écritures restent dans PostgreSQL ; la lecture/suppression des objets Supabase déjà créés reste possible si les variables de connexion sont conservées.
 - Les références `stored_files:<uuid>.<ext>` sont conservées.
-- Les anciens fichiers PostgreSQL restent lisibles après application de la migration 136. Les objets Supabase restent accessibles en lecture/suppression si les variables de connexion sont présentes, même lorsque l'écriture Supabase est désactivée.
+- Les anciens fichiers PostgreSQL restent lisibles après application de la migration 137. Les objets Supabase restent accessibles en lecture/suppression si les variables de connexion sont présentes, même lorsque l'écriture Supabase est désactivée.
 - Le téléchargement d'un objet Supabase vérifie sa taille et son SHA-256 lorsqu'ils sont enregistrés.
 - Upload objet puis insertion DB ; si l'insertion échoue, tentative de nettoyage de l'objet.
 - Suppression de la référence DB puis nettoyage de l'objet. Un échec de nettoyage est journalisé et peut laisser un objet orphelin à traiter.
-- Migration `136_supabase_storage.sql` : colonnes `storage_provider` et `sha256`, contenu PostgreSQL nullable pour les nouveaux objets externes, contraintes de cohérence. Elle n'a pas été exécutée.
+- Migration `137_supabase_storage.sql` : colonnes `storage_provider` et `sha256`, contenu PostgreSQL nullable pour les nouveaux objets externes, contraintes de cohérence. Elle n'a pas été exécutée.
 
 ## Configuration serveur attendue (non configurée ici)
 
@@ -55,12 +55,12 @@ Ne pas uniformiser les limites ni les formats sans tests spécifiques. Les autre
 
 ## Migrations
 
-La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. Le dépôt contient la migration 135 ; les index historiques indiquaient 093 et 103. Aucun fichier 136 préexistant n'a été trouvé ; 136 est retenu uniquement sur cette branche. La migration 136 n'a pas été appliquée à Supabase ni à une autre base.
+La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. Le dépôt contient la migration 135 ; les index historiques indiquaient 093 et 103. Aucun fichier 136 préexistant n'a été trouvé ; 136 est retenu uniquement sur cette branche. La migration 137 n'a pas été appliquée à Supabase ni à une autre base.
 
 ## Étapes restantes
 
 1. Inventorier les fichiers sur le disque Render (`UPLOAD_DIR`), les fichiers générés et les sauvegardes. Cette information n'est pas disponible via le dépôt seul.
-2. [x] Tester la migration 136 sur une base Supabase Free dédiée sans données réelles ; exécution confirmée.
+2. [x] Tester la migration 137 sur une base Supabase Free dédiée sans données réelles ; exécution confirmée.
 3. [x] Créer un bucket privé `manager-pro-storage-test` ; privé confirmé. [ ] Exécuter les tests HTTP Storage réels avec une clé de service de test, non exposée au dépôt.
 5. Valider compatibilité, permissions et isolation avant toute bascule.
 6. Migrer séparément messagerie, achats, justificatifs, rapports, RH/fiscal, signatures et sauvegardes.
