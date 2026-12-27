@@ -69,7 +69,7 @@ async function save(dir, dataUrl, allowPdf = false) {
 async function read(rel) {
   const id = idOf(rel);
   if (id) {
-    if (storage.isEnabled()) {
+    if (storage.isConfigured()) {
       const { rows } = await pool.query(
         'SELECT content,storage_key,storage_provider,file_size,sha256 FROM stored_files WHERE id=$1', [id]
       );
@@ -97,7 +97,7 @@ async function read(rel) {
 async function remove(rel) {
   const id = idOf(rel);
   if (id) {
-    if (storage.isEnabled()) {
+    if (storage.isConfigured()) {
       const { rows } = await pool.query(
         'SELECT storage_key,storage_provider FROM stored_files WHERE id=$1', [id]
       );
