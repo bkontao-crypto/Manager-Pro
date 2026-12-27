@@ -84,6 +84,48 @@
 /* Le raccourci flottant ⚡ ne recouvre plus les tuiles tant que l'accueil pompiste est affiché. */
 body:has(.pp) #smp-calc-btn{display:none!important}
 @media (max-width:360px){.pp-tiles{gap:8px}.pp-t{min-height:88px;font-size:13px}.pp-mg{gap:8px}}
+
+/* Refonte 2026-12-27 : bandeau « afficheur de pompe », actions hiérarchisées, cartes à pastilles. */
+.pp{gap:16px}
+.pp .pp-hero{position:relative;overflow:hidden;border-radius:24px;padding:18px 16px 16px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,#1d4ed8 0%,#0f2257 48%,#081230 100%);box-shadow:0 16px 34px rgba(8,18,48,.28)}
+.pp .pp-hero::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#f59e0b,#fbbf24 45%,#38bdf8)}
+.pp .pp-hero .pp-av{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28)}
+.pp .pp-hero .pp-name{color:#fff}
+.pp .pp-hero .pp-st{color:#bfdbfe}
+.pp .pp-date{display:block;margin-top:14px;font-size:12px;font-weight:600;color:#cbd5e1}
+.pp .pp-hero .pp-q{display:inline-flex;margin-top:8px;padding:5px 11px;border-radius:999px;background:rgba(52,211,153,.16);color:#6ee7b7}
+.pp .pp-hero .pp-q.off{background:rgba(255,255,255,.1);color:#e2e8f0}
+.pp .pp-hero .pp-timer{background:transparent;color:#fff;padding:0;font-size:13px}
+.pp .pp-kpis{margin-top:12px;gap:0;border-radius:16px;background:rgba(2,6,23,.45);border:1px solid rgba(255,255,255,.1)}
+.pp .pp-k{background:transparent;color:#cbd5e1;border-radius:0;padding:11px 10px}
+.pp .pp-k+.pp-k{border-left:1px solid rgba(255,255,255,.12)}
+.pp .pp-k b{color:#fbbf24;font-size:clamp(17px,5.4vw,22px)}
+.pp .pp-hero .pp-acts{border-top:0;padding-top:0}
+.pp .pp-hero .pp-acts .pp-mini{min-height:42px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:#fff;font-size:13px}
+.pp .pp-hero .pp-acts .pp-mini.danger{background:#dc2626;border-color:#dc2626;color:#fff}
+.pp .pp-note-lock{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:13px;font-weight:600;line-height:1.35}
+.pp .pp-h{margin:2px 2px -6px;font-size:13px;font-weight:800;color:var(--m,#64748b)}
+.pp .pp-main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px}
+.pp .pp-main .pp-t{min-height:108px;border-radius:20px;font-size:17px;box-shadow:0 12px 24px rgba(29,78,216,.22)}
+.pp .pp-main .pp-t small{font-size:11px;font-weight:600;opacity:.85}
+.pp .pp-main .pp-t svg{width:32px;height:32px}
+.pp .pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pp .pp-c{position:relative;width:auto;margin:0;display:flex;align-items:center;gap:11px;min-height:66px;padding:11px 12px;border-radius:16px;border:1px solid rgba(100,116,139,.22);background:var(--c,#fff);color:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer;box-shadow:0 6px 16px rgba(15,23,42,.06)}
+.pp .pp-c:last-child:nth-child(odd){grid-column:1/-1}
+.pp .pp-ic{flex:0 0 40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff}
+.pp .pp-ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.pp .pp-c.client .pp-ic{background:#15803d}.pp .pp-c.dette .pp-ic{background:#b45309}.pp .pp-c.anom .pp-ic{background:#dc2626}
+.pp .pp-c.msg .pp-ic{background:#0369a1}.pp .pp-c.stock .pp-ic{background:#6d28d9}.pp .pp-c.calc .pp-ic{background:#475569}.pp .pp-c.profil .pp-ic{background:#1d4ed8}
+.pp .is-locked{filter:saturate(.45);opacity:.72}
+.pp .is-locked::after{content:"🔒";position:absolute;top:6px;right:8px;font-size:12px}
+.pp .pp-main .pp-t{position:relative}
+.pp .pp-t:active,.pp .pp-c:active{transform:scale(.97)}
+.pp button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.pp .pp-past{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:700}
+.pp .pp-past .pp-find{margin-left:auto}
+@media (max-width:400px){.pp .pp-c{gap:8px;padding:10px 8px;font-size:13px}.pp .pp-ic{flex-basis:34px;height:34px;border-radius:10px}.pp .pp-ic svg{width:19px;height:19px}}
+@media (prefers-reduced-motion:no-preference){.pp>*{animation:pp-in .28s ease-out both}@keyframes pp-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
+:root[data-theme="dark"] .pp .pp-note-lock,body.dark .pp .pp-note-lock{background:#2a1a0c;border-color:#7c2d12;color:#fdba74}
 `;
 
   function injectCss() {
@@ -195,54 +237,89 @@ body:has(.pp) #smp-calc-btn{display:none!important}
   }
   window.pompisteAnomalie = anomalie;
 
+  // Vente, scan et anomalie exigent un quart ouvert (règle serveur) : on l'explique au lieu de laisser une impasse.
+  const peutOuvrirQuart = () => can('shift.open') && typeof openQ === 'function';
+  const messagerieVisible = () => (!!VM.msg || (typeof V === 'object' && !!V.msg)) && (typeof canView !== 'function' || canView('msg'));
+  const ferme = '<button type="button" class="b2" onclick="closeM()" style="width:100%">Fermer</button>';
+  const lien = (vue, texte) => `<button type="button" class="btn" style="width:100%;margin-bottom:8px" onclick="closeM();go('${vue}')">${texte}</button>`;
+
+  window.pompisteAction = function (nom) {
+    if (!quartOuvert(LAST)) {
+      modal('<h3>Aucun quart ouvert</h3><p style="font-size:14px;line-height:1.6">'
+        + (peutOuvrirQuart() ? 'Ouvrez un quart pour continuer.' : 'Demandez à votre responsable d’ouvrir un quart et de vous y affecter.') + '</p>'
+        + (peutOuvrirQuart() ? '<button type="button" class="btn" style="width:100%;margin-bottom:8px" onclick="closeM();openQ()">Ouvrir un quart</button>' : '')
+        + (messagerieVisible() ? lien('msg', 'Écrire au responsable') : '') + lien('quart', 'Voir les quarts') + ferme);
+      return;
+    }
+    if (nom === 'vente') addS(); else if (nom === 'scan') openScanSale(); else anomalie();
+  };
+
+  // « Dette » : les crédits accordés sur le quart, distincts de la liste des clients.
+  window.pompisteDettes = function () {
+    const credit = quartOuvert(LAST) && can('sale.credit');
+    modal('<h3>Dettes du quart</h3><p style="font-size:14px;line-height:1.7">'
+      + (quartOuvert(LAST) ? `<strong style="font-size:24px">${esc(nfr(dettes(LAST)))} FCFA</strong><br>accordés sur ce quart.` : 'Aucun quart ouvert.')
+      + (can('sale.credit') ? '' : '<br>La vente à crédit doit être autorisée par votre gérant.') + '</p>'
+      + (credit ? '<button type="button" class="btn" style="width:100%;margin-bottom:8px" onclick="closeM();addS()">Nouvelle vente à crédit</button>' : '')
+      + lien('cli', 'Voir les clients') + ferme);
+  };
+
   function html(cu, ventes) {
     const ouvert = quartOuvert(cu);
     const station = (ME.stations || []).find(s => String(s.id) === String(SID))?.name || '';
-    const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const now = new Date();
+    const date = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const salut = now.getHours() >= 18 || now.getHours() < 4 ? 'Bonsoir' : 'Bonjour';
     const peutClore = ouvert && can('shift.close') && typeof VM.clot === 'function';
-    const peutOuvrir = !ouvert && can('shift.open') && typeof openQ === 'function';
     const statut = ouvert
       ? `<div class="pp-q"><span>● Quart ouvert${heureOuverture(cu) ? ' depuis ' + esc(heureOuverture(cu)) : ''}</span><span class="pp-timer" id="pp-timer">${esc(chrono(cu))}</span></div>`
       : '<div class="pp-q off">Aucun quart ouvert</div>';
     const actions = ouvert
       ? `<div class="pp-acts${peutClore ? '' : ' one'}"><button type="button" class="pp-mini" onclick="pompistePointCaisse()">📊 Point de caisse</button>${peutClore ? '<button type="button" class="pp-mini danger" onclick="go(\'clot\')">🔒 Clôturer le quart</button>' : ''}</div>`
-      : (peutOuvrir ? '<div class="pp-acts one"><button type="button" class="pp-mini" onclick="openQ()">🕘 Ouvrir un quart</button></div>' : '');
-    const pasCuves = !(typeof canView === 'function' && canView('cuves'));
-    const msg = !!VM.msg || (typeof V === 'object' && !!V.msg);
-    const messagerie = msg && (typeof canView !== 'function' || canView('msg'));
+      : (peutOuvrirQuart() ? '<div class="pp-acts one"><button type="button" class="pp-mini" onclick="openQ()">🕘 Ouvrir un quart</button></div>' : '');
+    const cuves = typeof canView === 'function' && canView('cuves');
+    const lock = ouvert ? '' : ' is-locked';
+    const carte = (cls, icone, texte, action) => `<button type="button" class="pp-c ${cls}" onclick="${action}"><span class="pp-ic">${ICON[icone]}</span><span>${texte}</span></button>`;
     return `<div class="pp">
-      <div class="pp-card">
+      <div class="pp-hero">
         <div class="pp-top">
           <div class="pp-av">${esc((ME.full_name || ME.login || '?').split(' ').map(w => w[0] || '').slice(0, 2).join('').toUpperCase())}</div>
           <div style="min-width:0">
-            <div class="pp-name">Bonjour ${esc(ME.full_name || ME.login || '')}</div>
+            <div class="pp-name">${salut} ${esc(ME.full_name || ME.login || '')}</div>
             <div class="pp-st">${esc(station)}</div>
-            ${statut}
           </div>
+        </div>
+        <span class="pp-date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</span>
+        ${statut}
+        <div class="pp-kpis">
+          <div class="pp-k rec"><div class="lbl">Recette</div><b>${esc(nfr(recette(cu || {})))}</b><small>FCFA</small></div>
+          <div class="pp-k det"><div class="lbl">Dettes</div><b>${esc(nfr(dettes(cu || {})))}</b><small>FCFA</small></div>
+          <div class="pp-k gap"><div class="lbl">Écart caisse</div><b>—</b><small>à la clôture</small></div>
         </div>
         ${actions}
       </div>
-      <div class="pp-sec"><span class="pp-date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</span><label class="pp-find" title="Chercher un quart passé"><span aria-hidden="true">🔎</span><input type="date" id="pp-day" aria-label="Chercher un quart par date" max="${new Date().toLocaleDateString('sv-SE')}" onchange="pompisteChercheQuart(this.value)"></label><div class="pp-tabs" id="pp-tabs"${ouvert && (cu.pumps || []).length > 1 ? '' : ' hidden'}>${ouvert ? tabsHtml(cu) : ''}</div></div>
-      <div id="pp-hist" aria-live="polite"></div>
-      <div class="pp-kpis">
-        <div class="pp-k rec"><div class="lbl">Recette</div><b>${esc(nfr(recette(cu || {})))}</b><small>FCFA</small></div>
-        <div class="pp-k det"><div class="lbl">Dettes</div><b>${esc(nfr(dettes(cu || {})))}</b><small>FCFA</small></div>
-        <div class="pp-k gap"><div class="lbl">Écart caisse</div><b>—</b><small>calculé à la clôture</small></div>
+      ${ouvert ? '' : `<div class="pp-note-lock"><span aria-hidden="true">🔒</span><span>Vente, scan et anomalie s’activent dès l’ouverture d’un quart.</span></div>`}
+      <div class="pp-main">
+        <button type="button" class="pp-t vente${lock}" onclick="pompisteAction('vente')">${ICON.vente}<span>Vente</span><small>Carburant ou produit</small></button>
+        <button type="button" class="pp-t scan${lock}" onclick="pompisteAction('scan')">${ICON.scan}<span>Scan</span><small>QR de la pompe</small></button>
       </div>
+      <div class="pp-tabs" id="pp-tabs"${ouvert && (cu.pumps || []).length > 1 ? '' : ' hidden'}>${ouvert ? tabsHtml(cu) : ''}</div>
       ${ouvert ? `<div class="pp-card" id="pp-meters">${metersHtml(cu)}</div>` : ''}
-      <div class="pp-tiles">
-        <button class="pp-t vente" onclick="addS()">${ICON.vente}Vente</button>
-        <button class="pp-t scan" onclick="openScanSale()">${ICON.scan}Scan</button>
-        <button class="pp-t client" onclick="go('cli')">${ICON.client}Client</button>
-        <button class="pp-t dette" onclick="go('cli')">${ICON.dette}Dette</button>
-        <button class="pp-t anom${pasCuves && !messagerie ? ' wide' : ''}" onclick="pompisteAnomalie()">${ICON.anom}Anomalie</button>
-        ${pasCuves ? '' : `<button class="pp-t stock" onclick="go('cuves')">${ICON.stock}Cuves / Stock</button>`}
-        ${messagerie ? `<button class="pp-t msg${pasCuves ? '' : ' full'}" onclick="go('msg')">${ICON.msg}Messagerie</button>` : ''}
+      <div class="pp-h">Suivi</div>
+      <div class="pp-grid">
+        ${carte('client', 'client', 'Clients', "go('cli')")}
+        ${carte('dette', 'dette', 'Dettes', 'pompisteDettes()')}
+        ${carte('anom' + lock, 'anom', 'Anomalie', "pompisteAction('anomalie')")}
+        ${messagerieVisible() ? carte('msg', 'msg', 'Messagerie', "go('msg')") : ''}
+        ${cuves ? carte('stock', 'stock', 'Cuves / Stock', "go('cuves')") : ''}
       </div>
-      <div class="pp-util">
-        <button class="pp-u" onclick="window.smpOpenCalc&&window.smpOpenCalc()">🧮 Calculatrice</button>
-        <button class="pp-u sec" onclick="go('moi')">🛡️ Profil</button>
+      <div class="pp-h">Outils</div>
+      <div class="pp-grid">
+        ${carte('calc', 'calc', 'Calculatrice', 'window.smpOpenCalc&&window.smpOpenCalc()')}
+        ${carte('profil', 'profil', 'Profil', "go('moi')")}
       </div>
+      <div class="pp-card pp-past"><span>Quarts passés</span><label class="pp-find" title="Chercher un quart passé"><span aria-hidden="true">🔎</span><input type="date" id="pp-day" aria-label="Chercher un quart par date" max="${now.toLocaleDateString('sv-SE')}" onchange="pompisteChercheQuart(this.value)"></label></div>
+      <div id="pp-hist" aria-live="polite"></div>
       ${ouvert ? `<div class="pp-card"><div class="pp-feed-h"><span>Dernières opérations du quart</span></div><div id="pp-feed">${feedHtml(ventes)}</div></div>` : ''}
     </div>`;
   }

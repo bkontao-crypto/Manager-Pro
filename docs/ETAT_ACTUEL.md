@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-27 (accueil employé) : accueil pompiste du téléphone refait, impasses sans quart corrigées (`Dossier CHANGELOG/ACCUEIL_POMPISTE_TELEPHONE_2026-12-27.md`). Branche `feat/accueil-employe-telephone`, non fusionnée. **Prochaine tâche** : accord du propriétaire, puis fusion et contrôle sur le site.
+
 > Ajout 2026-12-27 (clôture, écran simple) : aides « ? » sur l’écran de clôture sans vue de gestion (`public/ext-close-wizard.js`). Fusionné (PR #73, `1bd2d5a`), en ligne sur Render le 2026-12-27 09:10 UTC. **Prochaine tâche** : contrôle sur le site.
 
 > Ajout 2026-12-27 (mosaïque) : Produits, Clients, Fournisseurs et Employés s’ouvrent toujours en mosaïque. Branche `feat/mosaique-par-defaut`, non envoyée. **Prochaine tâche** : mise en ligne après accord.
