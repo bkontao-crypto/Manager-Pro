@@ -1,0 +1,69 @@
+# Audit et plan — sauvegarde/restauration Supabase Storage
+
+Date : 2026-12-28
+Branche : `feat/supabase-storage-test`
+Statut : audit en lecture seule ; aucun code de sauvegarde/restauration modifié.
+
+## Preuves déjà acquises
+
+- GitHub Actions run `52197657419`, tentative 2 : succès complet.
+- L'étape HTTP réelle affiche : `Supabase Storage integration : upload/read/hash/delete/private-bucket OK`.
+- Le test utilise le projet isolé `Manager_Pro_Storage_Test` et le bucket privé `manager-pro-storage-test`.
+- Aucun objet de test n'est conservé : le scénario téléverse, relit, vérifie, supprime et confirme que l'objet supprimé n'est plus téléchargeable.
+- `main`, la base Supabase principale et Render n'ont pas été modifiés.
+
+## Constat technique : sauvegarde actuelle incomplète pour les objets externes
+
+1. `src/backup.js` exécute `pg_dump`, compresse en gzip et vérifie l'intégrité gzip ainsi que la signature du dump PostgreSQL.
+2. Après migration 137, les lignes `stored_files` hébergées dans Supabase Storage conservent leurs métadonnées et leur `storage_key` dans PostgreSQL, mais leur colonne `content` est NULL. Un dump SQL seul ne contient donc pas les octets de ces objets.
+3. `scripts/windows/backup-complete.ps1` regroupe le dump SQL et `UPLOAD_DIR`, puis produit un manifeste SHA-256. Il ne liste ni ne copie le bucket Supabase Storage.
+4. `src/restore.js` et la restauration SQL de maintenance restaurent PostgreSQL ; elles ne recréent pas les objets Supabase.
+5. Les sauvegardes logiques client/plateforme de `src/tenant-backups.js` exportent des lignes de tables. Leur capacité à inclure les octets des objets externes et à restaurer leurs clés doit être spécifiquement vérifiée ; ne pas les considérer comme une sauvegarde complète des fichiers.
+6. L'inventaire réel du disque Render (`UPLOAD_DIR`, fichiers générés, répertoire de sauvegarde) n'est pas consultable depuis GitHub/Supabase. Il reste à obtenir depuis le runtime Render ou une commande diagnostique explicitement autorisée.
+
+## Risque identifié
+
+Une restauration SQL peut rétablir une ligne `stored_files` qui référence un `storage_key` absent du bucket de destination. Le site retrouve alors les métadonnées mais pas le fichier. Le succès du dump SQL ou du test HTTP upload/read/delete isolé ne prouve pas une reprise complète.
+
+## Plan de validation isolé — avant toute bascule
+
+### A. Inventaire sans mutation
+
+- Identifier tous les emplacements de fichiers : PostgreSQL BYTEA, `UPLOAD_DIR`, `stored_files` sur Storage, pièces jointes de messagerie, achats, reçus, rapports, exports et sauvegardes.
+- Pour chaque circuit : propriétaire/tenant, format, limite, référence DB, chemin/clé, politique de rétention et contrôle d'accès.
+- Compter les lignes et objets, mesurer les volumes, relever les orphelins dans les deux sens (référence sans objet et objet sans référence).
+- Ne jamais exporter les noms de clients, contenus ou secrets dans les journaux CI.
+
+### B. Test de sauvegarde des objets Storage
+
+- Créer des objets synthétiques uniquement sous un préfixe CI unique du bucket test.
+- Lister récursivement les objets du préfixe, télécharger chacun, conserver la clé relative, la taille et SHA-256.
+- Construire une archive avec manifeste ; vérifier les chemins contre traversée, doublons, liens symboliques et limites de taille.
+- Vérifier le contenu de l'archive par extraction temporaire et recalcul des SHA-256.
+- Ne jamais inclure `service_role`, `.env`, JWT, ni paramètres de connexion.
+
+### C. Test de restauration
+
+- Restaurer les objets synthétiques dans un bucket de test distinct ou un préfixe de restauration isolé.
+- Comparer inventaire, nombre, taille et SHA-256.
+- Tester les téléchargements privés avec les mêmes contrôles d'accès.
+- Restaurer le dump SQL correspondant dans une base PostgreSQL jetable, puis vérifier que chaque ligne de fichier externe pointe vers un objet restauré.
+- Tester les échecs partiels et la reprise idempotente ; ne supprimer les sources qu'après validation complète.
+- Nettoyer uniquement les objets et bases créés par le test, en vérifiant leur préfixe/nom avant suppression.
+
+### D. Critères d'acceptation
+
+- 100 % des références actives aux objets externes ont un objet correspondant après restauration.
+- 100 % des objets inclus dans le périmètre ont même taille et même SHA-256.
+- Bucket de destination reste privé.
+- Aucun secret dans l'archive ou le manifeste.
+- Un échec de transfert ou de restauration est visible et ne peut pas être marqué comme succès.
+- Procédure testée deux fois (première restauration et reprise idempotente).
+- Documentation de retour arrière et de réconciliation des objets orphelins.
+
+## Limites et autorisations
+
+- Travail autorisé ici : audit et préparation sur `feat/supabase-storage-test`, projet Supabase test gratuit et bucket test uniquement.
+- Interdit : accès en écriture à la base Supabase principale, Render production, migration réelle, déploiement, bascule de `FILE_STORAGE_BACKEND`, fusion vers `main`.
+- L'inventaire du disque Render et toute commande sur son environnement nécessitent un accès runtime dédié et une validation distincte avant exécution.
+- Aucune sauvegarde/restauration réelle de production n'a été tentée.
