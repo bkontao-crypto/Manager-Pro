@@ -36,7 +36,7 @@ const STANDALONE = [
 
 // Modules ES chargés en type="module" (différés). Déclarés ici pour que rewriteHtml sache
 // lesquels doivent apparaître dans index.html et que verify() les couvre.
-const MODULES = ['/table-fit.js', '/responsive-v3.js', '/i18n.js'];
+const MODULES = ['/table-fit.js', '/responsive-v3.js', '/i18n.js', '/i18n-auto.js'];
 
 // Groupes, dans l'ordre de chargement. Chaque entrée : [nom du bundle, fichiers dans l'ordre].
 const BUNDLES = [
