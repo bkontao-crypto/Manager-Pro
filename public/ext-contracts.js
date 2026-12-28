@@ -606,10 +606,8 @@
         <button class="b2" onclick="clWarningThresholds()">Seuils d'avertissement</button>
         <button class="b2" onclick="go('clients')">Actualiser</button>
       </div>
-      ${T(['Client', 'Licence', 'Début', 'Expiration', 'Jours', 'Users', 'Modules', ''], (rows || []).map(c => {
+      ${T(['Client', 'Licence', 'Début', 'Expiration', 'Jours', 'Users', ''], (rows || []).map(c => {
         const lic = c.license_status || c.contract_status;
-        const mods = c.modules || (c.features && c.features.modules) || {};
-        const modStr = DroitsContrat.liste(c.features || { modules: mods }).join(', ') || '—';
         return [
           `<a href="#" onclick="go('clientdetail',${c.client_id || c.id});return false"><strong>${esc(c.name)}</strong></a>${c.manager_name ? '<br><small>Contact : ' + esc(c.manager_name) + '</small>' : ''}`,
           licTag(lic),
@@ -617,7 +615,6 @@
           c.is_indefinite ? '∞' : (c.expires_at ? new Date(c.expires_at).toLocaleDateString() : (c.end_date || '—')),
           c.is_indefinite ? '∞' : (c.days_remaining != null ? String(c.days_remaining) : '—'),
           (c.users_count || 0) + (c.max_users != null ? ' / ' + c.max_users : ' / ∞'),
-          `<small>${esc(modStr)}</small>`,
           `<button class="b2" onclick="event.stopPropagation();go('clientdetail',${c.client_id || c.id})">Ouvrir la fiche</button>
            <button class="b2" onclick="event.stopPropagation();go('clientads',${c.client_id || c.id})">Configurer la publicité</button>
            <button class="b2" onclick="event.stopPropagation();clEdit(${c.client_id || c.id})">Gérer</button>
