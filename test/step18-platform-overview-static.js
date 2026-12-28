@@ -10,7 +10,7 @@ const checks=[
  ['stations actives et inactives comptées séparément',/s\.client_id=c\.id AND s\.active/.test(block)&&/inactive_stations/.test(block)],
  ['comptes utilisateurs actifs agrégés au niveau client',/u\.client_id=c\.id AND u\.deleted_at IS NULL AND u\.active/.test(block)],
  ['statuts de licence calculés via la fonction partagée',/licenseStatusOf\(row, now, maxWarn\)/.test(block)],
- ['stations non rattachées rendues visibles au Super Admin',/WHERE client_id IS NULL/.test(block)&&/unassigned_stations/.test(block)],
+ ['stations non rattachées rendues visibles au Super Admin',/WHERE s\.client_id IS NULL AND s\.active/.test(block)&&/unassigned_stations/.test(block)],
  ['interface consomme l’endpoint consolidé sans bloquer les licences en cas d’échec',/G\('\/admin\/platform\/overview'\)\.catch\(\(\) => null\)/.test(ui)&&/gestion des licences reste accessible/.test(ui)],
  ['interface présente stations par client et état actif/inactif',/Stations par client/.test(ui)&&/st\.active/.test(ui)],
  ['interface signale les stations sans client rattaché',/sans client rattaché/.test(ui)],
