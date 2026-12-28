@@ -12,7 +12,7 @@ async function sendMail({ to, subject, text, attachments }) {
   const t = transport();
   if (!t) throw new HttpError(501, "Email non configuré : renseignez SMTP_HOST (et SMTP_USER / SMTP_PASS) dans .env");
   const appName = (await require('./branding').load().catch(swallow('mailer:13', null)))?.name || 'Manager PRO';   // nom d'application administrable
-  try { return await t.sendMail({ from: process.env.MAIL_FROM || `${appName.replace(/[<>"]/g, '')} <no-reply@localhost>`, to, subject, text, attachments }); }
+  try { return await t.sendMail({ from: process.env.MAIL_FROM || { name: appName, address: 'no-reply@localhost' }, to, subject, text, attachments }); }
   catch (e) { throw new HttpError(502, "L'envoi de l'email a échoué : " + e.message); }
 }
 module.exports = { sendMail };
