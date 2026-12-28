@@ -28,3 +28,5 @@ Les index historiques `docs/MIGRATIONS_INDEX.md` et `docs/MIGRATIONS_NUMEROTATIO
 - Aucune policy créée : la table reste une table interne lue/écrite depuis le backend Express.
 - Test SQL RLS exécuté avec succès sur le projet isolé ; contrôle Supabase sécurité/critique sans finding.
 - CI étendue pour appliquer 138 et tester les grants sur PostgreSQL 17 jetable.
+
+- La migration `stored_files_rls_138_test` figure dans le registre Supabase du projet isolé ; son exécution est donc tracée dans cet environnement.
