@@ -17,11 +17,17 @@ assert.ok(fs.existsSync(path.join(dir, '135_pointage_presences.sql')), 'Migratio
 assert.ok(fs.existsSync(path.join(dir, '136_fcm_tokens.sql')), 'Migration 136 FCM déjà fusionnée absente');
 assert.ok(!fs.existsSync(path.join(dir, '136_supabase_storage.sql')), 'Conflit : la migration Storage ne doit pas réutiliser le numéro 136');
 const storageMigration = path.join(dir, '137_supabase_storage.sql');
+const rlsMigration = path.join(dir, '138_stored_files_rls.sql');
 assert.ok(fs.existsSync(storageMigration), 'Migration 137 de préparation absente');
 const sql = fs.readFileSync(storageMigration, 'utf8');
 for (const token of ['ALTER COLUMN content DROP NOT NULL', "DEFAULT 'postgres'", 'storage_provider', 'sha256', 'stored_files_storage_location_check']) {
   assert.ok(sql.includes(token), 'Élément de migration manquant : ' + token);
 }
-assert.ok(!names.some(n => Number(n.slice(0, 3)) > 137), 'Un numéro supérieur à 136 est présent : réconcilier avant de continuer');
-console.log('Inventaire migrations : ' + names.length + ' fichiers ; migration de préparation 137 présente.');
+assert.ok(fs.existsSync(rlsMigration), 'Migration 138 de protection RLS absente');
+const rlsSql = fs.readFileSync(rlsMigration, 'utf8');
+for (const token of ['ENABLE ROW LEVEL SECURITY', 'REVOKE ALL PRIVILEGES', 'anon, authenticated']) {
+  assert.ok(rlsSql.includes(token), 'Élément de sécurité RLS manquant : ' + token);
+}
+assert.ok(!names.some(n => Number(n.slice(0, 3)) > 138), 'Un numéro supérieur à 138 est présent : réconcilier avant de continuer');
+console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 137 (Storage) et 138 (RLS) présentes.');
 console.log('Aucune migration exécutée sur une base.');
