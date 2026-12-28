@@ -26,7 +26,10 @@ const payload = Buffer.from('Manager PRO Supabase Storage integration test');
     await storage.upload(objectPath, payload, 'text/plain');
     uploaded = true;
     assert.deepStrictEqual(await storage.download(objectPath), payload, 'Le contenu relu diffère du contenu envoyé');
-    console.log('Supabase Storage integration : upload/read/hash/private-bucket OK');
+    await storage.remove(objectPath);
+    uploaded = false;
+    await assert.rejects(() => storage.download(objectPath), /HTTP 400/, 'Le fichier supprimé reste téléchargeable');
+    console.log('Supabase Storage integration : upload/read/hash/delete/private-bucket OK');
   } finally {
     if (uploaded) await storage.remove(objectPath);
   }
