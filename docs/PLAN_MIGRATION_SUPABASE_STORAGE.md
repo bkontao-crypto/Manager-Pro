@@ -1,8 +1,10 @@
 # Plan — migration des fichiers vers Supabase Storage
 
-Date : 2026-12-27  
+Date : 2026-12-28  
 Branche : `feat/supabase-storage-test`  
-Statut : adaptateur et migrations 137/138 sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (0 $ annoncé), sans données réelles. Bucket privé `manager-pro-storage-test` créé et vide. Migrations 060, 137 et 138 appliquées uniquement au projet test. RLS activé sur `public.stored_files`, privilèges directs anon/authenticated retirés, accès postgres/service_role conservés ; aucun finding critique de sécurité après contrôle Supabase. CI PostgreSQL 17 jetable : run 52197657419 réussi ; tests hors ligne, migrations 137/138 et vérification RLS passés. Le test HTTP Storage a été ignoré, car le secret GitHub de test n'est pas configuré. Aucun changement de production.
+Statut : adaptateur et migrations 137/138 validés sur branche isolée. Projet Supabase Free séparé `Manager_Pro_Storage_Test`, sans données de production ; bucket privé `manager-pro-storage-test`. CI PostgreSQL 17, migrations 137/138 et RLS réussis. GitHub Actions run `52197657419`, tentative 2 : intégration HTTP réelle réussie ; log explicite `Supabase Storage integration : upload/read/hash/delete/private-bucket OK`. Aucun changement de production.
+
+
 
 ## Périmètre
 
@@ -93,3 +95,8 @@ La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-2
 - Base de test : `stored_files` = 0 ligne ; bucket `manager-pro-storage-test` = 0 objet ; `public=false`.
 - Registre Supabase des migrations de test : 060 de base, 137 Storage, 138 RLS présents.
 - Pour débloquer le test HTTP : GitHub > Settings > Secrets and variables > Actions > New repository secret, nom exact `SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY`. Récupérer la clé du projet de test uniquement ; ne pas la coller dans une conversation ni dans le dépôt.
+
+
+## Mise à jour — audit sauvegarde/restauration (2026-12-28)
+
+L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets Supabase Storage et que l'archive complète Windows actuelle copie `UPLOAD_DIR` uniquement. Les restaurations SQL ne recréent pas les objets distants. Le plan de tests isolés et les critères d'acceptation sont consignés dans `docs/PLAN_TESTS_BACKUP_RESTAURATION_SUPABASE_STORAGE.md`. Avant toute bascule, il faut tester une archive DB + objets externes, une restauration sur base/bucket distincts, la correspondance des références et les SHA-256. L'inventaire runtime Render reste à réaliser ; aucun accès ni changement de production n'a été effectué.
