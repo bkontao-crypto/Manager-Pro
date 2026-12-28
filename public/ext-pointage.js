@@ -18,7 +18,15 @@
 
   /* ───────── Carte « Mon pointage » ───────── */
   let ME_STATE = null;
+  // Module RH absent du contrat : inutile d'interroger le serveur, il refuserait (403).
+  const horsContrat = () => {
+    const c = (typeof ME !== 'undefined' && ME && ME.contract) || null;
+    if (!c || c.unrestricted) return false;
+    const f = c.features || {}, on = v => v === true || v === 'true' || v === 1;
+    return !on(f.can_access_hr) && !on(f.modules && f.modules.hr);
+  };
   async function card() {
+    if (horsContrat()) return '';
     let d; try { d = await G('/hr/v2/me/pointage'); } catch (_) { return ''; }
     ME_STATE = d;
     if (!d || !d.enabled) return '';

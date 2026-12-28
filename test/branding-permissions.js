@@ -13,17 +13,22 @@ const call = async (method, p, body, { token, sid, raw } = {}) => {
 (async () => {
   const t = Date.now() % 1e6;
   let r = await call('POST', '/auth/login', { login, password }); const A = r.j.token;
-  const me = (await call('GET', '/me', null, { token: A })).j, sid = me.stations[0].id, a = { token: A, sid };
+  // `p` = compte de plateforme (identité de l'application) ; `a` = propriétaire d'un client de test (données de station).
+  const p = { token: A };
+  const boot = await require('./_bootstrap-client')((m, u, b, o = {}) => call(m, u, b, { token: o.token !== undefined ? o.token : A, sid: o.sid }), { tag: 'brand', hr: false });
+  const sid = boot.sid, a = { token: boot.token, sid };
   console.log('== Identité de l\'application');
   r = await call('GET', '/branding'); ok(r.s === 200 && r.j.name, 'GET /branding public (sans jeton)');
   const old = r.j;
-  r = await call('PUT', '/admin/branding', { name: 'Station Test ' + t, tagline: 'Slogan ' + t }, a); ok(r.s === 200, 'admin principal modifie nom + slogan');
+  r = await call('PUT', '/admin/branding', { name: 'Station Test ' + t, tagline: 'Slogan ' + t }, p); ok(r.s === 200, 'admin principal modifie nom + slogan');
   r = await call('GET', '/branding'); ok(r.j.name === 'Station Test ' + t && r.j.tagline === 'Slogan ' + t, 'nouveau nom/slogan renvoyés publiquement');
-  r = await call('PUT', '/admin/branding', { name: '   ', tagline: '' }, a); ok(r.s === 400, 'nom vide refusé');
+  r = await call('PUT', '/admin/branding', { name: '   ', tagline: '' }, p); ok(r.s === 400, 'nom vide refusé');
   r = await call('PUT', '/admin/branding', { name: 'X' }, { sid }); ok(r.s === 401, 'modification sans jeton refusée');
   console.log('== Utilisateur limité (caissier)');
   const cl = 'caisse' + t, cp = 'Passw0rd!' + t;
-  r = await call('POST', '/users', { login: cl, password: cp, role: 'CAISSIER', station_ids: [sid], full_name: 'Test Caissier', job_title: 'Caissier test' }, a); ok(r.s === 201, 'création utilisateur avec nom complet et fonction');
+  // Règle actuelle : la fiche employé existe d'abord, puis le compte lui est rattaché.
+  const emp = (await call('POST', '/employees', { matricule: 'B' + t, last_name: 'Caissier', first_name: 'Test', position: 'Caissier test' }, a)).j;
+  r = await call('POST', '/users', { login: cl, password: cp, role: 'CAISSIER', station_ids: [sid], employee_id: emp?.id, full_name: 'Test Caissier', job_title: 'Caissier test' }, a); ok(r.s === 201, 'création utilisateur avec nom complet et fonction');
   const C = (await call('POST', '/auth/login', { login: cl, password: cp })).j.token, c = { token: C, sid };
   const cme = (await call('GET', '/me', null, { token: C })).j; ok(cme.full_name === 'Test Caissier' && cme.job_title === 'Caissier test' && !!cme.role_label, '/me renvoie nom complet, fonction et libellé du rôle');
   r = await call('PUT', '/admin/branding', { name: 'Pirate', tagline: '' }, c); ok(r.s === 403, 'caissier ne peut pas modifier l\'identité (403)');
@@ -40,9 +45,9 @@ const call = async (method, p, body, { token, sid, raw } = {}) => {
   r = await call('GET', '/exports/kinds', null, a); ok(r.j.some(x => x.key === 'customers') && r.j.some(x => x.key === 'suppliers'), 'liste des exports contient clients et fournisseurs');
   r = await call('GET', '/exports/kinds', null, c); ok(!r.j.some(x => x.key === 'customers'), 'liste des exports du caissier ne contient pas clients');
   console.log('== Permissions fines : retrait / attribution');
-  r = await call('PUT', '/admin/roles/CAISSIER/permissions', { permissions: ['sale.create', 'customer.view'] }, a); ok(r.s === 403, 'le Super Admin ne définit plus les rôles des employés (403)');
-  r = await call('POST', '/admin/roles', { label: 'Test', permissions: [] }, a); ok(r.s === 403, 'le Super Admin ne crée plus de rôle employé (403)');
+  r = await call('PUT', '/admin/roles/CAISSIER/permissions', { permissions: ['sale.create', 'customer.view'] }, p); ok(r.s === 403, 'le Super Admin ne définit plus les rôles des employés (403)');
+  r = await call('POST', '/admin/roles', { label: 'Test', permissions: [] }, p); ok(r.s === 403, 'le Super Admin ne crée plus de rôle employé (403)');
   console.log('== Nettoyage');
-  await call('PUT', '/admin/branding', { name: old.name, tagline: old.tagline }, a); ok((await call('GET', '/branding')).j.name === old.name, 'identité d\'origine restaurée');
+  await call('PUT', '/admin/branding', { name: old.name, tagline: old.tagline }, p); ok((await call('GET', '/branding')).j.name === old.name, 'identité d\'origine restaurée');
   console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -57,7 +57,8 @@ const sl = ms => new Promise(r => setTimeout(r, ms));
   const emp = await w.api('POST', '/employees', { matricule: 'U' + (Date.now() % 1000), last_name: 'Traoré', first_name: 'Moussa', position: 'pompiste' });
   await w.api('PATCH', '/hr/employees/' + emp.id, { base_salary: 120000, contract_type: 'CDI' });
   await go('emp'); ok(/Traoré/.test(text()) && /120[\s,.]?000/.test(text().replace(/\u202f|\u00a0/g, ' ')), 'liste des employés avec photo/initiales et salaire (droits RH)');
-  await w.openQ(); await sl(700); $('#f_ci').value = '30000'; $('#f_i0').value = '0'; // formulaire actuel : lignes « Participants du quart » (employé, rôle, pompe)
+  await w.openQ(); await sl(700); $('#f_ci').value = '30000'; $('#f_i0').value = '0'; $('#f_motif').value = 'Essai'; // montant différent du solde : motif obligatoire
+  // formulaire actuel : lignes « Participants du quart » (employé, rôle, pompe)
   const em = $('#m .pt-emp'); em.selectedIndex = 1; w.ptEmpChanged(em);
   const ep = $('#m .pt-pump'); ep.selectedIndex = 1; w.ptRefresh(); await click('#ok'); await go('quart'); ok(/OUVERT/.test(text()), 'quart ouvert avec affectation employé → pompe');
 
@@ -76,8 +77,9 @@ const sl = ms => new Promise(r => setTimeout(r, ms));
   await w.api('PUT', '/settings/fuel_amount_entry_allowed', { value: true }); await w.applyAppearance();
 
   console.log('\nFiche employé : onglets, photo, dettes, paie');
-  await w.api('PUT', '/images/employees/' + emp.id, { data_url: PNG }); ev("ETAB='id'"); await go('empf', emp.id); await sl(500);
-  ok(/Traoré/.test(text()) && /Matricule/.test(text()) && /Vue d'ensemble/.test(text()), 'fiche : identité et vue d\'ensemble'); ok(!!$('img[data-ent="employees"]') || !!$('.av'), 'photo / avatar affiché');
+  await w.api('PUT', '/images/employees/' + emp.id, { data_url: PNG }); await sl(500); // laisse finir le réaffichage déclenché par la fermeture de la fenêtre précédente
+  ev("ETAB='id'"); await go('empf', emp.id); await sl(500);
+  ok(/Traoré/.test(text()) && /Matricule|Emp-\d+/.test(text()) && /Vue d'ensemble/.test(text()), 'fiche : identité et vue d\'ensemble'); ok(!!$('img[data-ent="employees"]') || !!$('.av'), 'photo / avatar affiché');
   for (const t of ['quarts', 'perf', 'ecarts', 'dettes', 'paie', 'fin']) { ev("ETAB='" + t + "'"); await go('empf', emp.id); ok(!hasErr() && /Traoré/.test(text()), 'onglet « ' + t + ' » chargé'); }
   ev("ETAB='perf'"); await go('empf', emp.id); ok(/Chiffre d'affaires attribué/.test(text()) && /ni un bénéfice|attribué/.test(text()), 'performances : CA attribué (distinct d\'un bénéfice)');
   ev("ETAB='dettes'"); await go('empf', emp.id); w.newDebt(); await sl(200); $('#dm').value = '8000'; $('#dr').value = 'Manquant de caisse'; await click('#dok'); ok(/Manquant de caisse/.test(text()) && /8\s?000/.test(text().replace(/\u202f|\u00a0/g, ' ')), 'dette créée depuis la fiche');

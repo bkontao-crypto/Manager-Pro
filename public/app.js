@@ -279,7 +279,8 @@ const navLabel = k => {
    identique, et le module émet `langchange` une fois chargé pour re-rendre la vue. */
 const tr = (key, fr, vars) => {
   if (typeof window.tf === 'function') { try { return window.tf(key, fr, vars); } catch (_) {} }
-  return fr;
+  // Module pas encore chargé : on remplace quand même les {{variables}} du texte français.
+  return vars ? String(fr).replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (k in vars ? vars[k] : m)) : fr;
 };
 /* Statut traduit (les valeurs stockées ne changent jamais : seul l'affichage est traduit). */
 const STATUS_KEY = { valide: 'status_valide', cloture: 'status_cloture', ouvert: 'status_ouvert', annule: 'status_annule', facture: 'status_facture', recu: 'status_recu', commande: 'status_commande', active: 'status_active', inactive: 'status_inactive' };

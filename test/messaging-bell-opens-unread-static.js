@@ -11,7 +11,7 @@ const handler = shell.slice(start, end);
 check('bell handler exists', () => assert(start >= 0 && end > start));
 const itemsStart = shell.indexOf('async function bellItems()');
 const itemsSrc = shell.slice(itemsStart, shell.indexOf('async function refreshBell()'));
-check('bell (count and list) share one source requesting unread messages for every authorized role', () => { assert(itemsStart >= 0); assert.match(itemsSrc, /G\('\/messaging\/unread'\)/); assert.match(handler, /await bellItems\(\)/); });
+check('bell (count and list) share one source requesting unread messages for every authorized role', () => { assert(itemsStart >= 0); assert.match(itemsSrc, /await GUnread\(\)/); assert.match(shell, /G\('\/messaging\/unread'\)\.then/); assert.match(handler, /await bellItems\(\)/); });
 check('bell renders unread messages list', () => assert.match(handler, /Messages non lus/));
 check('bell includes sender and conversation label', () => { assert.match(handler, /sender_name/); assert.match(handler, /conversation_title/); });
 check('message preview and sender are HTML escaped', () => { assert.match(handler, /esc\(item\.sender_name/); assert.match(handler, /esc\(String\(item\.body/); });

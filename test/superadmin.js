@@ -31,6 +31,10 @@ const ok = (c, m) => { if (c) console.log('  ✔ ' + m); else { fails++; console
   r = await call('GET', '/admin/platform/reports/inconnu'); ok(r.s === 404, 'rapport inconnu : 404');
   console.log('=== Séparation : un Gérant ne voit pas la finance plateforme (variables TEST_MANAGER_LOGIN / TEST_MANAGER_PASSWORD) ===');
   const ml = process.env.TEST_MANAGER_LOGIN, mp = process.env.TEST_MANAGER_PASSWORD;
+  console.log('=== Code de secours ===');
+  r = await call('POST', '/admin/access-keys/recovery/generate', { password }); ok(r.s === 200 && r.j.code, 'code de secours généré');
+  r = await call('POST', '/admin/access-keys/recovery/revoke'); ok(r.s === 200, 'code de secours supprimé (route non masquée par « :id/revoke »)');
+  r = await call('GET', '/admin/access-keys/recovery'); ok(r.s === 200 && r.j.configured === false, 'plus aucun code de secours configuré');
   if (ml && mp) {
     r = await call('POST', '/auth/login', { login: ml, password: mp }, null); const mt = r.j && r.j.token;
     const me = (await call('GET', '/me', null, mt)).j, h = { 'X-Station-Id': String(me.stations[0].id) };
