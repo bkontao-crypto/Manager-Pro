@@ -479,7 +479,7 @@ const closeSchema = z.object({
   non_cash: z.object({
     mobile_money: z.number().min(0).default(0), card: z.number().min(0).default(0),
     credit: z.number().min(0).default(0), credit_customer_id: z.number().int().optional(),
-  }).default({}),
+  }).prefault({}),   // prefault : les montants non saisis valent 0 (zod 4)
   counted_cash: z.number().min(0),
   // Quart partagé (2 employés ou plus) : situation propre à chaque employé (espèces remises + paiements non espèces de SES pompes)
   employee_closings: z.array(z.object({ employee_id: z.number().int(), counted_cash: z.number().min(0), mobile_money: z.number().min(0).default(0), card: z.number().min(0).default(0), credit: z.number().min(0).default(0) })).default([]),

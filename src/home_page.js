@@ -84,7 +84,7 @@ admin.get('/admin/home', principal, wrap(async (req, res) => {
   const [d, p] = await Promise.all([draftDoc(), publishedDoc()]);
   res.json(view(d, p));
 }));
-admin.put('/admin/home', principal, body(z.object({ content: z.any() })), wrap(async (req, res) => {
+admin.put('/admin/home', principal, body(z.object({ content: z.any().optional() })), wrap(async (req, res) => {
   const content = clean(req.body.content), d = await draftDoc();
   await saveDraft({ ...d, content }, req.user.id);
   await audit(pool, req, 'paramètres', 'Brouillon de la page d’accueil enregistré', 'app_settings', null, null, null);
