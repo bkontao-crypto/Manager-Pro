@@ -2,7 +2,7 @@
 
 Date : 2026-12-27  
 Branche : `feat/supabase-storage-test`  
-Statut : adaptateur et migrations 137/138 sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (0 $ annoncé), sans données réelles. Bucket privé `manager-pro-storage-test` créé et vide. Migrations 060, 137 et 138 appliquées uniquement au projet test. RLS activé sur `public.stored_files`, privilèges directs anon/authenticated retirés, accès postgres/service_role conservés ; aucun finding critique de sécurité après contrôle Supabase. CI PostgreSQL 17 jetable : run 52197469345 réussi ; tests hors ligne, migrations 137/138 et vérification RLS passés. Le test HTTP Storage a été ignoré, car le secret GitHub de test n'est pas configuré. Aucun changement de production.
+Statut : adaptateur et migrations 137/138 sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (0 $ annoncé), sans données réelles. Bucket privé `manager-pro-storage-test` créé et vide. Migrations 060, 137 et 138 appliquées uniquement au projet test. RLS activé sur `public.stored_files`, privilèges directs anon/authenticated retirés, accès postgres/service_role conservés ; aucun finding critique de sécurité après contrôle Supabase. CI PostgreSQL 17 jetable : run 52197657419 réussi ; tests hors ligne, migrations 137/138 et vérification RLS passés. Le test HTTP Storage a été ignoré, car le secret GitHub de test n'est pas configuré. Aucun changement de production.
 
 ## Périmètre
 
@@ -84,3 +84,12 @@ La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-2
 - Aucun binaire ancien supprimé prématurément.
 - Sauvegarde/restauration des objets vérifiée.
 - Résultats et limites consignés dans le changelog.
+
+
+## Vérification finale 2026-12-28
+
+- Run GitHub Actions `52197657419` : succès, étapes PostgreSQL 17, tests statiques/unitaires, migrations 137 et 138, tests RLS toutes réussies.
+- L'étape HTTP Storage est configurée mais ignorée dans ce run : le secret `SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY` n'existe pas encore dans GitHub Actions.
+- Base de test : `stored_files` = 0 ligne ; bucket `manager-pro-storage-test` = 0 objet ; `public=false`.
+- Registre Supabase des migrations de test : 060 de base, 137 Storage, 138 RLS présents.
+- Pour débloquer le test HTTP : GitHub > Settings > Secrets and variables > Actions > New repository secret, nom exact `SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY`. Récupérer la clé du projet de test uniquement ; ne pas la coller dans une conversation ni dans le dépôt.
