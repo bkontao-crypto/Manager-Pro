@@ -82,6 +82,7 @@ pool.query = async (sql, params) => {
   if (/^SELECT id, user_id FROM employees WHERE id = ANY/.test(q)) return { rows: DB.team.map(t => ({ id: t.id, user_id: t.user_id })) };
   if (/^SELECT name FROM stations/.test(q)) return { rows: [{ name: 'Station Test' }] };
   if (/^SELECT pr.id AS product_id/.test(q)) return { rows: [] };
+  if (/^SELECT cu\.name AS customer/.test(q)) return { rows: [] };   // dettes du quart : aucune dans ce scénario
   if (/^SELECT sa.kind, sa.description, sa.amount, sa.employee_id/.test(q)) return { rows: [] };
   if (/FROM expenses WHERE shift_id = \$1 AND deleted_at IS NULL AND method = 'especes' AND employee_id IS NOT NULL/.test(q)) return { rows: [] };
   if (/FROM expenses WHERE shift_id = \$1 AND deleted_at IS NULL AND method = 'especes' AND employee_id IS NULL/.test(q)) return { rows: [{ t: 0 }] };

@@ -43,6 +43,7 @@ const schema = z.object({
   loyalty: z.object({ phone: z.string().max(30).optional().nullable(), plate: z.string().max(20).optional().nullable(), name: z.string().trim().max(120).optional().nullable() }).optional(), // fidélité : téléphone / plaque du client (facultatif)
   customer_id: z.number().int().optional(), employee_id: z.number().int().optional(), confirm: z.boolean().default(false),
   client_ref: z.string().trim().min(1).max(128).optional().nullable(),
+  payment_due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),   // délai de paiement promis (vente à crédit)
   // Vente saisie hors ligne (CORR-043) : heure réelle sur l'appareil, contrôlée par resolveOfflineSale.
   offline_at: z.string().datetime({ offset: true }).optional(),
   // Carte flotte (CORR-040) : plafonds et restrictions contrôlés dans la transaction ; vente facturée au titulaire de la carte (crédit).
@@ -203,6 +204,7 @@ r.post('/sales/fuel', need('sale.create'), body(schema), wrap(async (req, res) =
         detail: scanRow.delegated_by_user_id ? { vente_au_nom_de_employe_id: scanRow.employee_id, enregistree_par_user_id: scanRow.delegated_by_user_id } : null });
     }
     await c.query('INSERT INTO sale_details(sale_id, product_id, quantity, unit_price, unit_cost, amount, counter_id, index_old, index_new) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [sale.id, k.product_id, liters, price, k.buy_price, amount, b.counter_id, io, inw]);
+    await require('./debt_due').saveDueDate(c, req.sid, sale.id, b.payment_due_date, pays.some(p => p.method === 'credit'));
     for (const p of pays) {
       const pm = await payMethod(c, req.sid, p.method);
       if (pm.kind === 'credit') {
