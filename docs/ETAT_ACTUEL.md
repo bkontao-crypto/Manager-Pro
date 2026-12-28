@@ -12,6 +12,8 @@ Voir `Dossier CHANGELOG/CORRECTIONS_COHERENCE_2026-12-28.md`. Branche `fix/audit
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-28 (installation) : `npm run setup` ne crée plus de station (`Dossier CHANGELOG/SETUP_SANS_STATION_2026-12-28.md`). Station orpheline de la base en ligne : à traiter avec le propriétaire.
+
 > Ajout 2026-12-28 (anglais) : traduction des écrans à l'affichage (`Dossier CHANGELOG/TRADUCTION_ANGLAISE_ECRANS_2026-12-28.md`). Branche `feat/traduction-anglaise`, non fusionnée. **Prochaine tâche** : essai des écrans connectés en anglais par le propriétaire, puis fusion.
 
 > Ajout 2026-12-28 (saisie téléphone) : `Dossier CHANGELOG/SAISIE_TELEPHONE_2026-12-28.md`. Fusionné (PR #92, 37b8903), déployé le 2026-12-28. **Reste** : essai sur téléphone.

@@ -91,7 +91,7 @@ Les tests d’intégration nécessitant PostgreSQL ne sont **pas déclarés vert
 ```bash
 createdb station_manager_test
 DATABASE_URL=postgres://.../station_manager_test npm run migrate
-DATABASE_URL=postgres://.../station_manager_test npm run setup -- admin MotDePasse123 "Station test"
+DATABASE_URL=postgres://.../station_manager_test npm run setup -- admin MotDePasse123
 
 npm test
 npm run test:security
