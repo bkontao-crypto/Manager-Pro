@@ -63,3 +63,16 @@ jobs:
           PGPASSWORD: managerpro_test_only
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-rls-setup.sql -f migrations/138_stored_files_rls.sql -f test/supabase-storage-rls-integration.sql
+
+      - name: Tester les échanges réels avec le bucket Supabase de test
+        env:
+          SUPABASE_STORAGE_TESTS: '1'
+          SUPABASE_STORAGE_TEST_URL: https://txherrsevhplpveskyhp.supabase.co
+          SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY }}
+          SUPABASE_STORAGE_TEST_BUCKET: manager-pro-storage-test
+        run: |
+          if [ -z "$SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::Test HTTP Storage ignoré : le secret SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY n'est pas configuré."
+          else
+            npm run test:supabase-storage-integration
+          fi
