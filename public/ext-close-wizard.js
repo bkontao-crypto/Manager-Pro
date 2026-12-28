@@ -88,11 +88,12 @@
     var cu = W.cu, team = cu.team || [], multi = team.length >= 2, steps = [];
     var taken = new Set(team.flatMap(function (t) { return t.pump_ids || []; }));
     var free = taken.size || multi ? [...new Set((cu.counters || []).filter(function (c) { return !taken.has(c.pump_id) && !idlePump(cu, c.pump_id); }).map(function (c) { return c.pump_id; }))] : [];
-    var sold = W.extra.unassigned || [], split = !multi && (free.length > 0 || sold.length > 0);
+    var sold = W.extra.unassigned || [];
+    var split = team.length === 1 || (!multi && (free.length > 0 || sold.length > 0));   // remise de l'employé séparée du reste de la caisse
     var floats = team.reduce(function (a, t) { return a + (Number(t.opening_float) || 0); }, 0), rest = fl((Number(cu.opening_cash) || 0) - floats);
     var others = function (nonCash) {
       var list = sold.map(function (x) { return line(h(x.pump) + '<small>vendu par ' + h(x.seller) + '</small>', x.sales + ' vente(s)'); }).join('');
-      return { id: 'caisse', title: 'Gérant et autres espèces', guide: 'Comptez l’argent qui n’appartient à aucune remise d’employé.', html: card('<div class="cwz-muted">Espèces en caisse hors remises des employés : ventes des pompes non attribuées, fonds de caisse non distribué, dette client réglée.' + (!split && rest > 0 ? ' Fonds de caisse à l’ouverture : ' + f(rest) + '.' : '') + '</div>'
+      return { id: 'caisse', title: 'Gérant et autres espèces', guide: 'Comptez l’argent qui n’appartient à aucune remise d’employé.', html: card('<div class="cwz-muted">Espèces en caisse hors remises des employés : ventes des pompes non attribuées, fonds de caisse non distribué, dette client réglée.' + (rest > 0 ? ' Fonds de caisse à l’ouverture : ' + f(rest) + '.' : '') + '</div>'
         + (free.length ? '<div class="cwz-h">Non attribué à un employé : ' + h(pumpNames(free)) + '</div>' : '') + list + grid(field('cw_autre', 'Espèces en caisse')) + '<input id="cp" type="hidden">')
         + (nonCash && free.length ? card('<div class="cwz-h">Autres paiements de ces pompes (non encore saisis)</div>' + grid(field('pm', 'Mobile money') + field('pc', 'Carte')) + extraCredit(field('pk', 'À crédit') + clientSelect())) : '') + (nonCash && !free.length ? card(extraCredit(clientSelect())) : '') };
     };
@@ -160,6 +161,7 @@
       var id = step.emp ? 'ec' + step.emp.id : (el('cw_solo') ? 'cw_solo' : 'cp');
       if (val(id) === '') return 'Saisissez les espèces remises (0 si rien).';
     }
+    if (step.id === 'caisse' && (W.cu.team || []).length === 1 && val('cw_autre') === '') return 'Saisissez l’argent resté en caisse, hors remise (0 si rien).';
     if (step.id === 'pompes') {
       var bad = (W.cu.counters || []).find(function (c, i) { return !idlePump(W.cu, c.pump_id) && (val('c' + i) === '' || num('c' + i) < c.index_start); });
       if (bad) return 'Index final manquant ou trop bas : ' + bad.pump + ' compteur ' + bad.counter_number + '.';

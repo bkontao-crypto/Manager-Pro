@@ -687,7 +687,7 @@ async function vClot() {
   return `<div class="card"><b>CLÔTURE DU QUART N° ${cu.number}</b><p>Début ${dt(cu.opened_at)}. Les calculs sont faits par le serveur.</p></div><h3>A. Compteurs</h3>`
     + T(['Pompe', 'Cpt', 'Produit', 'Initial', 'Final'], cu.counters.map((c, i) => idlePump(cu, c.pump_id) ? null : [esc(c.pump), c.counter_number, esc(c.product), c.index_start, `<input id="c${i}" type="number" step="any" style="width:130px" oninput="pvd()">`]).filter(Boolean))
     + (multi ? empCloseBlock(cu, cl) : `<h3>B. Carburant payé autrement qu'en espèces</h3><div class="g"><label>Mobile money<input id="pm" type="number" oninput="pvd()"></label><label>Carte<input id="pc" type="number" oninput="pvd()"></label><label>À crédit<input id="pk" type="number" oninput="pvd()"></label><label>Client (si crédit)<select id="pk_c" onchange="pvd()"><option value="">Aucun</option>${cl.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label></div>`)
-    + `<h3>C. Caisse</h3><div class="g"><label>Caisse physique comptée<input id="cp" type="number" step="any" oninput="pvd()"></label></div><h3>D. Stock physique (facultatif)</h3>`
+    + `<h3>C. Caisse</h3><div class="g">${(cu.team || []).length === 1 ? `<label>Espèces remises par ${esc(cu.team[0].name)}<input id="cw_solo" type="number" step="any" oninput="pvd()"></label>` : ''}<label>${(cu.team || []).length === 1 ? 'Total compté (remise comprise)' : 'Caisse physique comptée'}<input id="cp" type="number" step="any" oninput="pvd()"></label></div><h3>D. Stock physique (facultatif)</h3>`
     + T(['Produit', 'Stock système', 'Physique'], pr.map(p => [esc(p.name), fl(p.stock), `<input id="s${p.id}" type="number" step="any" style="width:110px" oninput="pvd()">`]))
     + (() => {
       const _now = new Date();
@@ -723,6 +723,7 @@ function cbody() {
   const g = i => parseFloat($('#' + i).value), n = i => (($('#' + i) && g(i)) || 0);
   const b = { counters: SH.counters.map((c, i) => ({ counter_id: c.counter_id, index_end: idlePump(SH, c.pump_id) ? Number(c.index_start) : g('c' + i) })).filter(x => !isNaN(x.index_end)), non_cash: { mobile_money: n('pm'), card: n('pc'), credit: n('pk') }, counted_cash: n('cp'), stock_counts: PR.map(p => ({ product_id: p.id, physical: g('s' + p.id) })).filter(x => !isNaN(x.physical)), justification: $('#jus').value, observations: $('#obs').value };
   if (SH && (SH.team || []).length >= 2) b.employee_closings = SH.team.map(t => ({ employee_id: +t.id, counted_cash: n('ec' + t.id), mobile_money: n('em' + t.id), card: n('ek' + t.id), credit: n('er' + t.id) }));
+  if (SH && (SH.team || []).length === 1 && $('#cw_solo') && $('#cw_solo').value !== '') b.employee_closings = [{ employee_id: +SH.team[0].id, counted_cash: n('cw_solo') }];
   if ($('#pk_c') && $('#pk_c').value) b.non_cash.credit_customer_id = +$('#pk_c').value;
   const cd = ($('#cl_date') || {}).value, ct = ($('#cl_time') || {}).value || '12:00';
   if (cd) {
