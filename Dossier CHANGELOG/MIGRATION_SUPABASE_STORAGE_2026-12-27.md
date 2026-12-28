@@ -1,6 +1,6 @@
 # Préparation — Supabase Storage (2026-12-27)
 
-Statut : **partiel — adaptateur sur branche de test ; tests statiques/unitaires et SQL PostgreSQL jetable réussis ; tests HTTP Storage réels et RLS à finaliser**.
+Statut au 2026-12-28 : **partiel — tests statiques/unitaires et SQL PostgreSQL jetable réussis ; RLS durci et vérifié sur projet test ; test HTTP Storage réel en attente du secret GitHub**.
 
 ## Autorisation et limites
 
@@ -13,10 +13,10 @@ Branche : `feat/supabase-storage-test`, créée depuis le commit `b1bdb56c067727
 - Dossier `Dossier CHANGELOG/`, plan technique et dossier de tests créés.
 - Adaptateur REST serveur `src/supabase_storage.js`.
 - Moteur central `src/files.js` compatible PostgreSQL historique et Supabase Storage sur activation explicite.
-- Migration additive : `migrations/137_supabase_storage.sql` (appliquée uniquement sur le projet Supabase de test isolé).
+- Migration additive : `migrations/137_supabase_storage.sql` (Storage) et `migrations/138_stored_files_rls.sql` (RLS), appliquées uniquement sur le projet Supabase de test isolé.
 - Tests statiques, unitaires, sécurité, intégration opt-in et inventaire migration.
 - Commande `npm run test:supabase-storage`.
-- Workflow GitHub Actions `.github/workflows/supabase-storage-tests.yml` limité à la branche de test, sans secrets, base de données ni déploiement.
+- Workflow GitHub Actions `.github/workflows/supabase-storage-tests.yml` limité à la branche de test, avec PostgreSQL 17 jetable et intégration HTTP Storage conditionnée par un secret GitHub non journalisé.
 
 ## Garde-fous
 
@@ -30,15 +30,15 @@ Branche : `feat/supabase-storage-test`, créée depuis le commit `b1bdb56c067727
 
 ## Numérotation
 
-Réconciliation consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. Les migrations 135 et `136_fcm_tokens.sql` sont présentes ; la migration Storage est `137_supabase_storage.sql`. Elle a été exécutée uniquement sur le projet Supabase de test isolé.
+Réconciliation consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. Les migrations 135 et `136_fcm_tokens.sql` sont présentes ; les migrations Storage/RLS sont 137 et 138. Elles ont été exécutées uniquement sur le projet Supabase de test isolé.
 
 ## Résultats
 
-Tests statiques/unitaires et SQL sur PostgreSQL 17 jetable réussis (run `52178085307`). Le contrôle final de non-régression du numéro 136 est en attente (run `52178195197`). Les tests HTTP Storage réels restent à faire.
+Tests statiques/unitaires et SQL sur PostgreSQL 17 jetable réussis (runs `52178085307` et `52178334944`). Le test SQL RLS a également été exécuté sur le projet Supabase de test et confirme l'absence de droits directs anon/authenticated. Le contrôle de sécurité Supabase ne remonte plus de finding critique. Les tests HTTP Storage réels restent à faire.
 
 ## Prochaine étape
 
-Finaliser le contrôle CI de numérotation, traiter l'alerte RLS du projet de test, puis exécuter l'intégration HTTP Storage avec une clé de test gardée secrète. Ne pas connecter cette étape à Render production.
+Terminer le workflow CI avec migration 138 ; configurer le secret GitHub `SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY` pour exécuter l'intégration HTTP upload/read/delete sur le bucket test. Ne pas connecter cette étape à Render production.
 
 
 ## Mise à jour — environnement gratuit de test (2026-12-27)
@@ -58,3 +58,14 @@ Finaliser le contrôle CI de numérotation, traiter l'alerte RLS du projet de te
 - Réconciliation de numérotation après synchronisation avec `main` : la migration `136_fcm_tokens.sql` existait déjà sur la branche. La migration Storage a donc été renumérotée en `137_supabase_storage.sql` ; le premier fichier 136 a été supprimé de la branche. La migration 137 a ensuite été appliquée avec succès au projet de test (idempotente après l'essai initial). Le test CI vérifie que `136_fcm_tokens.sql` reste présent et que le fichier Storage n'utilise plus le numéro 136.
 
 - CI PostgreSQL jetable : run `52178085307` terminé avec succès ; suite hors ligne, migration 060, migration 137 et assertions SQL de compatibilité/contraintes ont toutes réussi. Après suppression définitive du fichier Storage numéroté 136, un test complémentaire vérifiant l'absence de régression est lancé (run `52178195197`, en attente au dernier contrôle).
+
+
+## Mise à jour — RLS et tests de sécurité (2026-12-28)
+
+- Audit de `public.stored_files` : RLS était désactivé et `anon`/`authenticated` détenaient des privilèges SQL directs. Le code de Manager PRO utilise `DATABASE_URL` depuis le serveur Express et ses contrôles métier ; aucun accès direct navigateur/PostgREST à cette table n'est requis.
+- Nouvelle migration `138_stored_files_rls.sql` : active RLS et retire tous les privilèges de table à `anon` et `authenticated`. Les droits de `postgres` et `service_role` restent intacts ; RLS n'est pas forcé pour ne pas bloquer le propriétaire de la connexion serveur. Aucune policy utilisateur n'est créée pour cette table interne.
+- Migration 138 appliquée au projet Supabase de test uniquement. Contrôle SQL : RLS actif, grants directs anon/authenticated absents, postgres/service_role conservés, aucune policy ; test SQL dédié réussi.
+- `get_issues` Supabase, catégorie sécurité/critique : aucun finding ; contrôle de sécurité marqué complet.
+- CI enrichie : rôles Supabase simulés sur PostgreSQL jetable, grants ouverts avant migration 138, puis vérification de la révocation et de l'accès serveur.
+- Le test d'intégration HTTP vérifie maintenant upload, lecture, hash, suppression et impossibilité de re-télécharger l'objet supprimé. Il est conditionné par le secret GitHub `SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY` ; aucun secret n'est stocké dans Git.
+- Aucune modification de `main`, aucune migration sur la base réelle, aucun déploiement Render.
