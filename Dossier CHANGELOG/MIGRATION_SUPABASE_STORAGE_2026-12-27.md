@@ -34,7 +34,7 @@ Réconciliation consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`. 
 
 ## Résultats
 
-Tests statiques/unitaires et SQL sur PostgreSQL 17 jetable réussis (runs `52178085307`, `52178334944` et run final `52197469345`). Le run final confirme les migrations 137/138 et les tests RLS. Le test SQL RLS a également été exécuté sur le projet Supabase de test et confirme l'absence de droits directs anon/authenticated. Le contrôle de sécurité Supabase ne remonte plus de finding critique. Les tests HTTP Storage réels restent à faire.
+Tests statiques/unitaires et SQL sur PostgreSQL 17 jetable réussis (runs `52178085307`, `52178334944` et run final `52197657419`). Le run final confirme les migrations 137/138 et les tests RLS. Le test SQL RLS a également été exécuté sur le projet Supabase de test et confirme l'absence de droits directs anon/authenticated. Le contrôle de sécurité Supabase ne remonte plus de finding critique. Les tests HTTP Storage réels restent à faire.
 
 ## Prochaine étape
 
@@ -69,3 +69,5 @@ Terminer le workflow CI avec migration 138 ; configurer le secret GitHub `SUPABA
 - CI enrichie : rôles Supabase simulés sur PostgreSQL jetable, grants ouverts avant migration 138, puis vérification de la révocation et de l'accès serveur.
 - Le test d'intégration HTTP vérifie maintenant upload, lecture, hash, suppression et impossibilité de re-télécharger l'objet supprimé. Le workflow final a sauté cette étape car le secret GitHub `SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY` n'est pas configuré ; aucun secret n'est stocké dans Git. Le workflow peut être lancé manuellement après ajout du secret.
 - Aucune modification de `main`, aucune migration sur la base réelle, aucun déploiement Render.
+
+- Dernier run `52197657419` : succès complet des tests PostgreSQL 17 et RLS 138. Le test HTTP Storage a été explicitement ignoré faute de secret. Le projet test conserve 0 ligne `stored_files` et 0 objet dans le bucket privé ; le bucket est confirmé non public.
