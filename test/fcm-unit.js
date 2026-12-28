@@ -26,12 +26,13 @@ const fcm = require('../src/fcm');
   assert.strictEqual(calls.length, 0, 'aucun envoi sans compte de service');
 
   process.env.FCM_SERVICE_ACCOUNT = JSON.stringify({ client_email: 'a@p', project_id: 'p', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
-  await fcm.sendToUsers([5], { title: 'Manager PRO', body: 'Vous avez un nouveau message.' });
+  await fcm.sendToUsers([5], { title: 'Manager PRO', body: 'Vous avez un nouveau message.', url: '/?conv=42' });
   const [h, c, s] = new URLSearchParams(calls[0].data).get('assertion').split('.');
   assert(crypto.verify('RSA-SHA256', Buffer.from(h + '.' + c), publicKey, Buffer.from(s, 'base64url')), 'signature valide');
   assert.strictEqual(calls.length, 3);
   assert.strictEqual(calls[1].headers.Authorization, 'Bearer AT');
   assert.strictEqual(JSON.parse(calls[1].data).message.android.notification.channel_id, 'messages');
+  assert.strictEqual(JSON.parse(calls[1].data).message.data.conv, '42', 'conversation transmise');
   assert(sql.some(([q, p]) => q.startsWith('DELETE') && p[0] === 2), 'jeton périmé supprimé');
   assert(!sql.some(([q, p]) => q.startsWith('DELETE') && p[0] === 1));
   await fcm.sendToUsers([5], { title: 't', body: 'b' });

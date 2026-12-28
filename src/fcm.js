@@ -80,7 +80,7 @@ async function sendToUsers(userIds, payload) {
     for (const row of rows) {
       const res = await transport(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(a.project_id)}/messages:send`,
         { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
-        JSON.stringify({ message: { token: row.token, notification: { title: payload.title, body: payload.body }, android: { priority: 'HIGH', notification: { channel_id: 'messages', tag: 'smp-message' } } } }));
+        JSON.stringify({ message: { token: row.token, notification: { title: payload.title, body: payload.body }, data: { conv: new URLSearchParams(String(payload.url || '').split('?')[1]).get('conv') || '' }, android: { priority: 'HIGH', notification: { channel_id: 'messages', tag: 'smp-message' } } } }));
       if (res.status === 404) await pool.query('DELETE FROM fcm_tokens WHERE id = $1', [row.id]).catch(swallow('fcm:purge', undefined));
       else if (res.status === 200) await pool.query('UPDATE fcm_tokens SET last_ok_at = now() WHERE id = $1', [row.id]).catch(swallow('fcm:ok', undefined));
     }
