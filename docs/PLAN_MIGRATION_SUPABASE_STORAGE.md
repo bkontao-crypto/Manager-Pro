@@ -2,7 +2,7 @@
 
 Date : 2026-12-27  
 Branche : `feat/supabase-storage-test`  
-Statut : adaptateur central et migration SQL préparés sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (coût annoncé : 0 $), schéma de base minimale puis migration 137 appliqués et vérifiés sur ce projet uniquement. Bucket privé `manager-pro-storage-test` créé et vérifié. CI PostgreSQL 17 jetable ajoutée ; run 52178085307 réussi ; contrôle complémentaire du test de numérotation en attente dans le run 52178334944 (attente incorrecte corrigée après échec du run précédent). Alerte critique à traiter avant usage applicatif : RLS désactivé sur `public.stored_files` dans le projet test. Aucun changement de production.
+Statut : adaptateur et migrations 137/138 sur la branche de test. Projet Supabase Free séparé `Manager_Pro_Storage_Test` créé (0 $ annoncé), sans données réelles. Bucket privé `manager-pro-storage-test` créé et vide. Migrations 060, 137 et 138 appliquées uniquement au projet test. RLS activé sur `public.stored_files`, privilèges directs anon/authenticated retirés, accès postgres/service_role conservés ; aucun finding critique de sécurité après contrôle Supabase. CI PostgreSQL 17 jetable : run 52178334944 réussi pour les tests hors ligne et migration 137 ; workflow désormais étendu à RLS 138 et à un test HTTP Storage facultatif. Le test HTTP attend le secret GitHub de test. Aucun changement de production.
 
 ## Périmètre
 
@@ -61,8 +61,8 @@ La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-2
 
 1. Inventorier les fichiers sur le disque Render (`UPLOAD_DIR`), les fichiers générés et les sauvegardes. Cette information n'est pas disponible via le dépôt seul.
 2. [x] Tester la migration 137 sur une base Supabase Free dédiée sans données réelles ; exécution confirmée.
-3. [x] Créer un bucket privé `manager-pro-storage-test` ; privé confirmé. [ ] Exécuter les tests HTTP Storage réels avec une clé de service de test, non exposée au dépôt.
-5. Valider compatibilité, permissions et isolation avant toute bascule.
+3. [x] Créer un bucket privé `manager-pro-storage-test` ; privé confirmé. [x] Activer RLS et retirer les grants anon/authenticated sur `stored_files` via migration 138 ; vérification SQL réussie. [ ] Exécuter les tests HTTP Storage réels avec le secret GitHub `SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY`, jamais exposé au dépôt.
+5. Valider compatibilité, permissions et isolation avant toute bascule. La table `stored_files` reste réservée au serveur Express ; aucune policy PostgREST utilisateur n'est prévue.
 6. Migrer séparément messagerie, achats, justificatifs, rapports, RH/fiscal, signatures et sauvegardes.
 7. Construire et tester une sauvegarde/restauration incluant les objets Storage.
 8. Préparer un plan de retour arrière.
