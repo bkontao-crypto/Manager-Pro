@@ -104,7 +104,9 @@ t('Chargement long : le squelette affiche, après 6 s, un message et un bouton R
 t('Démarrage : lectures indépendantes lancées en parallèle (licence, apparence, thèmes, mouvement) puis consommées une fois', () => {
   const a = R('public/app.js');
   assert.ok(/window\.__pre\[p\]\) \{ const pr = window\.__pre\[p\]; delete window\.__pre\[p\]; return pr; \}/.test(a));
-  assert.ok(/prefetchBoot\(\['\/me\/license\/status-message', '\/appearance', '\/me\/preferences\/theme', '\/me\/preferences\/nav-colors', '\/me\/preferences\/motion'\]\)/.test(a));
+  assert.ok(/prefetchBoot\(\['\/me\/license\/status-message', '\/appearance'\]\)/.test(a));
+  // Les trois préférences personnelles viennent d'un seul appel groupé.
+  assert.ok(/api\('GET', '\/me\/preferences'\)/.test(a) && ['theme', 'nav-colors', 'motion'].every(k => a.includes("window.__pre['/me/preferences/" + k + "']")));
   assert.ok(a.indexOf('prefetchBoot([') < a.indexOf('showExpiredSubscriptionScreen()'), 'lancées avant la vérification de licence');
 });
 t('Fenêtre « Actualisation en cours » supprimée (demande du propriétaire)', () => {

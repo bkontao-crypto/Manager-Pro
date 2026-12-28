@@ -3,6 +3,9 @@
 Mis à jour le 2026-11-24. Fusionne l'ancien état actuel et le suivi d'exécution. Référence technique : `docs/REFERENCE.md`.
 Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 les complète jusqu'au 2026-11-24.
 
+## 2026-12-28 — Vérification de cohérence et corrections
+Voir `Dossier CHANGELOG/CORRECTIONS_COHERENCE_2026-12-28.md`. Branche `fix/audit-coherence`, mise en ligne en attente d'accord. Restant : bibliothèques à mettre à jour.
+
 ## 0. Dernier commit vérifié
 - `origin/main` : `0364208` (2026-11-24), vérifié par `git fetch` le 2026-11-24 ; la suite de tests ci-dessous a été rejouée sur ce commit. Branches distantes : seule `main` (`git branch -r`).
 - 49 commits depuis l'ancien repère `57cf79d` ; liste et conséquences : section 9.

@@ -24,11 +24,19 @@ const env = { ...process.env, PORT, MAIL_MODE: 'json', CLIENT_DELETE_ENABLED: '1
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const run = (file) => new Promise(res => { console.log('\n=== ' + file + ' ==='); const p = spawn('node', [file, login, pass], { env, stdio: 'inherit' }); p.on('close', c => res(c)); });
 (async () => {
-  const srv = spawn('node', ['src/server.js'], { env, stdio: ['ignore', 'ignore', 'inherit'] });
-  let up = false; for (let i = 0; i < 40 && !up; i++) { await sleep(300); up = await fetch(env.API + '/health').then(r => r.ok).catch(() => false); }
-  if (!up) { console.error('Le serveur de test ne démarre pas (DATABASE_URL, JWT_SECRET ?)'); srv.kill(); process.exit(1); }
-  const res = {}; for (const f of ['test/smoke.js', 'test/hr-finance.js', 'test/hr-payroll-security.js', 'test/hr-v2.js', 'test/contracts.js', 'test/licenses.js', 'test/superadmin.js', 'test/security.js', 'test/ui.js', 'test/client-permanent-delete.js', 'test/shift-cancel.js', 'test/station-refs.js', 'test/gaps-space.js']) res[f] = await run(f);
-  srv.kill();
+  // Un serveur neuf par fichier : les limites de tentatives de connexion sont en mémoire et, partagées entre tous les tests,
+  // provoquaient de faux échecs (429) sur les derniers.
+  const start = async () => {
+    const srv = spawn('node', ['src/server.js'], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+    for (let i = 0; i < 40; i++) { await sleep(300); if (await fetch(env.API + '/health').then(r => r.ok).catch(() => false)) return srv; }
+    console.error('Le serveur de test ne démarre pas (DATABASE_URL, JWT_SECRET ?)'); srv.kill(); process.exit(1);
+  };
+  const res = {};
+  for (const f of ['test/smoke.js', 'test/hr-finance.js', 'test/hr-payroll-security.js', 'test/hr-v2.js', 'test/contracts.js', 'test/licenses.js', 'test/superadmin.js', 'test/security.js', 'test/ui.js', 'test/client-permanent-delete.js', 'test/shift-cancel.js', 'test/station-refs.js', 'test/gaps-space.js']) {
+    const srv = await start();
+    res[f] = await run(f);
+    const closed = new Promise(r => srv.once('close', r)); srv.kill(); await closed;
+  }
   console.log('\n=== Résultat ===\n' + Object.entries(res).map(([f, c]) => `${c === 0 ? '✔' : '✖'} ${f}`).join('\n'));
   process.exit(Object.values(res).every(c => c === 0) ? 0 : 1);
 })();

@@ -16,7 +16,7 @@ const ok = (name, fn) => { fn(); n++; console.log('✔', name); };
 ok('règles partagées : gestionnaire, notifications sensibles exportées', () => {
   assert.ok(/const MANAGER_PERMS = \['report\.view', 'finance\.view', 'cash\.manage'\]/.test(core), 'MANAGER_PERMS absent');
   assert.ok(/SENSITIVE_NOTIF_KINDS = \['ecart_caisse', 'paie', 'rh', 'contrat'\]/.test(core), 'liste sensible absente');
-  assert.ok(/module\.exports = \{ hasManagerView, isSensitiveNotif, canSeeSensitiveNotif,/.test(core), 'export absent');
+  assert.ok(['hasManagerView', 'isSensitiveNotif', 'canSeeSensitiveNotif'].every(n => new RegExp('module\\.exports = \\{[^}]*\\b' + n + '\\b').test(core)), 'export absent');
 });
 
 ok('A-01 : GET /sales limité aux gestionnaires, vendeur limité à ses ventes', () => {

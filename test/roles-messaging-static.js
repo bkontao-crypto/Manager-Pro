@@ -8,7 +8,7 @@ ok('le Super Admin peut utiliser la messagerie (route autorisée côté serveur)
 ok('la messagerie est visible des comptes clients ET du Super Admin (vue partagée)', () => { assert(/SHARED_VIEWS = new Set\(\['msg'\]\)/.test(app)); assert(/GLOBAL_ONLY_VIEWS\.has\(k\) && !SHARED_VIEWS\.has\(k\)/.test(app)); });
 ok('les écrans Super Admin restent interdits aux comptes clients', () => assert(/SUPERADMIN_VIEWS = new Set\(\[[^\]]*'roles'/.test(app)));
 ok('rôle SUPERADMIN distinct de ADMIN (migration) et affecté aux comptes de plateforme', () => { assert(/'SUPERADMIN'/.test(mig)); assert(/is_global = TRUE/.test(mig)); });
-ok('le Super Admin garde au minimum les permissions ADMIN', () => assert(/\$2::boolean AND r\.code = 'ADMIN'/.test(core)));
+ok('le Super Admin garde au minimum les permissions ADMIN', () => assert(/u\.is_global AND r2?\.code = 'ADMIN'/.test(core)));
 ok('anti-élévation : attribution de rôle contrôlée (création et changement de rôle)', () => { assert((auth.match(/assertAssignableRole/g) || []).length >= 2); });
 ok('rôles personnalisés : création, permissions, libellé, suppression limités au client propriétaire', () => { assert(/client_id/.test(admin) && /assertDelegable/.test(admin) && /r\.delete\('\/admin\/roles\/:code'/.test(admin)); });
 ok('profil client : les factures du module Facturation (customer_id) sont renvoyées avec leur état', () => { assert(/FROM invoices i WHERE i\.station_id=\$1 AND i\.customer_id=\$2/.test(cat)); assert(/invoice_payments/.test(cat)); });
