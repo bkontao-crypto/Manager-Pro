@@ -5,7 +5,7 @@ const assert = require('assert');
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
 
 let icons;
-new Function('NAV_ICONS', read('ext-nav-icons.js'))(icons = {});
+new Function('NAV_ICONS', 'window', read('ext-nav-icons.js'))(icons = {}, {});
 const keys = [...read('ext-shell.js').matchAll(/keys: \[([^\]]*)\]/g)]
   .flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1]));
 assert(keys.length > 80, 'arbre du menu non lu');

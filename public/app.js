@@ -1120,11 +1120,11 @@ async function go(k, a) {
   const bn = $('#bottom-nav');
   if (bn) {
     bn.innerHTML = (ME?.is_global ? ['admin', 'clients', 'pfin'] : BOTTOM_KEYS).filter(x => canView(x)).map(x =>
-      `<a class="${x == on ? 'on' : ''}" onclick="go('${x}')"><span class="ico">${NAV_ICONS[x] || '•'}</span>${esc(navLabel(x).split(' ')[0])}</a>`
+      `<a class="${x == on ? 'on' : ''}" onclick="go('${x}')"><span class="ico">${window.bottomIco ? window.bottomIco(x) : (NAV_ICONS[x] || '•')}</span>${esc(navLabel(x).split(' ')[0])}</a>`
     ).join('');
     // Accueil pompiste sur téléphone : l'onglet « Accueil » ramène à l'écran d'accueil (maquette du 2026-12-05).
     if (window.isPompisteMobile && window.isPompisteMobile() && typeof VM.pompiste === 'function')
-      bn.innerHTML = `<a class="${on == 'pompiste' ? 'on' : ''}" onclick="go('pompiste')"><span class="ico">🏠</span>Accueil</a>` + bn.innerHTML;
+      bn.innerHTML = `<a class="${on == 'pompiste' ? 'on' : ''}" onclick="go('pompiste')"><span class="ico">${window.bottomIco ? window.bottomIco('pompiste') : '🏠'}</span>Accueil</a>` + bn.innerHTML;
   }
   $('#ttl').textContent = (V[k] ? navLabel(k) : (TITLES[k] || 'Rapport de quart'));
   $('#pg').innerHTML = skeleton();

@@ -732,6 +732,7 @@ nav::-webkit-scrollbar-thumb:hover {
   max-width: 80px;
 }
 #bottom-nav a .ico { font-size: 18px; line-height: 1; }
+#bottom-nav .bn-svg { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #bottom-nav a.on {
   color: var(--p);
   font-weight: 600;
