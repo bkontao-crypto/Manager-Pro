@@ -167,6 +167,35 @@ window.pickImage = function pickImage(ent, id) {
 }
 
 /* ---------- Quart : ouverture avec affectation des employés aux pompes ---------- */
+// Choix de caisse masqué s'il n'y en a qu'une ; montant repris du solde. Qui ne voit pas le solde saisit le montant compté.
+function setupOpeningCash(rg, today) {
+  const el = id => document.getElementById(id), box = id => el(id) && el(id).closest('label');
+  const reg = el('f_reg'), ci = el('f_ci'), motif = el('f_motif'), odate = el('f_odate');
+  if (!reg || !ci || !motif || !box('f_ci')) return;
+  const show = (node, on) => { node.style.display = on ? '' : 'none'; };
+  const balance = () => { const r = rg.find(x => String(x.id) === reg.value); return r && r.balance != null && Number(r.balance) >= 0 ? Number(r.balance) : null; };
+  if (rg.length < 2) show(box('f_reg'), false);
+  const note = document.createElement('div'); note.id = 'oq-cash';
+  note.innerHTML = '<p class="muted" style="margin:0 0 6px"></p><button type="button" class="b2">Le montant compté est différent</button>';
+  box('f_ci').before(note);
+  let edit = false;
+  window.oqCash = () => {
+    const bal = balance(), floats = ci.readOnly, manual = edit || bal === null;
+    note.firstChild.textContent = floats ? 'Caisse initiale : ' + ci.value + ' ' + CUR + ' (total confié aux employés)'
+      : bal === null ? '' : 'Caisse initiale : ' + bal + ' ' + CUR + ' (solde de la caisse)';
+    const btn = note.querySelector('button');
+    show(btn, !floats && bal !== null);
+    btn.textContent = edit ? 'Reprendre le solde de la caisse' : 'Le montant compté est différent';
+    show(box('f_ci'), !floats && manual);
+    show(box('f_motif'), !floats && edit);
+  };
+  const reset = () => { const bal = balance(), v = bal === null ? '' : String(bal); if (ci.readOnly) ci.dataset.before = v; else ci.value = v; motif.value = ''; };
+  note.querySelector('button').onclick = () => { edit = !edit; if (!edit) reset(); window.oqCash(); if (edit) ci.focus(); };
+  reg.addEventListener('change', () => { edit = false; reset(); window.oqCash(); });
+  // Quart d'un jour passé : le solde actuel n'est pas le montant d'alors.
+  if (odate) odate.addEventListener('change', () => { if (odate.value && odate.value < today && !edit) { edit = true; window.oqCash(); } });
+  window.oqCash();
+}
 async function openQ() {
   const [pm, rg, em] = await Promise.all([G('/pumps'), G('/cash/registers'), G('/employees').catch(() => [])]), cs = pm.filter(p => p.status == 'active').flatMap(p => p.counters.map(c => ({ ...c, pn: p.name }))), act = em.filter(e => e.status == 'actif');
   const pumpOpts = [['', 'Aucune pompe'], ...pm.filter(p => p.status == 'active').map(p => [p.id, p.name])];
@@ -198,6 +227,7 @@ async function openQ() {
     const total = rows().reduce((a, r) => a + (r.querySelector('.pt-emp').value ? (parseFloat(r.querySelector('.pt-float').value) || 0) : 0), 0);
     if (total > 0) { if (!ci.readOnly) ci.dataset.before = ci.value; ci.value = Math.round(total * 100) / 100; ci.readOnly = true; }
     else if (ci.readOnly) { ci.value = ci.dataset.before || ''; ci.readOnly = false; }
+    if (window.oqCash) window.oqCash();
   };
   window.ptEmpChanged = sel => {
     const e = act.find(x => String(x.id) === sel.value), role = sel.closest('.pt-row').querySelector('.pt-role');
@@ -225,7 +255,7 @@ async function openQ() {
   const _now = new Date(), _pad = n => String(n).padStart(2, '0');
   const _today = _now.getFullYear() + '-' + _pad(_now.getMonth() + 1) + '-' + _pad(_now.getDate());
   const _hhmm = _pad(_now.getHours()) + ':' + _pad(_now.getMinutes());
-  form('Ouverture de quart', [['kind', 'Quart', 's', ['Matin', 'Après-midi', 'Nuit', 'Personnalisé']], ['odate', 'Date d’ouverture', 'date'], ['otime', 'Heure d’ouverture', 'time'], ['reg', 'Caisse', 's', rg.map(x => [x.id, x.name + (x.balance != null ? ' (' + fl(x.balance) + ')' : '')])], ['ci', 'Caisse initiale (' + CUR + ')', 'number'],
+  form('Ouverture de quart', [['kind', 'Quart', 's', ['Matin', 'Après-midi', 'Nuit', 'Personnalisé']], ['odate', 'Date d’ouverture', 'date'], ['otime', 'Heure d’ouverture', 'time'], ['reg', 'Caisse', 's', rg.map(x => [x.id, x.name + (x.balance != null ? ' (' + fl(x.balance) + ')' : '')])], ['ci', 'Montant compté (' + CUR + ')', 'number'], ['motif', 'Motif de la différence', 'text'],
     ...cs.map((c, i) => ['i' + i, `${c.pn}, compteur ${c.counter_number} (${c.product}) : index initial`, 'number'])],
     { odate: _today, otime: _hhmm, ci: rg[0]?.balance, ...Object.fromEntries(cs.map((c, i) => ['i' + i, c.current_index])) },
     async d => {
@@ -256,7 +286,7 @@ async function openQ() {
       }
       const doOpen = async () => {
         try {
-          await Po('/shifts/open', { kind: d.kind, cash_register_id: +d.reg, opening_cash: +d.ci, employee_ids: chosen.map(x => +x.id), employee_floats: chosen.filter(x => x.float > 0).map(x => ({ employee_id: +x.id, amount: x.float })), employee_roles, pump_assignments, counters: cs.map((c, i) => ({ counter_id: c.id, index_start: +d['i' + i] })), shift_date: d.odate, opened_at: new Date(openedMs).toISOString() });
+          await Po('/shifts/open', { kind: d.kind, cash_register_id: +d.reg, opening_cash: +d.ci, opening_reason: d.motif || '', employee_ids: chosen.map(x => +x.id), employee_floats: chosen.filter(x => x.float > 0).map(x => ({ employee_id: +x.id, amount: x.float })), employee_roles, pump_assignments, counters: cs.map((c, i) => ({ counter_id: c.id, index_start: +d['i' + i] })), shift_date: d.odate, opened_at: new Date(openedMs).toISOString() });
           closeM(); go('quart');
         } catch (e) { toast(errMsg(e)); }
       };
@@ -266,6 +296,8 @@ async function openQ() {
   // Textes d'aide sous les champs ambigus
   [['f_ci', 'Montant en caisse au démarrage du quart (compté avec le caissier précédent).'], ['f_reg', 'Caisse où seront enregistrées les espèces de ce quart.'], ['f_otime', 'Heure réelle : modifiez-la seulement pour un quart saisi après coup.']].forEach(([id, t]) => { const el = document.getElementById(id); if (el && el.closest('label') && !el.closest('label').querySelector('.oq-help')) el.closest('label').insertAdjacentHTML('beforeend', '<small class="oq-help" style="display:block;color:var(--m);font-size:11.5px;margin-top:3px;font-weight:400">' + t + '</small>'); });
   cs.forEach((c, i) => { const el = document.getElementById('f_i' + i); if (el && el.closest('label') && !el.closest('label').querySelector('.oq-help')) el.closest('label').insertAdjacentHTML('beforeend', '<small class="oq-help" style="display:block;color:var(--m);font-size:11.5px;margin-top:3px;font-weight:400">Repris du dernier index de clôture ; non modifiable.</small>'); });
+  // Caisse initiale : reprise du solde de la caisse ; la saisie n'apparaît que si le montant compté est différent.
+  setupOpeningCash(rg, _today);
   // Index initial : repris du dernier index connu, non modifiable (seul l'index final / nouveau est saisi)
   cs.forEach((c, i) => { const el = document.getElementById('f_i' + i); if (el && c.current_index != null) { el.readOnly = true; el.style.background = 'var(--bg,#f1f1f1)'; el.style.cursor = 'not-allowed'; el.title = 'Index initial : repris automatiquement, non modifiable'; } });
   // Modale élargie + champ date borné à aujourd’hui + aide de placement chronologique

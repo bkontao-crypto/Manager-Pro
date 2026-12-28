@@ -47,6 +47,8 @@ const openSchema = z.object({
   kind: z.string().min(1),
   cash_register_id: z.number().int(),
   opening_cash: z.number().min(0),
+  // Motif quand le montant compté diffère du solde de la caisse (décision 2026-12-28).
+  opening_reason: z.string().trim().max(300).default(''),
   employee_ids: z.array(z.number().int()).default([]),
   // Fonds de départ remis à chaque employé (facultatif) : leur somme devient la caisse initiale du quart.
   employee_floats: z.array(z.object({ employee_id: z.number().int(), amount: z.number().min(0) })).default([]),
@@ -177,7 +179,10 @@ r.post('/open', need('shift.open'), body(openSchema), wrap(async (req, res) => {
     // recalé sur une caisse initiale passée ; l'écart éventuel est constaté à la clôture (caisse théorique du quart).
     // Avec des fonds par employé, ils sont pris dans la caisse globale : le reste (caisse du gérant) n'est pas effacé.
     const diff = floatTotal > 0 ? (inserted ? 0 : Math.max(fl(floatTotal - reg.balance), 0)) : inserted ? 0 : fl(b.opening_cash - reg.balance);
-    if (diff) await cashMove(c, { reg: reg.id, shift: s.id, kind: 'ouverture', amount: diff, label: 'Ajustement de la caisse initiale', by: req.user.id });
+    // Sans fonds par employé, un montant différent du solde doit être expliqué par qui voit ce solde.
+    if (diff && !(floatTotal > 0) && hasManagerView(req) && !b.opening_reason)
+      throw new HttpError(400, 'Le montant compté diffère du solde de la caisse : indiquez le motif.');
+    if (diff) await cashMove(c, { reg: reg.id, shift: s.id, kind: 'ouverture', amount: diff, label: 'Ajustement de la caisse initiale' + (b.opening_reason ? ' : ' + b.opening_reason : ''), by: req.user.id });
 
     // Tous les compteurs des pompes actives doivent être relevés
     const { rows: all } = await c.query(
@@ -586,7 +591,8 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       }
 
       // A'. Rattachement par employé : chacun n'est responsable que de SES pompes (attribuées à l'ouverture), SES ventes saisies,
-      // SES espèces remises. Un employé seul sur le quart est responsable de tout (comportement historique).
+      // SES espèces remises, qu'il soit seul ou en équipe (décision 2026-12-28) : l'argent de la caisse hors de sa remise ne lui est
+      // pas imputé. Un employé seul sans pompe attribuée reste responsable de tout le carburant et des écarts de stock.
       const { rows: teamRows } = await c.query(
         `SELECT se.employee_id AS id, TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')) AS name, se.opening_float
            FROM shift_employees se JOIN employees e ON e.id = se.employee_id WHERE se.shift_id = $1 ORDER BY se.employee_id`, [s.id]);
@@ -623,18 +629,32 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       const team = teamRows.map(t => ({ id: Number(t.id), name: t.name || ('Employé ' + t.id), float: Number(t.opening_float) || 0 }));
       const multi = team.length >= 2, soleId = team.length === 1 ? team[0].id : null;
       const nameById = id => (team.find(t => t.id === Number(id)) || {}).name || ('Employé ' + id);
+      const personal = team.length >= 1;   // écart de caisse jugé sur la remise de chacun
       const soldQty = new Map();
       for (const r of qtyEmp) { const pid = Number(r.product_id); if (!soldQty.has(pid)) soldQty.set(pid, new Map()); soldQty.get(pid).set(Number(r.employee_id), Number(r.q)); }
       let empCl, fuelEmp, ownersMap;
       try {
         ownersMap = attr.buildPumpOwners(ownRows);
         fuelEmp = attr.fuelByEmployee(counters, ownersMap, soleId);
+        // Employé seul : les paiements non espèces sont saisis globalement. Sa part est limitée à son carburant non déclaré
+        // quand des pompes sans responsable existent ; le reste appartient à ces pompes.
+        let soleInputs = [];
+        if (soleId != null) {
+          const own = b.employee_closings.find(x => x.employee_id === soleId);
+          if (own) {
+            const unowned = fuelEmp.get(null);
+            const declaredSole = Number((decEmp.find(x => Number(x.employee_id) === soleId) || {}).t || 0);
+            let left = unowned && unowned.amount > 0 ? Math.max(fl((fuelEmp.get(soleId)?.amount || 0) - declaredSole), 0) : Infinity;
+            const share = v => { const x = Math.min(v || 0, left); left -= x; return fl(x); };
+            soleInputs = [{ employee_id: soleId, counted_cash: own.counted_cash, mobile_money: share(b.non_cash.mobile_money), card: share(b.non_cash.card), credit: share(b.non_cash.credit) }];
+          }
+        }
         empCl = attr.computeEmployeeClosings({
           team, fuelByEmp: fuelEmp,
           declaredFuelByEmp: new Map(decEmp.map(x => [Number(x.employee_id), Number(x.t)])),
           cashDeclaredByEmp: new Map(cashEmp.map(x => [Number(x.employee_id), Number(x.t)])),
           expensesByEmp: new Map(expEmp.map(x => [Number(x.employee_id), Number(x.t)])),
-          inputs: multi ? b.employee_closings : [], requireInputs: multi && !req.query.preview });
+          inputs: multi ? b.employee_closings : soleInputs, requireInputs: personal && !req.query.preview });
       } catch (e) { if (e instanceof attr.AttributionError) throw new HttpError(400, e.message); throw e; }
       if (multi) for (const r of empCl.rows) if (r.overdeclared > 0)
         an.push(['ecart_compteur', `Ventes carburant déclarées par ${r.name} supérieures aux compteurs de ses pompes (de ${fmtQ(r.overdeclared)} FCFA)`, -r.overdeclared, r.employee_id]);
@@ -691,9 +711,9 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       }
       const theoretical = fl(baseCash + fuelCash), gap = fl(b.counted_cash - theoretical);
       if (gap !== 0) an.push(['ecart_caisse', 'Écart de caisse : ' + fmtQ(gap) + ' FCFA' + (multi ? ' (ensemble du quart)' : ''), gap]);
-      if (multi) for (const r of empCl.rows) if (r.cash_gap && Math.abs(r.cash_gap) > attr.EPS) an.push(['ecart_caisse', `Écart de caisse de ${r.name} : ${fmtQ(r.cash_gap)} FCFA`, r.cash_gap, r.employee_id]);
-      const incomplete = multi && empCl.rows.some(r => r.in_team && r.counted_cash == null);   // aperçu sans toutes les saisies
-      const residGap = multi && !incomplete ? attr.residualGap(gap, empCl.rows) : null;         // part non attribuable à un employé
+      if (personal) for (const r of empCl.rows) if (r.cash_gap && Math.abs(r.cash_gap) > attr.EPS) an.push(['ecart_caisse', `Écart de caisse de ${r.name} : ${fmtQ(r.cash_gap)} FCFA`, r.cash_gap, r.employee_id]);
+      const incomplete = personal && empCl.rows.some(r => r.in_team && r.counted_cash == null);   // aperçu sans toutes les saisies
+      const residGap = personal && !incomplete ? attr.residualGap(gap, empCl.rows) : null;         // part non attribuable à un employé
       if (fuelCash > 0) await cashMove(c, { reg: s.cash_register_id, shift: s.id, kind: 'encaissement', amount: fuelCash, label: 'Recette carburant espèces, quart ' + s.number, by: req.user.id });
       if (gap !== 0) await cashMove(c, { reg: s.cash_register_id, shift: s.id, kind: 'ecart_cloture', amount: gap, label: 'Écart de clôture, quart ' + s.number, by: req.user.id });
       // L'écart est daté à l'heure de clôture retenue (même règle que l'ouverture), pour ne pas être postérieur à la clôture.
@@ -739,11 +759,11 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
         employee_id: r.employee_id, name: r.name,
         pumps: [...ownersMap.entries()].filter(([, e]) => e === r.employee_id).map(([pid]) => pumpName.get(pid)).filter(Boolean),
         fuel_liters: r.fuel_liters, fuel_amount: r.fuel_amount, declared_fuel: r.declared_fuel, undeclared: r.undeclared, non_cash: r.non_cash, cash_declared: r.cash_declared, expenses_cash: r.expenses_cash, opening_float: r.opening_float,
-        expected_cash: multi ? r.expected_cash : null, counted_cash: multi ? r.counted_cash : null,
-        cash_gap: multi ? r.cash_gap : (soleId === r.employee_id ? gap : null),
+        expected_cash: personal ? r.expected_cash : null, counted_cash: personal ? r.counted_cash : null,
+        cash_gap: personal ? r.cash_gap : null,
         stock_gaps: gaps.flatMap(g => (g.parts || (soleId != null ? [{ employee_id: soleId, amount: g.amount }] : [])).filter(x => x.employee_id === r.employee_id).map(x => ({ product: g.name, amount: x.amount }))),
       }));
-      const unassigned = multi ? { cash_gap: residGap, fuel_amount: empCl.unowned ? empCl.unowned.amount : 0,
+      const unassigned = personal ? { cash_gap: residGap, fuel_amount: empCl.unowned ? empCl.unowned.amount : 0,
         stock_gaps: gaps.flatMap(g => (g.parts || []).filter(x => x.employee_id == null).map(x => ({ product: g.name, amount: x.amount }))) } : null;
       if (ownersMap.size) for (let i = counters.length - 1; i >= 0; i--)   // pompe sans employé et sans litres : absente du rapport
         if (!ownersMap.has(Number(counters[i].pump_id)) && !(counters[i].liters > 0)) counters.splice(i, 1);
@@ -772,12 +792,12 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
       if (an.length && !b.justification.trim())
         throw new HttpError(422, 'Justification obligatoire : des anomalies ont été détectées', anomalies);
 
-      // Écarts rattachés à l'employé à l'origine. Employé seul : tout est à lui. Quart partagé : chacun pour SES pompes, SES ventes
-      // et SES espèces remises ; ce qui n'est attribuable à personne reste sans employé (attribution manuelle par le gérant ensuite).
+      // Écarts de caisse rattachés à l'employé à l'origine : chacun pour SES pompes, SES ventes et SES espèces remises, seul ou en
+      // équipe ; ce qui n'est attribuable à personne reste sans employé (attribution manuelle par le gérant ensuite).
       const insGap = (emp, kind, amount, product = null) => c.query(
         'INSERT INTO employee_gaps(station_id, shift_id, employee_id, kind, product_id, amount) VALUES ($1,$2,$3,$4,$5,$6)',
         [req.sid, s.id, emp, kind, product, amount]);
-      if (multi) {
+      if (personal) {
         for (const r of empCl.rows) if (r.cash_gap && Math.abs(r.cash_gap) > attr.EPS) await insGap(r.employee_id, 'caisse', r.cash_gap);
         if (residGap != null && Math.abs(residGap) > attr.EPS) await insGap(null, 'caisse', residGap);
       } else if (gap !== 0) await insGap(soleId, 'caisse', gap);

@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-28 (caisse) : un employé seul ne répond que de sa remise ; caisse initiale reprise du solde (`Dossier CHANGELOG/CAISSE_RESPONSABILITE_EMPLOYE_SEUL_2026-12-28.md`). Branche `fix/caisse-responsabilite`, non fusionnée. **Prochaine tâche** : accord du propriétaire, puis mise en ligne.
+
 > Ajout 2026-12-27 (filtre présences) : filtre « Du … Au » sur les présences (même CHANGELOG). Accord du propriétaire le 2026-12-27, mise en ligne par fusion. **Prochaine tâche** : contrôle sur le site.
 
 > Ajout 2026-12-27 (présences) : gestion complète des présences, pointage par QR code, présence automatique (migration 135, `Dossier CHANGELOG/GESTION_PRESENCES_2026-12-27.md`). Fusionné (PR #80, 6f3dfe9), déploiement Render déclenché avec succès. **Prochaine tâche** : essai avec un vrai téléphone.

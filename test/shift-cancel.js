@@ -28,7 +28,7 @@ const ok = (c, m, r) => { if (!c) throw new Error(m + (r ? ' → ' + r.s + ' ' +
   const cash = async () => Number((await call('GET', '/cash/registers')).j[0].balance);
   const debt = async () => Number((await call('GET', '/customers')).j.find(x => x.id === cust.j.id).balance);
   const cash0 = await cash(), stock0 = await stock();
-  r = await call('POST', '/shifts/open', { kind: 'Matin', cash_register_id: reg.id, opening_cash: 10000, employee_ids: [emp.id], counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
+  r = await call('POST', '/shifts/open', { kind: 'Matin', cash_register_id: reg.id, opening_cash: 10000, opening_reason: 'Essai', employee_ids: [emp.id], counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
   ok(r.s === 201, 'quart ouvert', r); const shift = r.j;
   r = await call('POST', '/sales', { employee_id: emp.id, items: [{ product_id: eau.id, quantity: 4 }], payments: [{ method: 'especes', amount: 2000 }] }); ok(r.s === 201, 'vente espèces', r);
   r = await call('POST', '/sales', { employee_id: emp.id, customer_id: cust.j.id, items: [{ product_id: eau.id, quantity: 2 }], payments: [{ method: 'credit', amount: 1000 }] }); ok(r.s === 201, 'vente à crédit', r);
@@ -42,9 +42,9 @@ const ok = (c, m, r) => { if (!c) throw new Error(m + (r ? ' → ' + r.s + ' ' +
   ok((await call('GET', '/shifts/current')).j === null, 'plus de quart en cours');
   ok((await call('GET', '/shifts')).j.find(x => x.id === shift.id).status === 'annule', 'quart conservé dans l’historique');
   ok((await call('POST', `/shifts/${shift.id}/cancel`, { reason: 'encore' })).s === 409, 'double annulation refusée');
-  r = await call('POST', '/shifts/open', { kind: 'Nuit', cash_register_id: reg.id, opening_cash: cash0, counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
+  r = await call('POST', '/shifts/open', { kind: 'Nuit', cash_register_id: reg.id, opening_cash: cash0, opening_reason: 'Essai', counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
   ok(r.s === 400 && /employé/.test(r.j.error), 'ouverture sans employé refusée', r);
-  r = await call('POST', '/shifts/open', { kind: 'Nuit', cash_register_id: reg.id, opening_cash: cash0, employee_ids: [emp.id], counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
+  r = await call('POST', '/shifts/open', { kind: 'Nuit', cash_register_id: reg.id, opening_cash: cash0, opening_reason: 'Essai', employee_ids: [emp.id], counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
   ok(r.s === 201, 'nouveau quart ouvrable ensuite', r);
   console.log('✔ Annulation de quart OK');
 })().catch(e => { console.error('✖ ' + e.message); process.exit(1); });
