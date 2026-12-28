@@ -1,5 +1,5 @@
 # Index des migrations — Station Manager Pro v21
-> Vérification du dépôt le 2026-12-27 : cet index est historique et sa ligne « dernière 093 » n'est plus à jour. Les migrations 135 et `136_fcm_tokens.sql` existent. La migration Storage `137_supabase_storage.sql` est sur `feat/supabase-storage-test` et n'a été appliquée qu'au projet de test isolé. Voir `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`.
+> Vérification du dépôt le 2026-12-27 : cet index est historique et sa ligne « dernière 093 » n'est plus à jour. Les migrations 135 et `136_fcm_tokens.sql` existent. Les migrations `137_supabase_storage.sql` et `138_stored_files_rls.sql` sont sur `feat/supabase-storage-test` et n'ont été appliquées qu'au projet de test isolé. Voir `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`.
 
 
 Les migrations s’appliquent **dans l’ordre alphabétique des noms de fichiers** (`src/migrate.js`).  
