@@ -11,7 +11,7 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 ## 1. Dernière tâche effectuée (2026-11-26)
 > Ajout 2026-12-28 (anglais) : traduction des écrans à l'affichage (`Dossier CHANGELOG/TRADUCTION_ANGLAISE_ECRANS_2026-12-28.md`). Branche `feat/traduction-anglaise`, non fusionnée. **Prochaine tâche** : essai des écrans connectés en anglais par le propriétaire, puis fusion.
 
-> Ajout 2026-12-28 (saisie téléphone) : `Dossier CHANGELOG/SAISIE_TELEPHONE_2026-12-28.md`. **Reste** : essai sur téléphone.
+> Ajout 2026-12-28 (saisie téléphone) : `Dossier CHANGELOG/SAISIE_TELEPHONE_2026-12-28.md`. Fusionné (PR #92, 37b8903), déployé le 2026-12-28. **Reste** : essai sur téléphone.
 
 > Ajout 2026-12-28 (notification → page) : `Dossier CHANGELOG/NOTIFICATION_OUVRE_LA_PAGE_2026-12-28.md`. Fusionné (PR #90, 8723851), en ligne le 2026-12-28 (inclus dans le déploiement 26a4fd1). **Reste** : publier l'APK 1.3.0, essai sur téléphone.
 
