@@ -138,8 +138,10 @@ const ok = (cond, msg) => { assert(cond, msg); console.log('  ✔ ' + msg); };
   const reg = (await call('GET', '/cash/registers')).j[0];
 
   r = await call('POST', '/shifts/open', { kind: 'Matin', cash_register_id: reg.id, opening_cash: 10000, employee_ids: [emp.id], counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
+  ok(r.s === 400 && /motif/.test(r.j.error), 'ouverture : montant différent du solde sans motif refusé');
+  r = await call('POST', '/shifts/open', { kind: 'Matin', cash_register_id: reg.id, opening_cash: 10000, opening_reason: 'Essai', employee_ids: [emp.id], counters: counters.map(c => ({ counter_id: c.id, index_start: c.current_index })) });
   ok(r.s === 201, 'quart ouvert: ' + (r.j.error || 'N° ' + r.j.number)); const shift = r.j;
-  ok((await call('POST', '/shifts/open', { kind: 'Nuit', cash_register_id: reg.id, opening_cash: 0, counters: [{ counter_id: counters[0].id, index_start: 0 }] })).s === 409, 'second quart ouvert refusé');
+  ok((await call('POST', '/shifts/open', { kind: 'Nuit', cash_register_id: reg.id, opening_cash: 0, opening_reason: 'Essai', counters: [{ counter_id: counters[0].id, index_start: 0 }] })).s === 409, 'second quart ouvert refusé');
 
   r = await call('POST', '/sales', { employee_id: emp.id, items: [{ product_id: eau.id, quantity: 2 }], payments: [{ method: 'especes', amount: 1000 }] });
   ok(r.s === 201 && r.j.total === 1000, 'vente de 2 eaux = 1000');
@@ -150,9 +152,11 @@ const ok = (cond, msg) => { assert(cond, msg); console.log('  ✔ ' + msg); };
   r = await call('POST', `/shifts/${shift.id}/close?preview=1`, closeBody());
   ok(r.s === 200 && r.j.preview, 'aperçu de clôture'); const th = r.j.report.cash.theoretical;
   ok(r.j.report.cash.gap === -th, 'écart de caisse détecté quand la caisse comptée est fausse');
-  r = await call('POST', `/shifts/${shift.id}/close`, closeBody({ counted_cash: th - 500 }));
+  const due = r.j.report.employees.find(e => e.employee_id === emp.id).expected_cash;
+  const remise = v => ({ employee_closings: [{ employee_id: emp.id, counted_cash: v }] });   // l'employé seul répond de sa remise
+  r = await call('POST', `/shifts/${shift.id}/close`, closeBody({ counted_cash: th - 500, ...remise(due - 500) }));
   ok(r.s === 422, 'clôture avec écart sans justification refusée');
-  r = await call('POST', `/shifts/${shift.id}/close`, closeBody({ counted_cash: th }));
+  r = await call('POST', `/shifts/${shift.id}/close`, closeBody({ counted_cash: th, ...remise(due) }));
   ok(r.s === 200 && !r.j.report.anomalies.length, 'clôture sans anomalie : caisse théorique ' + th);
 
   ok((await call('POST', `/shifts/${shift.id}/close`, closeBody({ counted_cash: th }))).s === 409, 'quart déjà clôturé : verrouillé');

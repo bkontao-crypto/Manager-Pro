@@ -85,6 +85,7 @@ const saleSchema = z.object({
   pump_id: z.number().int().optional(),
   // Clé stable fournie par le client pour rendre les reprises réseau idempotentes.
   client_ref: z.string().trim().min(1).max(128).optional().nullable(),
+  payment_due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),   // délai de paiement promis (vente à crédit)
 });
 
 // VENTE de produits (le carburant se calcule par les compteurs à la clôture).
@@ -141,6 +142,7 @@ r.post('/sales', need('sale.create'), body(saleSchema), wrap(async (req, res) =>
     }
     const paid = fl(b.payments.reduce((a, x) => a + x.amount, 0));
     if (paid !== total) throw new HttpError(400, `Le total des paiements (${paid}) doit égaler le total de la vente (${total})`);
+    await require('./debt_due').saveDueDate(c, req.sid, sale.id, b.payment_due_date, b.payments.some(p => p.method === 'credit'));
     const reg = await defaultReg(c, req.sid);
     for (const p of b.payments) {
       const pm = await payMethod(c, req.sid, p.method);

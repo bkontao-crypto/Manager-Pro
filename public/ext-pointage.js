@@ -46,45 +46,61 @@
   };
 
   /* ───────── Écran du gérant ───────── */
-  const F = { tab: 'jour', date: ymdNow(), from: ymdNow().slice(0, 8) + '01', to: ymdNow() };
+  const F = { tab: 'jour', d1: ymdNow(), d2: ymdNow(), from: ymdNow().slice(0, 8) + '01', to: ymdNow() };
   let ROWS = [], SUM = [];
   window.ptTab = t => { F.tab = t; go('rhatt'); };
-  window.ptDate = d => { if (d) { F.date = d; go('rhatt'); } };
+  // Filtre de la liste : « Du » et « Au ». Une date qui dépasse l'autre l'entraîne avec elle.
+  window.ptDates = (d1, d2) => {
+    if (d1) { F.d1 = d1; if (F.d2 < d1) F.d2 = d1; }
+    if (d2) { F.d2 = d2; if (F.d1 > d2) F.d1 = d2; }
+    go('rhatt');
+  };
+  window.ptToday = () => { F.d1 = F.d2 = ymdNow(); go('rhatt'); };
   window.ptRange = () => { F.from = document.getElementById('pt-from').value || F.from; F.to = document.getElementById('pt-to').value || F.to; go('rhatt'); };
 
   async function tabDay() {
-    const d = await G('/hr/v2/pointage/day?date=' + F.date); ROWS = d.rows;
+    const oneDay = F.d1 === F.d2;   // un seul jour : tous les employés, y compris les non pointés
+    const d = await G(oneDay ? '/hr/v2/pointage/day?date=' + F.d1 : '/hr/v2/pointage/list?from=' + F.d1 + '&to=' + F.d2);
+    ROWS = d.rows.map(x => Object.assign({ work_date: d.date }, x));
     const count = fn => ROWS.filter(fn).length;
-    const act = x => !canEdit() ? '' : x.id
-      ? '<button class="b2" type="button" onclick="ptEdit(' + x.employee_id + ')">Modifier</button>'
-      : (canSetup() ? '<button type="button" onclick="ptQuick(' + x.employee_id + ',\'present\')">Présent</button> <button class="bd" type="button" onclick="ptQuick(' + x.employee_id + ',\'absent\')">Absent</button> <button class="b2" type="button" onclick="ptEdit(' + x.employee_id + ')">Détail</button>' : '');
-    return '<div class="bar" style="flex-wrap:wrap;gap:8px"><input type="date" value="' + F.date + '" max="' + ymdNow() + '" onchange="ptDate(this.value)" aria-label="Jour"><b>' + esc(dayFr(F.date)) + '</b></div>' +
+    const act = (x, i) => !canEdit() ? '' : x.id
+      ? '<button class="b2" type="button" onclick="ptEdit(' + i + ')">Modifier</button>'
+      : (canSetup() ? '<button type="button" onclick="ptQuick(' + i + ',\'present\')">Présent</button> <button class="bd" type="button" onclick="ptQuick(' + i + ',\'absent\')">Absent</button> <button class="b2" type="button" onclick="ptEdit(' + i + ')">Détail</button>' : '');
+    const dateInput = (label, value, call) => '<label>' + label + '<input type="date" value="' + value + '" max="' + ymdNow() + '" onchange="' + call + '"></label>';
+    const head = ['Employé', 'Statut', 'Arrivée', 'Départ', 'Détails', ''];
+    return '<div class="bar" style="flex-wrap:wrap;gap:8px;align-items:flex-end">' + dateInput('Du', F.d1, 'ptDates(this.value,null)') + dateInput('Au', F.d2, 'ptDates(null,this.value)') +
+      '<button class="b2" type="button" onclick="ptToday()">Aujourd’hui</button></div>' +
+      '<p><b>' + esc(oneDay ? dayFr(F.d1) : 'Du ' + dayFr(F.d1) + ' au ' + dayFr(F.d2)) + '</b></p>' +
+      (d.truncated ? '<p class="warn">Période trop longue : seules les 2000 présences les plus récentes sont affichées.</p>' : '') +
       '<div class="cards">' + card2('Présents', count(x => x.status === 'present' || x.status === 'mission')) + card2('En retard', count(x => x.status === 'retard')) +
-      card2('Absents', count(x => x.status === 'absent')) + card2('Non pointés', count(x => !x.status)) + '</div>' +
-      T(['Employé', 'Statut', 'Arrivée', 'Départ', 'Détails', ''], ROWS.map(x => [
-        esc(x.employee) + (x.position ? '<br><small class="muted">' + esc(x.position) + '</small>' : ''), tag(x.status) + (x.late_minutes ? '<br><small>' + Number(x.late_minutes) + ' min</small>' : ''), hour(x.time_in), hour(x.time_out),
-        [x.source && (SOURCE[x.source] || x.source), x.notes, x.correction_reason && 'Corrigé : ' + x.correction_reason].filter(Boolean).map(esc).join('<br>'), act(x)]));
+      card2('Absents', count(x => x.status === 'absent')) + (oneDay ? card2('Non pointés', count(x => !x.status)) : '') + '</div>' +
+      T(oneDay ? head : ['Date'].concat(head), ROWS.map((x, i) => (oneDay ? [] : [new Date(x.work_date + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC' })]).concat([
+        esc(x.employee) + (x.position ? '<br><small class="muted">' + esc(x.position) + '</small>' : ''),
+        tag(x.status) + (x.late_minutes ? '<br><small>' + Number(x.late_minutes) + ' min</small>' : ''), hour(x.time_in), hour(x.time_out),
+        [x.source && (SOURCE[x.source] || x.source), x.notes, x.correction_reason && 'Corrigé : ' + x.correction_reason].filter(Boolean).map(esc).join('<br>'), act(x, i)])));
   }
   const card2 = (t, v) => '<div class="card"><small class="muted">' + t + '</small><div style="font-size:24px;font-weight:800">' + v + '</div></div>';
 
-  window.ptQuick = run(async function (id, status) {
-    const body = { employee_id: id, work_date: F.date, status };
-    if (status === 'present' && F.date === ymdNow()) body.time_in = new Date().toISOString().slice(11, 16);
+  window.ptQuick = run(async function (i, status) {
+    const x = ROWS[i]; if (!x) return;
+    const body = { employee_id: x.employee_id, work_date: x.work_date, status };
+    if (status === 'present' && x.work_date === ymdNow()) body.time_in = new Date().toISOString().slice(11, 16);
     await Po('/hr/v2/pointage/mark', body); say('Présence enregistrée.', 'success'); go('rhatt');
   });
-  window.ptEdit = function (id) {
-    const x = ROWS.find(r => r.employee_id === id); if (!x) return;
-    modal('<h3>' + esc(x.employee) + '</h3><p class="muted">' + esc(dayFr(F.date)) + '</p>' +
+  window.ptEdit = function (i) {
+    const x = ROWS[i]; if (!x) return;
+    modal('<h3>' + esc(x.employee) + '</h3><p class="muted">' + esc(dayFr(x.work_date)) + '</p>' +
       '<label>Statut<select id="pt-s">' + Object.keys(LABEL).map(k => '<option value="' + k + '"' + (k === (x.status || 'present') ? ' selected' : '') + '>' + LABEL[k] + '</option>').join('') + '</select></label>' +
       '<div class="g"><label>Arrivée<input id="pt-in" type="time" value="' + hour(x.time_in) + '"></label><label>Départ<input id="pt-out" type="time" value="' + hour(x.time_out) + '"></label>' +
       '<label>Retard (min)<input id="pt-late" type="number" min="0" max="1440" value="' + (x.late_minutes || 0) + '"></label></div>' +
       '<label>Note<input id="pt-n" maxlength="500" value="' + esc(x.notes || '') + '"></label>' +
       (x.id ? '<label>Motif de la correction (obligatoire)<input id="pt-r" maxlength="400"></label>' : '') +
-      '<div class="r"><button class="b2" type="button" onclick="closeM()">Annuler</button><button type="button" onclick="ptSave(' + id + ')">Enregistrer</button></div>');
+      '<div class="r"><button class="b2" type="button" onclick="closeM()">Annuler</button><button type="button" onclick="ptSave(' + i + ')">Enregistrer</button></div>');
   };
-  window.ptSave = run(async function (id) {
+  window.ptSave = run(async function (i) {
+    const x = ROWS[i]; if (!x) return;
     const v = i => (document.getElementById(i) || {}).value;
-    await Po('/hr/v2/pointage/mark', { employee_id: id, work_date: F.date, status: v('pt-s'), time_in: v('pt-in') || null, time_out: v('pt-out') || null,
+    await Po('/hr/v2/pointage/mark', { employee_id: x.employee_id, work_date: x.work_date, status: v('pt-s'), time_in: v('pt-in') || null, time_out: v('pt-out') || null,
       late_minutes: Number(v('pt-late') || 0), notes: v('pt-n') || null, reason: v('pt-r') || undefined });
     closeM(); say('Présence enregistrée.', 'success'); go('rhatt');
   });
@@ -150,7 +166,7 @@
   });
 
   VM.rhatt = async function () {
-    const tabs = [['jour', 'Présences du jour'], ['bilan', 'Historique']].concat(canSetup() ? [['qr', 'QR code'], ['reglages', 'Réglages']] : []);
+    const tabs = [['jour', 'Présences'], ['bilan', 'Historique']].concat(canSetup() ? [['qr', 'QR code'], ['reglages', 'Réglages']] : []);
     if (!tabs.some(t => t[0] === F.tab)) F.tab = 'jour';
     let body;
     try { body = await ({ jour: tabDay, bilan: tabSummary, qr: tabQr, reglages: tabConfig })[F.tab](); }
