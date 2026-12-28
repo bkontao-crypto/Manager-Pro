@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-27 (APK 1.2.0) : mis en téléchargement sur la page « À propos » (`Dossier CHANGELOG/APK_1.2.0_EN_TELECHARGEMENT_2026-12-27.md`). **Reste** : configuration Firebase sur Render, essai sur téléphone.
+
 > Ajout 2026-12-27 (notifications immédiates APK) : Firebase, inactif tant que `FCM_GOOGLE_SERVICES` et `FCM_SERVICE_ACCOUNT` ne sont pas renseignées sur Render (`Dossier CHANGELOG/NOTIFICATIONS_IMMEDIATES_APK_2026-12-27.md`). Demandé par le propriétaire. Fusionné (PR #85, f12d022), déployé le 2026-12-27 (statut « live », table `fcm_tokens` vérifiée en base ; APK compilé par GitHub). **Reste** : compte Firebase, nouvel APK, essai sur téléphone.
 
 > Ajout 2026-12-27 (notifications APK) : le bouton ouvre les réglages de l'application (`Dossier CHANGELOG/NOTIFICATIONS_APPLI_ANDROID_2026-12-27.md`). Fusionné (PR #83, dff563c), déployé le 2026-12-27 (statut « live »). **Prochaine tâche** : essai sur téléphone par le propriétaire.
