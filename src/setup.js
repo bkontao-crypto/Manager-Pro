@@ -1,10 +1,11 @@
-// Initialisation : node src/setup.js <login> <motdepasse> "<Nom de la station>"
-// Crée la station, sa caisse, le compte administrateur et la matrice des permissions.
+// Initialisation : node src/setup.js <login> <motdepasse>
+// Crée le compte superadmin (plateforme, sans station) et la matrice des permissions.
+// Les stations se créent ensuite dans l'application, toujours rattachées à un client.
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const { Pool } = require('pg');
-const [login, password, stationName = 'Station principale'] = process.argv.slice(2);
-if (!login || !password || password.length < 12) { console.error('Usage : npm run setup -- <login> <motdepasse (12+ car.)> "<Nom station>"'); process.exit(1); }
+const [login, password, stationName] = process.argv.slice(2);
+if (!login || !password || password.length < 12) { console.error('Usage : npm run setup -- <login> <motdepasse (12+ car.)>'); process.exit(1); }
 
 const MATRIX = {
   // Matrice alignee sur migrations 051/052 — setup initialise aussi ces droits.
@@ -52,17 +53,13 @@ const MATRIX = {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
-    const { rows: [st] } = await c.query('INSERT INTO stations(name) VALUES ($1) RETURNING id', [stationName]);
-    await c.query("INSERT INTO cash_registers(station_id, name) VALUES ($1, 'Caisse principale')", [st.id]);
-    await c.query(`INSERT INTO payment_methods(station_id, code, label, kind) VALUES ($1,'especes','Espèces','especes'),($1,'mobile_money','Mobile Money','mobile_money'),($1,'orange_money','Orange Money','mobile_money'),($1,'wave','Wave','mobile_money'),($1,'carte','Carte bancaire','carte'),($1,'banque','Virement / banque','banque'),($1,'credit','Crédit client','credit'),($1,'autre','Autre','autre')`, [st.id]);
-    await c.query("INSERT INTO settings(station_id, key, value) VALUES ($1, 'tolerance_fuel_liters', '5')", [st.id]);
     const { rows: [role] } = await c.query("SELECT id FROM roles WHERE code IN ('SUPERADMIN','ADMIN') ORDER BY (code = 'SUPERADMIN') DESC LIMIT 1");
-    const { rows: [u] } = await c.query('INSERT INTO users(login, password_hash, role_id, is_global) VALUES ($1,$2,$3,TRUE) RETURNING id', [login, await bcrypt.hash(password, 12), role.id]);
-    await c.query('INSERT INTO user_stations(user_id, station_id) VALUES ($1,$2)', [u.id, st.id]);
+    await c.query('INSERT INTO users(login, password_hash, role_id, is_global) VALUES ($1,$2,$3,TRUE)', [login, await bcrypt.hash(password, 12), role.id]);
     for (const [r, perms] of Object.entries(MATRIX))
       await c.query('INSERT INTO role_permissions SELECT r.id, p.id FROM roles r, permissions p WHERE r.code = $1 AND p.code = ANY($2) ON CONFLICT DO NOTHING', [r, perms]);
     await c.query('COMMIT');
-    console.log(`Station n°${st.id} « ${stationName} » créée. Administrateur : ${login}`);
+    console.log(`Superadmin créé : ${login}`);
+    if (stationName) console.log(`Aucune station créée (« ${stationName} » ignorée) : créez-la dans l'application, pour un client.`);
   } catch (e) { await c.query('ROLLBACK'); console.error(e.message); process.exitCode = 1; }
   finally { c.release(); await pool.end(); }
 })();

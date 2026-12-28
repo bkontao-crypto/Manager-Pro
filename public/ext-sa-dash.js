@@ -106,11 +106,20 @@
     try { st = (await G('/admin/platform/overview')).unassigned_stations || []; } catch (e) { return toast(e.message || 'Liste indisponible', 'error'); }
     cl = await G('/admin/clients').catch(() => []);
     if (!st.length) return toast('Aucune station sans client.');
-    if (!cl.length) return toast('Aucun client disponible : créez d\'abord le client.', 'error');
-    modal(`<h3>Rattacher une station à un client</h3><p class="muted">Chaque station doit appartenir à un client.</p>
-      <label>Station<select id="sa_st">${st.map(s => `<option value="${s.id}">${esc(s.name)}${s.active ? '' : ' (inactive)'}</option>`).join('')}</select></label>
+    saOrphans = st;
+    modal(`<h3>Station sans client</h3><p class="muted">Rattachez-la à un client, ou archivez-la si elle ne doit pas servir (station d'installation ou d'essai).</p>
+      <label>Station<select id="sa_st">${st.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
       <label>Client<select id="sa_cl">${cl.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
-      <div class="bar"><button class="b2" onclick="closeM()">Annuler</button><button onclick="saAssignDo()">Rattacher</button></div>`);
+      <div class="bar"><button class="b2" onclick="closeM()">Annuler</button><button class="b2" onclick="saArchiveOrphan()">Archiver sans rattacher</button><button onclick="saAssignDo()"${cl.length ? '' : ' disabled'}>Rattacher</button></div>`);
+  };
+  let saOrphans = [];
+  window.saArchiveOrphan = async function () {
+    const sid = +document.getElementById('sa_st').value, s = saOrphans.find(x => x.id === sid);
+    if (!s) return;
+    const users = s.user_count ? `\n\nAttention : ${s.user_count} compte(s) utilisateur n'auront plus accès à cette station.` : '';
+    if (!confirm(`Archiver « ${s.name} » ?\nElle ne sera plus proposée et l'alerte disparaîtra. Aucune donnée n'est supprimée.${users}`)) return;
+    try { await Po('/admin/platform/stations/' + sid + '/archive', {}); closeM(); toast('Station archivée.'); if (typeof go === 'function' && typeof cur !== 'undefined') go(cur); }
+    catch (e) { toast(e.message || 'Échec de l\'archivage', 'error'); }
   };
   window.saAssignDo = async function () {
     var sid = +document.getElementById('sa_st').value, cid = +document.getElementById('sa_cl').value;
@@ -142,7 +151,7 @@
       checks.push({ ok: pt.clients === t.clients, title: 'Clients : licences = plateforme', txt: `${t.clients} / ${pt.clients} client(s) des deux côtés` });
       checks.push({ ok: pt.active_stations + pt.inactive_stations === pt.stations, title: 'Stations actives + inactives = total', txt: `${pt.active_stations} + ${pt.inactive_stations} = ${pt.stations}` });
       const un = (plat.unassigned_stations || []).length;
-      if (un) checks.push({ ok: false, title: 'Stations sans client', txt: `${un} station(s) non rattachée(s) à un client`, action: '<button class="b2" style="margin-left:8px" onclick="saAssignStations()">Rattacher à un client</button>' });
+      if (un) checks.push({ ok: false, title: 'Stations sans client', txt: `${plat.unassigned_stations.map(s => s.name).join(', ')} : non rattachée(s) à un client`, action: '<button class="b2" style="margin-left:8px" onclick="saAssignStations()">Rattacher ou archiver</button>' });
     }
     const nAlert = checks.filter(c => !c.ok).length;
 

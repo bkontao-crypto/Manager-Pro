@@ -2,7 +2,7 @@
 # Premier démarrage :
 #   export DB_PASSWORD=... JWT_SECRET=$(openssl rand -hex 32)
 #   docker compose up -d --build
-#   docker compose run --rm api node src/setup.js admin "MotDePasseSolide1" "Ma station"
+#   docker compose run --rm api node src/setup.js admin "MotDePasseSolide1"
 #
 # Avec HTTPS (profil proxy) :
 #   docker compose --profile proxy up -d --build

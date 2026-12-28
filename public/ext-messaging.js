@@ -344,7 +344,7 @@
     const chip = (k, t) => `<button type="button" class="wa-btn wa-chip${state.filter === k ? ' on' : ''}" data-f="${k}" onclick="waFilter('${k}')">${t}</button>`;
     return `<div id="wa-app" class="wa-app">
       <aside class="wa-side">
-        <div class="wa-side-head"><h3>Discussions</h3><div class="wa-head-actions"><button type="button" id="msg-sel-toggle" class="wa-btn" onclick="msgSelectToggle()">${state.selecting ? 'Terminer' : 'Sélectionner'}</button>${fontControlHtml()}${newBtn}${menu}</div></div>
+        <div class="wa-side-head"><button type="button" class="wa-btn wa-ico wa-exit" onclick="goBack()" title="Retour" aria-label="Retour">←</button><h3>Discussions</h3><div class="wa-head-actions"><button type="button" id="msg-sel-toggle" class="wa-btn" onclick="msgSelectToggle()">${state.selecting ? 'Terminer' : 'Sélectionner'}</button>${fontControlHtml()}${newBtn}${menu}</div></div>
         <div class="wa-search"><input id="wa-search" type="search" autocomplete="off" placeholder="Rechercher ou démarrer une discussion" oninput="waSearch(this.value)"></div>
         <div class="wa-chips">${chip('all', 'Toutes')}${chip('unread', 'Non lues')}${chip('fav', 'Favoris')}</div>
         <div id="msg-bulk">${bulkBarHtml()}</div>

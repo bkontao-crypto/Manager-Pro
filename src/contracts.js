@@ -521,9 +521,23 @@ r.get('/admin/platform/overview', needPrincipal, wrap(async (req, res) => {
     active_licenses: clients.filter(c => ['ACTIVE', 'INDEFINIE'].includes(c.license_status)).length
   };
   const { rows: unassignedRows } = await pool.query(
-    `SELECT id, name, active, address FROM stations WHERE client_id IS NULL ORDER BY name, id`
+    `SELECT s.id, s.name, s.active, s.address,
+            (SELECT COUNT(*)::int FROM user_stations us JOIN users u ON u.id = us.user_id
+              WHERE us.station_id = s.id AND NOT u.is_global AND u.deleted_at IS NULL AND u.active) AS user_count
+       FROM stations s WHERE s.client_id IS NULL AND s.active ORDER BY s.name, s.id`
   );
   res.json({ generated_at: now.toISOString(), totals, clients, unassigned_stations: unassignedRows });
+}));
+
+/** Station sans client dont on ne veut pas (ex. station créée à l'installation) : archivée, rien n'est supprimé. */
+r.post('/admin/platform/stations/:id/archive', needPrincipal, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Identifiant de station invalide');
+  const { rows: [st] } = await pool.query(
+    'UPDATE stations SET active = FALSE WHERE id = $1 AND client_id IS NULL AND active RETURNING id, name', [id]);
+  if (!st) throw new HttpError(404, 'Station sans client introuvable (déjà archivée ou rattachée).');
+  await audit(pool, req, 'stations', 'Archivage de la station sans client ' + st.name, 'stations', st.id, { active: true }, { active: false });
+  res.json({ ok: true });
 }));
 
 /** Tableau de bord licences — Administrateur Principal */
