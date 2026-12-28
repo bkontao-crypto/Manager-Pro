@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-28 (notification → page) : `Dossier CHANGELOG/NOTIFICATION_OUVRE_LA_PAGE_2026-12-28.md`. **Reste** : publier l'APK 1.3.0, essai sur téléphone.
+
 > Ajout 2026-12-27 (APK 1.2.0) : mis en téléchargement sur la page « À propos » (`Dossier CHANGELOG/APK_1.2.0_EN_TELECHARGEMENT_2026-12-27.md`). Fusionné (PR #89, 37dacad), déployé le 2026-12-28 (statut « live »). **Reste** : configuration Firebase sur Render, essai sur téléphone.
 > Ajout 2026-12-28 (menu) : une icône dédiée par sous-onglet, sans doublon, dans `public/ext-nav-icons.js` (`Dossier CHANGELOG/ICONES_MENU_2026-12-28.md`).
 
