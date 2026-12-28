@@ -9,6 +9,8 @@ Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 l
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-28 (menu) : une icône dédiée par sous-onglet, sans doublon, dans `public/ext-nav-icons.js` (`Dossier CHANGELOG/ICONES_MENU_2026-12-28.md`).
+
 > Ajout 2026-12-28 (caisse) : un employé seul ne répond que de sa remise ; caisse initiale reprise du solde (`Dossier CHANGELOG/CAISSE_RESPONSABILITE_EMPLOYE_SEUL_2026-12-28.md`). Accord du propriétaire le 2026-12-28, mise en ligne par fusion. **Prochaine tâche** : contrôle d’une clôture sur le site.
 
 > Ajout 2026-12-27 (alerte dette) : `Dossier CHANGELOG/ALERTE_DETTE_2026-12-27.md`. Poussé sur `main` le 2026-12-28 à la demande du propriétaire (migration 137). **Prochaine tâche** : contrôle sur le site.
