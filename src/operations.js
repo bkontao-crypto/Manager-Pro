@@ -549,7 +549,7 @@ r.post('/stock/movements', need('stock.adjust'), body(z.object({
   kind: z.enum(MOVEMENT_REASONS),
   quantity: z.number().finite().min(-STOCK_QTY_MAX, 'Quantité hors limites (1 000 000 maximum)').max(STOCK_QTY_MAX, 'Quantité hors limites (1 000 000 maximum)')
     .refine(q => Math.abs(q * 1000 - Math.round(q * 1000)) < 1e-6, 'Quantité : 3 décimales au maximum'),
-  comment: z.string({ required_error: 'Motif obligatoire (3 caractères minimum)', invalid_type_error: 'Motif obligatoire (3 caractères minimum)' })
+  comment: z.string({ error: 'Motif obligatoire (3 caractères minimum)' })
     .trim().min(3, 'Motif obligatoire (3 caractères minimum)').max(300, 'Motif trop long (300 caractères maximum)'),
 }).strict()), wrap(async (req, res) => {
   const b = req.body;
