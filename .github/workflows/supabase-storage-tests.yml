@@ -1,6 +1,7 @@
 name: Tests Supabase Storage (branche de test)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feat/supabase-storage-test
