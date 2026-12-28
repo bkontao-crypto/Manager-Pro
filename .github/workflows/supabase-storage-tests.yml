@@ -8,6 +8,7 @@ on:
       - 'src/files.js'
       - 'src/supabase_storage.js'
       - 'migrations/137_supabase_storage.sql'
+      - 'migrations/138_stored_files_rls.sql'
       - 'test/supabase-storage-*.js'
       - 'test/supabase-storage-*.sql'
       - 'package.json'
@@ -57,3 +58,8 @@ jobs:
           PGPASSWORD: managerpro_test_only
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/137_supabase_storage.sql -f test/supabase-storage-migration-integration.sql
+      - name: Simuler les rôles Supabase et appliquer la protection RLS 138
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-rls-setup.sql -f migrations/138_stored_files_rls.sql -f test/supabase-storage-rls-integration.sql
