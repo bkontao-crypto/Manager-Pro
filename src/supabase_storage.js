@@ -87,7 +87,10 @@ async function download(objectPath) {
 
 async function listObjects(prefix = '', { limit = 1000, maxObjects = 100000 } = {}) {
   const cfg = config();
-  const cleanPrefix = prefix ? String(prefix).replace(/^\\/+|\\/+$/g, '') : '';
+  const cleanPrefix = prefix ? String(prefix) : '';
+  if (cleanPrefix.startsWith('/') || cleanPrefix.endsWith('/') || cleanPrefix.includes('//')) {
+    throw new Error('Préfixe Storage invalide.');
+  }
   if (cleanPrefix) cleanObjectPath(cleanPrefix);
   const pageSize = Math.max(1, Math.min(1000, Number(limit) || 1000));
   const maximum = Math.max(1, Math.min(100000, Number(maxObjects) || 100000));
