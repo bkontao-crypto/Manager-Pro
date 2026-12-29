@@ -170,11 +170,14 @@ async function buildPurchases(ctx) {
           OR (pu.received_at >= $2::date AND pu.received_at < $3::date + 1))
       ORDER BY COALESCE(pu.invoice_date, pu.ordered_at::date), pu.id`, P);
   const ids = pur.map(x => x.id);
-  const [lines, pays] = ids.length ? await Promise.all([
+  const [lines, pays, attachments] = ids.length ? await Promise.all([
     q(`SELECT pd.purchase_id, p.name, pd.qty_ordered::float AS qo, pd.qty_received::float AS qr, pd.unit_cost::float AS cost, COALESCE(pd.tax_rate, 0)::float AS tax
          FROM purchase_details pd JOIN products p ON p.id = pd.product_id WHERE pd.purchase_id = ANY($1::bigint[]) ORDER BY pd.purchase_id, pd.id`, [ids]),
-    q(`SELECT purchase_id, paid_at, method, amount::float AS amount FROM supplier_payments WHERE purchase_id = ANY($1::bigint[]) ORDER BY paid_at, id`, [ids])
-  ]) : [[], []];
+    q(`SELECT purchase_id, paid_at, method, amount::float AS amount FROM supplier_payments WHERE purchase_id = ANY($1::bigint[]) ORDER BY paid_at, id`, [ids]),
+    q(`SELECT a.id, a.purchase_id, a.filename, a.mime, a.size, a.data, a.storage_ref
+         FROM purchase_attachments a JOIN purchases pu ON pu.id = a.purchase_id
+        WHERE a.purchase_id = ANY($1::bigint[]) AND pu.station_id = $2 ORDER BY a.purchase_id, a.id`, [ids, sid])
+  ]) : [[], [], []];
   const lineBy = keyBy(lines, 'purchase_id'), payBy = keyBy(pays, 'purchase_id');
   const out = [], notes = [];
   out.push({
@@ -188,6 +191,20 @@ async function buildPurchases(ctx) {
       { name: 'Lignes', head: ['N° commande', 'Produit', 'Qté commandée', 'Qté reçue', 'Coût unitaire', 'TVA %', 'Montant reçu'],
         rows: lines.map(l => { const pu = pur.find(x => x.id === l.purchase_id); return [pu ? (pu.order_no || pu.id) : l.purchase_id, l.name, l.qo, l.qr, l.cost, l.tax, Math.round(l.qr * l.cost * 100) / 100]; }), sumCols: [6] }] })
   });
+  for (const attachment of attachments) {
+    const bytes = attachment.storage_ref ? await files.read(attachment.storage_ref) : attachment.data;
+    if (!bytes || !Buffer.isBuffer(bytes) || !bytes.length) {
+      throw new HttpError(409, 'Archive mensuelle interrompue : pièce jointe d’achat introuvable (' + attachment.id + ').');
+    }
+    const safeName = A.slug(attachment.filename || ('piece-' + attachment.id));
+    out.push({
+      path: `${A.FOLDERS.purchases}/Justificatifs/Achat_${attachment.purchase_id}_${attachment.id}_${safeName}`,
+      rows: 1,
+      description: 'Pièce jointe originale d’un bon de commande / achat',
+      sources: 'purchase_attachments, purchases, stored_files',
+      data: bytes
+    });
+  }
   let done = 0;
   for (const pu of pur) {
     if (done >= A.MAX_DOCS_PER_FOLDER || Date.now() > deadline) { notes.push(`${pur.length - done} facture(s) d'achat non générées en PDF (limite) : elles figurent dans le tableau récapitulatif PDF.`); break; }
