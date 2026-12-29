@@ -38,6 +38,7 @@ on:
       - 'test/storage-deletion-*.sql'
       - 'test/storage-reference-audit-*.js'
       - 'test/client-permanent-delete-static.js'
+      - 'test/client-permanent-delete.js'
       - 'package.json'
       - '.github/workflows/supabase-storage-tests.yml'
   workflow_dispatch:
