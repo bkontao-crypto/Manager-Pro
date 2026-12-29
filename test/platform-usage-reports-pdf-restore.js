@@ -29,7 +29,7 @@ const assert = (condition, message) => {
 async function api(method, route, { body, raw, contentType, passwordHeader=false } = {}) {
   const headers = {};
   if (token) headers.Authorization = 'Bearer ' + token;
-  if (contentType) headers['Content-Type'] = contentType;
+  if (contentType || body !== undefined) headers['Content-Type'] = contentType || 'application/json';
   if (passwordHeader) headers['x-superadmin-password'] = password;
   const response = await fetch(BASE + route, {
     method, headers, body: raw || (body === undefined ? undefined : JSON.stringify(body))
@@ -39,7 +39,7 @@ async function api(method, route, { body, raw, contentType, passwordHeader=false
 (async () => {
   console.log('=== Sauvegarde/restauration PDF usage_reports ===');
   const loginResult = await api('POST','/auth/login',{body:{login,password}});
-  assert(loginResult.response.status === 200 && loginResult.json?.token, 'connexion Super Admin locale');
+  assert(loginResult.response.status === 200 && loginResult.json?.token, 'connexion Super Admin locale (HTTP ' + loginResult.response.status + (loginResult.json?.error ? ' : ' + loginResult.json.error : '') + ')');
   token = loginResult.json.token;
 
   const pdf = Buffer.from('%PDF-1.4\nManager PRO isolated usage report test\n%%EOF\n', 'utf8');
