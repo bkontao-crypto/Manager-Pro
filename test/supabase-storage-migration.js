@@ -43,6 +43,7 @@ const outboxSql = fs.readFileSync(path.join(dir, '141_storage_deletion_outbox.sq
 for (const token of ['storage_deletion_outbox', 'project_url', 'last_error', 'REVOKE ALL ON TABLE', 'REVOKE ALL ON SEQUENCE']) {
   assert.ok(outboxSql.includes(token), 'Élément de sécurité migration 141 manquant : ' + token);
 }
-assert.ok(!names.some(n => Number(n.slice(0, 3)) > 141), 'Un numéro supérieur à 141 est présent : réconcilier avant de continuer');
-console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 137 à 141 présentes.');
+assert.ok(fs.existsSync(path.join(dir, '142_storage_migration_journal.sql')), 'Migration 142 du journal de migration absente');
+assert.ok(!names.some(n => Number(n.slice(0, 3)) > 142), 'Un numéro supérieur à 142 est présent : réconcilier avant de continuer');
+console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 137 à 142 présentes.');
 console.log('Aucune migration exécutée sur une base.');
