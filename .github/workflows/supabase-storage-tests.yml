@@ -13,6 +13,7 @@ on:
       - 'test/supabase-storage-complete-backup-static.js'
       - 'test/supabase-storage-restore-unit.js'
       - 'test/supabase-storage-restore-cli-static.js'
+      - 'test/supabase-storage-backup-integration.js'
       - 'scripts/export-supabase-storage.js'
       - 'scripts/restore-supabase-storage.js'
       - 'scripts/windows/backup-complete.ps1'
@@ -87,7 +88,7 @@ jobs:
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Vérifier la syntaxe JavaScript des modules modifiés
-        run: node --check src/files.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check src/supabase_storage_restore.js && node --check scripts/export-supabase-storage.js && node --check scripts/restore-supabase-storage.js
+        run: node --check src/files.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check src/supabase_storage_restore.js && node --check scripts/export-supabase-storage.js && node --check scripts/restore-supabase-storage.js && node --check test/supabase-storage-backup-integration.js
       - name: Exécuter les tests hors ligne Supabase
         run: npm run test:supabase-storage-backup && npm run test:supabase-storage-complete-backup && npm run test:supabase-storage-restore && npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
       - name: Préparer le schéma historique minimal isolé
@@ -125,5 +126,5 @@ jobs:
           if [ -z "$SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY" ]; then
             echo "::notice::Test HTTP Storage ignoré : le secret SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY n'est pas configuré."
           else
-            npm run test:supabase-storage-integration
+            npm run test:supabase-storage-integration && npm run test:supabase-storage-backup-integration
           fi
