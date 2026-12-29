@@ -8,7 +8,7 @@ const { safeRelativeKey } = require('./supabase_storage_backup');
 
 function readManifest(sourceDir) {
   const root = path.resolve(sourceDir || '');
-  if (!sourceDir || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
+  if (!sourceDir || !fs.existsSync(root) || fs.lstatSync(root).isSymbolicLink() || !fs.statSync(root).isDirectory()) {
     throw new Error('Dossier source de restauration introuvable.');
   }
   const manifestPath = path.join(root, 'MANIFEST.storage.json');
@@ -66,12 +66,14 @@ function validateManifest(manifest) {
     if (seen.has(item.key)) throw new Error('Doublon dans le manifeste Storage.');
     seen.add(item.key);
     if (!Number.isInteger(item.size) || item.size < 0 || !/^[a-f0-9]{64}$/.test(item.sha256) ||
-        (item.content_type != null && typeof item.content_type !== 'string')) {
+        (item.content_type != null && (typeof item.content_type !== 'string' || item.content_type.length > 255 || /[\\u0000-\\u001f]/.test(item.content_type)))) {
       throw new Error('Métadonnées de manifeste Storage invalides.');
     }
     total += item.size;
   }
-  if (total !== manifest.total_bytes) throw new Error('Total d’octets incohérent dans le manifeste Storage.');
+  if (!Number.isInteger(manifest.total_bytes) || manifest.total_bytes < 0 || total !== manifest.total_bytes) {
+    throw new Error('Total d’octets incohérent dans le manifeste Storage.');
+  }
   return seen;
 }
 
@@ -87,7 +89,10 @@ async function restoreObjects(sourceDir, options = {}) {
     throw new Error('Le préfixe de restauration doit être distinct et non imbriqué avec la source.');
   }
   const maxObjects = Math.max(1, Math.min(100000, Number(options.maxObjects) || 100000));
-  if (manifest.objects.length > maxObjects) throw new Error('Manifeste Storage dépassant la limite autorisée.');
+  const maxTotalBytes = Math.max(1, Math.min(10 * 1024 * 1024 * 1024, Number(options.maxTotalBytes) || 10 * 1024 * 1024 * 1024));
+  if (manifest.objects.length > maxObjects || manifest.total_bytes > maxTotalBytes) {
+    throw new Error('Manifeste Storage dépassant les limites autorisées.');
+  }
   const expected = validateManifest(manifest);
   const diskFiles = collectFiles(root).sort();
   const manifestFiles = [...expected].sort();
@@ -99,6 +104,7 @@ async function restoreObjects(sourceDir, options = {}) {
   const download = options.download || storage.download;
   const upload = options.upload || storage.upload;
   const existing = await listObjects(targetPrefix, { maxObjects });
+  if (!Array.isArray(existing) || existing.length > maxObjects) throw new Error('Inventaire de destination Storage invalide.');
   const existingByRelative = new Map();
   for (const item of existing) {
     const relative = safeRelativeKey(item.name, targetPrefix);
@@ -134,7 +140,13 @@ async function restoreObjects(sourceDir, options = {}) {
   }
 
   const finalInventory = await listObjects(targetPrefix, { maxObjects });
-  if (finalInventory.length !== manifest.objects.length) throw new Error('Nombre d’objets restaurés différent du manifeste.');
+  if (!Array.isArray(finalInventory) || finalInventory.length !== manifest.objects.length) {
+    throw new Error('Nombre d’objets restaurés différent du manifeste.');
+  }
+  const finalByKey = new Map(finalInventory.map(item => [safeRelativeKey(item.name, targetPrefix), Number(item.size)]));
+  for (const item of manifest.objects) {
+    if (finalByKey.get(item.key) !== item.size) throw new Error('Inventaire final différent du manifeste pour ' + item.key + '.');
+  }
   return { object_count: finalInventory.length, restored, skipped, total_bytes: manifest.total_bytes, target_prefix: targetPrefix };
 }
 
