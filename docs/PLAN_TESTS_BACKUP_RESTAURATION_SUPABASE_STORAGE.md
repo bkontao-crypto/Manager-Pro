@@ -94,6 +94,10 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 - Chaque fichier exporté est contrôlé par rapport à la taille annoncée ; le manifeste `MANIFEST.storage.json` contient la clé relative, la taille, l'empreinte SHA-256 et la date de mise à jour.
 - Limites de sécurité : 100 000 objets maximum et 10 Gio maximum par export ; chemins absolus, traversées (`..`), doublons, objets hors préfixe et tailles incohérentes rejetés.
 - Les fichiers sont créés avec des permissions restrictives sur les systèmes compatibles ; aucun secret, jeton ou clé Service Role n'est écrit dans le manifeste.
-- Commande explicite : `npm run storage:export -- --prefix <préfixe> --destination <nouveau-dossier>`. Le préfixe est obligatoire afin d'éviter un export accidentel de tout le bucket.
+- Commande explicite : `npm run storage:export -- --prefix <préfixe> --destination <nouveau-dossier>` ; l'option `--all` permet l'export global uniquement lorsqu'elle est explicitement choisie.
+- Le script Windows `backup-complete.ps1` peut intégrer les objets Storage à l'archive complète avec `BACKUP_INCLUDE_SUPABASE_STORAGE=1` ; un préfixe facultatif peut être fourni via `SUPABASE_STORAGE_BACKUP_PREFIX`.
+- Si `FILE_STORAGE_BACKEND=supabase` mais que l'option d'inclusion n'est pas activée, le script Windows arrête la sauvegarde au lieu de produire silencieusement une archive incomplète.
 - Tests unitaires ajoutés pour export nominal, empreintes, collision de destination, traversée de chemin, doublons, tailles et plafond total.
 - La commande n'a pas été exécutée contre le bucket réel ; la CI doit valider le code avant toute utilisation.
+
+- Test statique ajouté pour vérifier le branchement du script Windows et la vérification SHA-256 de l'archive.
