@@ -66,7 +66,7 @@ async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
     }
     const settingsTable = tables.get('app_settings');
     if (settingsTable?.pk.length && settingsTable.cols.includes('key')) {
-      const settings = (await client.query("SELECT * FROM public.app_settings WHERE key LIKE 'client\\\\_%\\\\_' || $1::text", [String(clientId)])).rows;
+      const settings = (await client.query("SELECT * FROM public.app_settings WHERE key LIKE 'client\\_%\\_' || $1::text", [String(clientId)])).rows;
       add('app_settings', settings);
     }
     const stations=(await client.query('SELECT * FROM public.stations WHERE client_id=$1',[clientId])).rows; add('stations',stations);
