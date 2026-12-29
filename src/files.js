@@ -168,4 +168,4 @@ async function typeOf(rel) {
   return TYPES[path.extname(String(rel || '')).slice(1).toLowerCase()] || 'application/octet-stream';
 }
 
-module.exports = { save, read, remove, typeOf };
+module.exports = { save, saveBuffer, read, remove, typeOf };
