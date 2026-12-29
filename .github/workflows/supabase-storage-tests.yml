@@ -81,6 +81,13 @@ jobs:
     steps:
       - name: Récupérer la branche de test
         uses: actions/checkout@v4
+      - name: Installer les outils PostgreSQL 17 pour le dump et la restauration réels
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl --fail --silent --show-error https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc > /dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
       - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
@@ -131,6 +138,8 @@ jobs:
           SUPABASE_STORAGE_TEST_BUCKET: manager-pro-storage-test
           SUPABASE_STORAGE_TEST_SOURCE_DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_source_test
           SUPABASE_STORAGE_TEST_RESTORE_DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_restore_test
+          PG_DUMP: /usr/lib/postgresql/17/bin/pg_dump
+          PSQL: /usr/lib/postgresql/17/bin/psql
         run: |
           if [ -z "$SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY" ]; then
             echo "::notice::Test HTTP Storage ignoré : le secret SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY n'est pas configuré."
