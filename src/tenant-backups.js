@@ -8,6 +8,9 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { pool, HttpError, wrap, audit } = require('./core');
+const storage = require('./supabase_storage');
+const { findSharedStoredFileIds } = require('./storage-reference-audit');
+const { processPendingStorageDeletes } = require('./storage-deletion-queue');
 const r = express.Router();
 const ROOT = () => path.resolve(process.env.BACKUP_DIR || './backups');
 const CLIENT_DIR = id => path.join(ROOT(), 'clients', `client-${Number(id)}`);
@@ -61,6 +64,11 @@ async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
       if(t.cols.includes('station_id')) { vals.push(clientId); cond.push(`${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$${vals.length})`); }
       if(cond.length) add(t.name,(await client.query(`SELECT * FROM public.${ident(t.name)} WHERE ${cond.join(' OR ')}`,vals)).rows);
     }
+    const settingsTable = tables.get('app_settings');
+    if (settingsTable?.pk.length && settingsTable.cols.includes('key')) {
+      const settings = (await client.query("SELECT * FROM public.app_settings WHERE key LIKE 'client\\\\_%\\\\_' || $1::text", [String(clientId)])).rows;
+      add('app_settings', settings);
+    }
     const stations=(await client.query('SELECT * FROM public.stations WHERE client_id=$1',[clientId])).rows; add('stations',stations);
     const users=(await client.query('SELECT * FROM public.users WHERE client_id=$1 AND COALESCE(is_global,false)=false',[clientId])).rows; add('users',users);
     // Fermeture descendante des clés étrangères : ajoute les enfants des lignes déjà isolées.
@@ -97,10 +105,26 @@ async function includeReferencedStoredFiles(client, data) {
   if (result.rows.length !== ids.length) {
     throw new HttpError(409, 'Sauvegarde refusée : une référence de fichier ne possède pas de ligne stored_files.');
   }
-  // Le format logique v1 ne transporte pas encore les octets des objets distants.
-  // Refuser explicitement plutôt que créer une archive client incomplète.
-  if (result.rows.some(row => row.storage_provider === 'supabase')) {
-    throw new HttpError(409, 'Sauvegarde logique refusée : ce client référence des fichiers Supabase Storage. Utilisez une archive complète PostgreSQL + Supabase Storage.');
+  let totalBytes = 0;
+  for (const row of result.rows) {
+    if (row.storage_provider !== 'supabase') continue;
+    if (!storage.isConfigured()) {
+      throw new HttpError(409, 'Sauvegarde refusée : les fichiers Supabase référencés ne sont pas accessibles. Aucun paquet incomplet n’a été créé.');
+    }
+    const bytes = await storage.download(row.storage_key);
+    if (!Buffer.isBuffer(bytes) || !bytes.length || bytes.length !== Number(row.file_size)) {
+      throw new HttpError(409, 'Sauvegarde refusée : taille du fichier Storage incohérente (' + row.id + ').');
+    }
+    if (row.sha256 && storage.sha256(bytes) !== row.sha256) {
+      throw new HttpError(409, 'Sauvegarde refusée : empreinte SHA-256 incorrecte (' + row.id + ').');
+    }
+    totalBytes += bytes.length;
+    if (totalBytes > MAX_LOGICAL_STORAGE_BYTES) {
+      throw new HttpError(413, 'Sauvegarde logique refusée : les fichiers dépassent la limite de 80 Mio. Utilisez la sauvegarde complète PostgreSQL + Storage.');
+    }
+    // L'archive logique transporte les octets vérifiés et restaure ce fichier en BYTEA.
+    row.content = bytes;
+    row.storage_provider = 'postgres';
   }
   const columns = Object.keys(result.rows[0] || {});
   data.tables.stored_files = { columns, pk: ['id'], rows: result.rows };
@@ -142,6 +166,7 @@ function parsePackageBuffer(buf, expectedScope='client') {
   return pkg;
 }
 const { planOrder } = require('./fk_order');
+const MAX_LOGICAL_STORAGE_BYTES = 80 * 1024 * 1024;
 const pkWhere = (t, startAt = 1) => t.pk.map((k, i) => `${ident(k)}=$${i + startAt}`).join(' AND ');
 async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
   if (pkg.scope !== 'client' || Number(pkg.client?.id)!==Number(targetId)) throw new HttpError(400, 'Cette sauvegarde n’appartient pas au client sélectionné.');
@@ -213,9 +238,19 @@ async function purgeClientRows(c, id) {
   const data = await scopedRows(c, id, { keep: KEEP_ON_DELETE });
   const names = Object.keys(data.tables);
   const plan = planOrder(names, names.flatMap(n => live.get(n).fks), (t, col) => !!live.get(t)?.nullable.has(col));
-  // Fichiers stockés : références trouvées dans les lignes du client et dans ses réglages propres (bandeau, publicité).
-  const settings = (await c.query(`SELECT key,value FROM public.app_settings WHERE key LIKE 'client\\_%\\_' || $1::text`, [String(id)])).rows;
-  const fileIds = storedFileIds(data.tables, settings.map(x => x.value));
+  // Les réglages client sont inclus dans scopedRows : leurs références participent à l'archive et à l'audit.
+  const fileIds = storedFileIds(data.tables);
+  const sharedFileIds = await findSharedStoredFileIds(c, fileIds, data.tables);
+  const sharedSet = new Set(sharedFileIds);
+  const fileRows = fileIds.length
+    ? (await c.query('SELECT id,storage_key,file_size,storage_provider FROM public.stored_files WHERE id = ANY($1::uuid[])', [fileIds])).rows
+    : [];
+  if (fileRows.length !== fileIds.length) {
+    throw new HttpError(409, 'Suppression refusée : une référence de fichier ne possède pas sa ligne stored_files.');
+  }
+  const exclusiveRows = fileRows.filter(row => !sharedSet.has(String(row.id).toLowerCase()));
+  const remoteRows = exclusiveRows.filter(row => row.storage_provider === 'supabase');
+  const localRows = exclusiveRows.filter(row => row.storage_provider !== 'supabase');
   await c.query(`DELETE FROM public.user_sessions WHERE user_id IN (SELECT id FROM public.users WHERE client_id=$1 AND COALESCE(is_global,false)=false)`, [id]);
   // 1. Casser les boucles de clés étrangères (colonne optionnelle mise à NULL), 2. supprimer enfants puis parents.
   for (const d of plan.deferred) {
@@ -236,12 +271,35 @@ async function purgeClientRows(c, id) {
     const r = await c.query(`DELETE FROM public.${ident(tn)} WHERE client_id=$1`, [id]).catch(() => null);
     if (r?.rowCount) counts[tn] = (counts[tn] || 0) + r.rowCount;
   }
-  if (settings.length) { await c.query(`DELETE FROM public.app_settings WHERE key LIKE 'client\\_%\\_' || $1::text`, [String(id)]); counts.app_settings = settings.length; }
   // Dernière vérification : plus aucune ligne de la fiche client.
   if ((await c.query('SELECT 1 FROM public.clients WHERE id=$1', [id])).rowCount) throw new HttpError(409, 'Suppression incomplète : la fiche client existe encore. Aucune donnée modifiée.');
-  let freed = 0, files = 0;
-  if (fileIds.length) { const r = await c.query(`DELETE FROM public.stored_files WHERE id = ANY($1::uuid[]) RETURNING file_size`, [fileIds]); files = r.rowCount; freed = r.rows.reduce((s, x) => s + Number(x.file_size || 0), 0); }
-  return { deleted_rows: Object.values(counts).reduce((a, b) => a + b, 0), deleted_tables: Object.keys(counts).length, deleted_files: files, freed_file_bytes: freed };
+  let freed = 0, files = 0, queued = 0;
+  if (localRows.length) {
+    const localIds = localRows.map(row => row.id);
+    const removed = await c.query('DELETE FROM public.stored_files WHERE id = ANY($1::uuid[]) RETURNING file_size', [localIds]);
+    files = removed.rowCount;
+    freed = removed.rows.reduce((sum, row) => sum + Number(row.file_size || 0), 0);
+  }
+  if (remoteRows.length) {
+    const bucket = String(process.env.SUPABASE_STORAGE_BUCKET || '');
+    if (!bucket) throw new HttpError(409, 'Suppression refusée : bucket Supabase absent, nettoyage distant impossible à préparer.');
+    for (const row of remoteRows) {
+      await c.query(
+        `INSERT INTO public.storage_deletion_outbox(file_id,storage_key,bucket_name)
+         VALUES ($1,$2,$3) ON CONFLICT (file_id) DO NOTHING`,
+        [row.id, row.storage_key, bucket]
+      );
+      queued++;
+    }
+  }
+  return {
+    deleted_rows: Object.values(counts).reduce((a, b) => a + b, 0),
+    deleted_tables: Object.keys(counts).length,
+    deleted_files: files,
+    preserved_shared_files: sharedFileIds.length,
+    storage_cleanup_queued: queued,
+    freed_file_bytes: freed
+  };
 }
 async function logOperation({clientId=null,scope,kind,status,fileName=null,size=null,error=null,actorId}){try{await pool.query(`INSERT INTO backup_logs(kind,status,file_name,file_size,error_message,finished_at,meta) VALUES ($1,$2,$3,$4,$5,now(),$6::jsonb)`,[kind,status,fileName,size,error,JSON.stringify({scope,client_id:clientId,actor_id:actorId})]);}catch(e){console.warn('[tenant-backup] journal:',e.message);}}
 
@@ -274,10 +332,18 @@ r.post('/admin/clients/:id/permanent-delete', needGlobal, wrap(async (req, res) 
     await logOperation({ clientId: id, scope: 'client', kind: 'client-delete', status: 'failed', fileName: b.name, error: e.message, actorId: req.user.id });
     throw e;
   } finally { c.release(); }
-  await logOperation({ clientId: id, scope: 'client', kind: 'client-delete', status: 'ok', fileName: b.name, size: b.size, actorId: req.user.id });
+  const storageCleanup = result.storage_cleanup_queued
+    ? await processPendingStorageDeletes(pool, storage).catch(error => ({ deleted: 0, pending: result.storage_cleanup_queued, errors: [{ message: String(error.message || error).slice(0, 500) }] }))
+    : { deleted: 0, pending: 0, errors: [] };
+  await logOperation({ clientId: id, scope: 'client', kind: 'client-delete', status: 'ok', fileName: b.name, size: b.size, actorId: req.user.id, error: storageCleanup.pending ? 'Nettoyage Storage différé : ' + storageCleanup.pending + ' objet(s).' : null });
   // Ne garder que l'archive finale : les anciennes sauvegardes de ce client occupent du disque pour rien.
   let removed = 0; for (const f of listFiles('client', id)) if (f.name !== b.name) { try { fs.rmSync(path.join(CLIENT_DIR(id), f.name), { force: true }); removed++; } catch {} }
-  res.json({ ok: true, client_id: id, archive: b.name, archive_size: b.size, old_backups_removed: removed, ...result });
+  res.json({ ok: true, client_id: id, archive: b.name, archive_size: b.size, old_backups_removed: removed, ...result, storage_cleanup: storageCleanup });
+}));
+r.post('/admin/maintenance/storage-deletions/retry', needGlobal, wrap(async (req, res) => {
+  await verifyPassword(req, req.body?.superadmin_password);
+  const result = await processPendingStorageDeletes(pool, storage);
+  res.json({ ok: result.pending === 0, ...result });
 }));
 r.get('/admin/deleted-clients/:id/archives/:name', needGlobal, wrap(async (req, res) => {
   const id = Number(req.params.id), name = String(req.params.name);
