@@ -77,7 +77,7 @@ jobs:
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Vérifier la syntaxe JavaScript des modules modifiés
-        run: node --check src/files.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js
+        run: node --check src/files.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check scripts/export-supabase-storage.js
       - name: Exécuter les tests hors ligne Supabase
         run: npm run test:supabase-storage-backup && npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
       - name: Préparer le schéma historique minimal isolé
