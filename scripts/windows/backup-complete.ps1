@@ -123,7 +123,8 @@ try {
 
     Write-Host "6/6 Vérification archive (extraction temporaire)..." -ForegroundColor Cyan
     Expand-Archive -LiteralPath $archive -DestinationPath $verify -Force
-    $check = Get-Content -LiteralPath (Join-Path $verify 'MANIFEST.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $manifestPath = Join-Path $verify "MANIFEST.json"
+    $check = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($f in @($check.files)) {
         $p = Join-Path $verify $f.path
         if (-not (Test-Path -LiteralPath $p)) { throw ("Missing file in archive: " + $f.path) }
