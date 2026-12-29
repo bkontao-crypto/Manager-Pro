@@ -30,7 +30,7 @@ function fakeDb(initial) {
 
 (async () => {
   process.env.SUPABASE_STORAGE_BUCKET = 'manager-pro-storage-test';
-  const entry = { id: 1, file_id: '00000000-0000-4000-8000-000000000001', storage_key: 'ci-delete/a.png', bucket_name: 'manager-pro-storage-test' };
+  const entry = { id: 1, file_id: '00000000-0000-4000-8000-000000000001', storage_key: 'ci-delete/a.png', bucket_name: 'manager-pro-storage-test', attempts: 0 };
   const db = fakeDb([entry]);
   let fail = true, calls = 0;
   const adapter = {
