@@ -4,6 +4,7 @@
 // DATABASE_URL pointe vers cette même base (le test y insère des lignes d'essai). Ne JAMAIS lancer sur la production.
 require('dotenv').config();
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { Pool } = require('pg');
 const BASE = process.env.API || 'http://localhost:3000/api';
 const [login, password] = process.argv.slice(2);
@@ -45,8 +46,15 @@ async function seed(c) {
   await q(`INSERT INTO audit_logs(station_id,user_id,module,action) VALUES ($1,$2,'test','essai')`, [c.station, c.owner]);                       // journaux en ajout seul
   await q(`INSERT INTO user_activity_log(user_id,station_id,method,route,module,label) VALUES ($1,$2,'GET','/essai','test','essai')`, [c.owner, c.station]);
   await q(`INSERT INTO qr_events(station_id,user_id,event,result) VALUES ($1,$2,'scan_ok','ok')`, [c.station, c.owner]);
-  await q(`INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)`, [`client_default_banner_${c.id}`, JSON.stringify({ image: `stored_files:${crypto.randomUUID()}.webp` })]);
+  await q(`INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)`, [`client_default_banner_${c.id}`, JSON.stringify({ image: `stored_files:${files[0]}.png` })]);
   c.files = files;
+  if (n === 'A') {
+    c.sharedFile = crypto.randomUUID();
+    await q(`INSERT INTO stored_files(id,storage_key,mime_type,file_size,content) VALUES ($1,$2,'image/png',4,'\\\\x89504e47')`, [c.sharedFile, `test/shared-${c.sharedFile}.png`]);
+    await q('UPDATE app_settings SET value=$1::jsonb WHERE key=$2', [JSON.stringify({ image: `stored_files:${c.sharedFile}.png` }), `client_shared_banner_${c.id}`]).catch(async () => {
+      await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${c.id}`, JSON.stringify({ image: `stored_files:${c.sharedFile}.png` })]);
+    });
+  }
 }
 /** Empreinte du périmètre d'un client : nombre de lignes par table portant client_id / station_id. */
 async function footprint(c) {
@@ -69,6 +77,7 @@ const total = f => Object.values(f).reduce((a, b) => a + b, 0);
   let r = await call('POST', '/auth/login', { login, password }); ok(r.s === 200, 'connexion Super Admin'); token = r.j.token;
   const A = await makeClient('A'), B = await makeClient('B');
   await seed(A); await seed(B);
+  await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${B.id}`, JSON.stringify({ image: `stored_files:${A.sharedFile}.png` })]);
   const fa = await footprint(A), fb = await footprint(B);
   ok(total(fa) > 15 && fa.audit_logs > 0 && fa.user_activity_log > 0 && fa.qr_events > 0, `client A peuplé (${total(fa)} lignes liées dont ${fa.audit_logs} journaux d'audit)`);
   const sa = await one('SELECT count(*)::int n FROM stored_files WHERE id = ANY($1::uuid[])', [A.files]); ok(sa.n === 3, '3 fichiers stockés pour A');
@@ -103,11 +112,21 @@ const total = f => Object.values(f).reduce((a, b) => a + b, 0);
     ok(r.j.deleted_rows >= total(fa) - (fa.client_contracts || 0) - (fa.license_history || 0), `${r.j.deleted_rows} lignes supprimées dans ${r.j.deleted_tables} tables`);
     ok(r.j.deleted_files === 3, `fichiers stockés supprimés : ${r.j.deleted_files} (${r.j.freed_file_bytes} octets)`);
     const dl = await fetch(`${BASE}/admin/deleted-clients/${A.id}/archives/${encodeURIComponent(r.j.archive)}`, { headers: { Authorization: 'Bearer ' + token } });
-    ok(dl.status === 200 && (await dl.arrayBuffer()).byteLength > 100, 'archive finale téléchargeable après suppression');
+    const archiveBytes = Buffer.from(await dl.arrayBuffer());
+    ok(dl.status === 200 && archiveBytes.length > 100, 'archive finale téléchargeable après suppression');
+    if (dl.status === 200) {
+      const pkg = JSON.parse(zlib.gunzipSync(archiveBytes).toString('utf8'));
+      const settingRows = pkg.tables.app_settings?.rows || [];
+      const archivedFiles = pkg.tables.stored_files?.rows || [];
+      ok(settingRows.some(row => row.key === `client_default_banner_${A.id}`), 'archive finale contient le réglage app_settings propre au client');
+      ok(archivedFiles.some(row => String(row.id) === A.sharedFile && row.content?.type === 'Buffer'), 'archive finale embarque les octets du fichier référencé uniquement par app_settings');
+    }
   }
   ok(!(await one('SELECT 1 x FROM clients WHERE id=$1', [A.id])), 'fiche client A supprimée');
   const fa2 = await footprint(A); ok(total(fa2) === 0, 'plus aucune ligne de A (' + JSON.stringify(Object.entries(fa2).filter(([, v]) => v)) + ')');
-  ok((await one('SELECT count(*)::int n FROM stored_files WHERE id = ANY($1::uuid[])', [A.files])).n === 0, 'fichiers stockés de A supprimés (stored_files)');
+  ok((await one('SELECT count(*)::int n FROM stored_files WHERE id = ANY($1::uuid[])', [A.files])).n === 0, 'fichiers stockés exclusifs de A supprimés (stored_files)');
+  ok(!!(await one('SELECT 1 x FROM stored_files WHERE id=$1', [A.sharedFile])), 'fichier partagé conservé dans stored_files');
+  ok(!!(await one('SELECT 1 x FROM app_settings WHERE key=$1', [`client_shared_banner_${B.id}`])), 'référence app_settings du client B toujours présente');
   ok(!(await one(`SELECT 1 x FROM app_settings WHERE key=$1`, [`client_default_banner_${A.id}`])), 'réglage propre de A supprimé');
   ok(!(await one('SELECT 1 x FROM users WHERE id=$1', [A.owner])), 'comptes utilisateurs de A supprimés');
   const rem = await one(`SELECT count(*)::int n FROM audit_logs WHERE action LIKE 'Suppression définitive du client ${A.id} %'`); ok(rem.n === 1, 'la suppression est tracée dans le journal d\'audit');
