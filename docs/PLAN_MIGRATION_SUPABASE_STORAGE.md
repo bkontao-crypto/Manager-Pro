@@ -158,3 +158,13 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - La sauvegarde complète doit inclure dump PostgreSQL + `UPLOAD_DIR` + objets Storage, manifeste et SHA-256 ; la restauration doit être testée vers une destination distincte.
 - Aucun transfert d'objets, aucune restauration et aucune suppression de source ne sont autorisés hors environnement synthétique de test.
 - CI de cette tranche en cours ; ne pas la déclarer validée avant le résultat.
+
+
+## Cinquième tranche — export local des objets Storage (2026-12-29)
+
+- PR #101 fusionnée dans la branche de test `feat/supabase-storage-test` ; commit de fusion `1579e3a541ddbee3016970e185945a403f46de90`, CI push réussie (run `52427203117`).
+- Branche de travail actuelle : `feat/supabase-storage-backup-export`.
+- Ajout d'un export local par préfixe, avec manifeste SHA-256, contrôle de taille, refus des chemins dangereux, doublons et destination préexistante.
+- Une commande npm dédiée et des tests unitaires sont ajoutés ; validation CI en attente.
+- Étape non terminée : intégrer cet export au script d'archive complète Windows et vérifier l'extraction/recalcul des empreintes.
+- Aucune connexion au bucket de production, aucune restauration, aucune migration réelle, aucun changement Render et aucune modification de `main`.
