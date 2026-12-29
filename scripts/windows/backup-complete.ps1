@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$root = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($PSScriptRoot, '..', '..'))
 Set-Location $root
 
 function Read-EnvValue([string]$Name, [string]$Default = '') {
@@ -38,9 +38,9 @@ function Resolve-Dir([string]$Path) {
     return [System.IO.Path]::GetFullPath((Join-Path $root $Path))
 }
 
-$separator = [string][char]92
-$rootFull = [System.IO.Path]::GetFullPath($root).TrimEnd([char]92) + $separator
-$destFull = [System.IO.Path]::GetFullPath($DestinationRoot).TrimEnd([char]92) + $separator
+$separators = [char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+$rootFull = [System.IO.Path]::GetFullPath($root).TrimEnd($separators) + [System.IO.Path]::DirectorySeparatorChar
+$destFull = [System.IO.Path]::GetFullPath($DestinationRoot).TrimEnd($separators) + [System.IO.Path]::DirectorySeparatorChar
 if ($destFull.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw 'La destination doit être hors du dossier du projet.'
 }
@@ -77,7 +77,11 @@ try {
     if (-not (Test-Path -LiteralPath $uploadDir -PathType Container)) {
         throw "Dossier UPLOAD_DIR absent ($uploadDir) : sauvegarde refusée pour éviter une archive incomplète."
     }
-    Copy-Item -LiteralPath $uploadDir -Destination (Join-Path $stage 'uploads') -Recurse
+    $stagedUploads = Join-Path $stage 'uploads'
+    New-Item -ItemType Directory -Path $stagedUploads -Force | Out-Null
+    Get-ChildItem -LiteralPath $uploadDir -Force | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $stagedUploads -Recurse -Force
+    }
 
     # Vérifier les lignes réellement hébergées dans Supabase, même si le backend d'écriture
     # a depuis été remis à PostgreSQL. Le contrôle est en lecture seule.
@@ -103,7 +107,7 @@ try {
     Write-Host '4/6 Manifeste et empreintes SHA-256...' -ForegroundColor Cyan
     $entries = @(Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
         [pscustomobject]@{
-            path   = $_.FullName.Substring($stage.Length).TrimStart([char]92)
+            path   = $_.FullName.Substring($stage.Length).TrimStart($separators).Replace([char]92, [char]47)
             size   = $_.Length
             sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
         }
@@ -126,7 +130,8 @@ try {
     $manifestPath = Join-Path $verify "MANIFEST.json"
     $check = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($f in @($check.files)) {
-        $p = Join-Path $verify $f.path
+        $relativePath = ([string]$f.path).Replace([char]47, [System.IO.Path]::DirectorySeparatorChar)
+        $p = Join-Path $verify $relativePath
         if (-not (Test-Path -LiteralPath $p)) { throw ("Missing file in archive: " + $f.path) }
         if ((Get-Item -LiteralPath $p).Length -ne [int64]$f.size) { throw ("Wrong file size in archive: " + $f.path) }
         if ((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash -ne $f.sha256) { throw ("Wrong SHA-256 in archive: " + $f.path) }
