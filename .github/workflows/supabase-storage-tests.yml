@@ -183,3 +183,33 @@ jobs:
           else
             npm run test:supabase-storage-integration && npm run test:supabase-storage-backup-integration && npm run test:supabase-storage-full-restore-integration
           fi
+
+      - name: Préparer une base complète jetable pour le test HTTP de suppression client
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          createdb -h 127.0.0.1 -U managerpro managerpro_client_delete_test
+          DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_client_delete_test node src/migrate.js
+          DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_client_delete_test node src/setup.js ci_superadmin 'CiSuperadmin#2026-12-29' 'Station CI'
+      - name: Exécuter le scénario HTTP complet de suppression client sur PostgreSQL jetable
+        env:
+          DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_client_delete_test
+          API: http://127.0.0.1:3998/api
+          PORT: '3998'
+          JWT_SECRET: ci-only-jwt-secret-not-for-production-2026-12-29
+          CLIENT_DELETE_ENABLED: '1'
+          BACKUP_DIR: /tmp/managerpro-client-delete-backups
+          MAIL_MODE: json
+          FILE_STORAGE_BACKEND: postgres
+        run: |
+          set -euo pipefail
+          mkdir -p "$BACKUP_DIR"
+          node src/server.js > /tmp/managerpro-client-delete-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent "$API/health" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent "$API/health" >/dev/null
+          node test/client-permanent-delete.js ci_superadmin 'CiSuperadmin#2026-12-29'
