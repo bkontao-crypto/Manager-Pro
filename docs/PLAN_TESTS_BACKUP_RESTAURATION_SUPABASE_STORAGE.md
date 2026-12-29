@@ -2,7 +2,7 @@
 
 Date : 2026-12-28
 Branche : `feat/supabase-storage-test`
-Statut : audit en lecture seule ; aucun code de sauvegarde/restauration modifié.
+Statut : cycle de sauvegarde/restauration complet validé en CI sur environnements jetables ; limites opérationnelles et Windows natif consignées ci-dessous.
 
 ## Preuves déjà acquises
 
@@ -334,3 +334,19 @@ Branche : `feat/supabase-storage-test`.
 
 - Correctif PowerShell découvert par le runner Windows : l'apostrophe typographique U+2019 dans une chaîne était interprétée comme délimiteur par le parseur. Le message a été reformulé ; les chemins finissant par un antislash ont aussi été remplacés par le caractère `[char]92` pour éviter toute ambiguïté. Le run #254 confirme la syntaxe.
 - Une assertion statique existante (`test/step26-complete-backup-static.js`) a été alignée sur le libellé SHA-256 actuel ; le contrôle de hash reste actif.
+
+## Dixième tranche — archive ZIP complète et restauration depuis le ZIP (2026-12-29)
+
+- PR #112 fusionnée dans `feat/supabase-storage-test` uniquement ; commit squash `66c928628ee911483a179bbc9505361c3286d051`. Aucune fusion dans `main`.
+- CI GitHub Actions run #257 (`52467287865`) : **SUCCESS**, jobs `storage-tests` et `windows-backup-script-syntax`.
+- Le test `test/supabase-storage-full-restore-integration.js` exécute désormais le véritable `scripts/windows/backup-complete.ps1` sous PowerShell 7 dans le runner jetable Ubuntu, avec :
+  - deux bases PostgreSQL 17 locales jetables et distinctes ;
+  - trois objets synthétiques dans le bucket privé Supabase de test, sous un préfixe source CI unique ;
+  - un fichier synthétique imbriqué dans `UPLOAD_DIR` ;
+  - variables de test uniquement, sans `.env` ajouté à l'archive.
+- Le ZIP créé est extrait indépendamment (`unzip`) ; le test compare l'inventaire extrait au manifeste, vérifie chaque taille et chaque SHA-256, contrôle la présence du dump SQL, du manifeste Storage et du fichier local, refuse les chemins dangereux et vérifie l'absence de la clé Service Role et de `.env`.
+- La restauration est lancée à partir des seuls fichiers extraits du ZIP : dump PostgreSQL vers la base locale cible vide et objets Storage vers un préfixe de restauration distinct. Le moteur vérifie le remappage des clés `stored_files`, les références métier, le nombre d'objets, les tailles et SHA-256.
+- Les trois références synthétiques (achats, justificatif, messagerie) sont conservées ; la reprise idempotente et les contrôles d'objet manquant/orphelin sont exécutés dans le même scénario. Le test HTTP de suppression client/PDF existant passe aussi dans le run #257.
+- Le script PowerShell a été rendu indépendant des séparateurs de chemin et la copie de `UPLOAD_DIR` conserve les fichiers directement sous `uploads/`.
+- **Limite à ne pas masquer :** l'exécution intégrale du script ZIP a été réalisée sous PowerShell 7 sur Linux CI, pas sur un poste Windows natif. Le job `windows-latest` valide la syntaxe PowerShell, mais ne fait pas encore tourner le scénario complet sur Windows. La compatibilité opérationnelle native Windows doit donc rester distincte de cette preuve CI.
+- Aucun accès Render, aucune base de production, aucun bucket de production, aucun déploiement, aucune bascule de stockage. L'inventaire réel des chemins locaux sur Render reste non effectué.
