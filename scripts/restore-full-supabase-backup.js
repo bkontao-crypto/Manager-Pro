@@ -93,14 +93,28 @@ function quoteIdent(value) {
 }
 
 async function collectStorageReferences(client) {
+  // Les références historiques sont réparties dans des colonnes textuelles et JSON :
+  // photo_path, file_path, attachment_path, receipt_url, image_path, handwritten_path,
+  // storage_ref et app_settings.value. On inspecte toutes les colonnes compatibles.
   const columns = await client.query(
-    "SELECT table_schema,table_name FROM information_schema.columns WHERE column_name='storage_ref' AND table_schema='public' ORDER BY table_name"
+    "SELECT table_schema,table_name,column_name FROM information_schema.columns " +
+    "WHERE table_schema='public' AND data_type IN ('text','character varying','character','json','jsonb') " +
+    "ORDER BY table_name,ordinal_position"
   );
   const refs = [];
   for (const item of columns.rows) {
     const table = quoteIdent(item.table_schema) + '.' + quoteIdent(item.table_name);
-    const result = await client.query('SELECT storage_ref FROM ' + table + ' WHERE storage_ref IS NOT NULL');
-    for (const row of result.rows) refs.push({ table: item.table_name, value: String(row.storage_ref) });
+    const column = quoteIdent(item.column_name);
+    const result = await client.query(
+      'SELECT ' + column + '::text AS reference_value FROM ' + table +
+      ' WHERE ' + column + ' IS NOT NULL AND ' + column + "::text ~* 'stored_files:[0-9a-f-]{36}'"
+    );
+    for (const row of result.rows) {
+      const value = String(row.reference_value || '');
+      for (const match of value.matchAll(/stored_files:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi)) {
+        refs.push({ table: item.table_name, column: item.column_name, value: match[0], id: match[1].toLowerCase() });
+      }
+    }
   }
   return refs;
 }
@@ -141,13 +155,18 @@ async function remapDatabaseKeys(client, sourcePrefix, targetPrefix, manifest) {
 
 async function verifyRestoredState(client, targetPrefix, manifest, changes) {
   const refs = await collectStorageReferences(client);
-  const fileRows = await client.query("SELECT id,storage_key,file_size,sha256 FROM stored_files WHERE storage_provider='supabase' ORDER BY id");
-  const byId = new Map(fileRows.rows.map(row => [String(row.id), row]));
+  const allFileRows = await client.query("SELECT id,storage_provider,storage_key,file_size,sha256 FROM stored_files ORDER BY id");
+  const byId = new Map(allFileRows.rows.map(row => [String(row.id).toLowerCase(), row]));
   for (const ref of refs) {
-    const match = /^stored_files:([0-9a-f-]{36})(?:\.|$)/i.exec(ref.value);
-    if (!match) throw new Error('Référence Storage non reconnue dans ' + ref.table + '.');
-    if (!byId.has(match[1])) throw new Error('Référence sans ligne stored_files dans ' + ref.table + '.');
+    const row = byId.get(ref.id);
+    if (!row) throw new Error('Référence sans ligne stored_files dans ' + ref.table + '.' + ref.column + '.');
+    // Les fichiers PostgreSQL conservent leur BYTEA dans le dump SQL.
+    // Seuls les objets Supabase sont attendus dans le manifeste Storage.
+    if (row.storage_provider === 'supabase' && !String(row.storage_key || '').startsWith(targetPrefix + '/')) {
+      throw new Error('Référence Supabase non remappée dans ' + ref.table + '.' + ref.column + '.');
+    }
   }
+  const fileRows = await client.query("SELECT id,storage_key,file_size,sha256 FROM stored_files WHERE storage_provider='supabase' ORDER BY id");
   if (fileRows.rowCount !== changes.length) throw new Error('Nombre de lignes stored_files modifié pendant la vérification.');
   const inventory = await storage.listObjects(targetPrefix, { maxObjects: 100000 });
   if (inventory.length !== manifest.objects.length) throw new Error('Objets Storage manquants ou orphelins après restauration.');
