@@ -110,7 +110,7 @@ try {
     $manifest = [ordered]@{
         created_at    = (Get-Date).ToString('s')
         machine       = $env:COMPUTERNAME
-        note          = 'Archive de données (base + fichiers téléversés), sans .env ni code secret.'
+        note          = 'Archive de données (base + fichiers locaux + objets Supabase Storage), sans .env ni code secret.'
         database_dump = $dump.Name
         file_count    = $entries.Count
         files         = $entries
