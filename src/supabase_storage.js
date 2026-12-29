@@ -131,6 +131,7 @@ async function listObjects(prefix = '', { limit = 1000, maxObjects = 100000 } = 
           found.push({
             name: objectPath,
             size: Number(entry.metadata?.size ?? entry.metadata?.contentLength ?? 0),
+            content_type: entry.metadata?.mimetype || entry.metadata?.contentType || null,
             updated_at: entry.updated_at || null
           });
           if (found.length > maximum) throw new Error('Inventaire Storage dépassant la limite de sécurité.');
