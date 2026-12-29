@@ -264,26 +264,28 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Démarrer PostgreSQL 17 natif Windows
-        uses: ikalnytskyi/action-setup-postgres@v9
-        with:
-          postgres-version: "17"
-          username: managerpro
-          password: managerpro_test_only
-          database: managerpro_storage_source_test
-      - name: Préparer la seconde base jetable et vérifier les binaires natifs
+      - name: Démarrer PostgreSQL 17 préinstallé sur le runner Windows
         shell: pwsh
-        env:
-          PGPASSWORD: managerpro_test_only
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($tool in @('pg_dump', 'psql', 'createdb')) {
-            $command = Get-Command $tool -ErrorAction Stop
-            Write-Host ("{0}: {1}" -f $tool, $command.Source)
+          $service = Get-Service -Name 'postgresql-x64-17' -ErrorAction Stop
+          Set-Service -Name $service.Name -StartupType Manual
+          Start-Service -Name $service.Name
+          $pgBin = if ($env:PGBIN) { $env:PGBIN } else { 'C:\Program Files\PostgreSQL\17\bin' }
+          if (-not (Test-Path -LiteralPath (Join-Path $pgBin 'pg_dump.exe'))) {
+            throw ("Binaire PostgreSQL 17 introuvable dans " + $pgBin)
           }
-          & createdb --host 127.0.0.1 --username managerpro managerpro_storage_restore_test
-          & psql --host 127.0.0.1 --username managerpro --dbname managerpro_storage_source_test --command 'SELECT version();'
-          & psql --host 127.0.0.1 --username managerpro --dbname managerpro_storage_restore_test --command 'SELECT version();'
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $pgBin
+          $env:PGPASSWORD = 'root'
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname postgres --command "ALTER USER postgres WITH PASSWORD 'managerpro_test_only';"
+          if ($LASTEXITCODE -ne 0) { throw 'Impossible de sécuriser le compte PostgreSQL jetable.' }
+          $env:PGPASSWORD = 'managerpro_test_only'
+          & (Join-Path $pgBin 'createdb.exe') --host 127.0.0.1 --username postgres managerpro_storage_source_test
+          if ($LASTEXITCODE -ne 0) { throw 'Création de la base source jetable impossible.' }
+          & (Join-Path $pgBin 'createdb.exe') --host 127.0.0.1 --username postgres managerpro_storage_restore_test
+          if ($LASTEXITCODE -ne 0) { throw 'Création de la base de restauration jetable impossible.' }
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname managerpro_storage_source_test --command 'SELECT version();'
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname managerpro_storage_restore_test --command 'SELECT version();'
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Exécuter le cycle ZIP complet sur Windows natif et cibles jetables
