@@ -60,6 +60,7 @@ async function exportObjects(destination, options = {}) {
       manifestObjects.push({
         key: relative.split(path.sep).join('/'),
         size: bytes.length,
+        content_type: item.content_type || null,
         sha256: storage.sha256(bytes),
         updated_at: item.updated_at || null
       });
