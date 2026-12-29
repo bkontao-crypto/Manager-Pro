@@ -297,4 +297,9 @@ Un `catch` orphelin préexistant dans `src/purchase_orders.js` empêchait le cha
 ### Périmètre inchangé
 La migration 141 et les tests d'intégration ont été exécutés uniquement sur les bases jetables et le bucket Supabase de test. Aucun accès Render, aucune base réelle, aucune migration de production, aucun déploiement, aucune activation Storage et aucune modification de `main`.
 
-La validation CI post-fusion sur le commit de la branche cible est suivie séparément ; ne pas confondre cette exécution avec les runs #202/#203 déjà réussis.
+La validation CI post-fusion sur le commit de la branche cible est également réussie : run #204 (`52454923004`). Le test HTTP complet y repasse avec succès.
+
+
+### Confirmation CI post-fusion (2026-12-29)
+
+Le run GitHub Actions #204 (`52454923004`), déclenché après la fusion de la PR #107 dans `feat/supabase-storage-test`, est terminé avec succès. Le scénario HTTP complet a de nouveau passé sur une base PostgreSQL jetable neuve : rollback après panne simulée, suppression finale, archive, références `app_settings`, fichier partagé, isolation du client B et protections d'audit. Les migrations 001–141 et les échanges Storage de test sont verts sur cette exécution post-fusion.
