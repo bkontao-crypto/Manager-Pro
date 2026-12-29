@@ -224,3 +224,17 @@ Inventaire statique des sources et migrations réalisé en lecture seule. Aucun 
 - Tests statiques ajoutés dans `test/step23-isolated-backups-static.js` pour l'inclusion des lignes, le refus des objets Supabase distants et la réhydratation Buffer.
 - Le commit de cette tranche est présent sur `feat/storage-reference-verifier`. Aucun statut GitHub Actions n'est encore remonté pour le commit le plus récent ; validation CI en attente.
 - Limite : cette tranche couvre les fichiers centraux `stored_files` référencés dans les données du paquet. Elle ne rend pas encore le format logique client compatible avec les objets distants, et ne résout pas les fichiers historiques hors `stored_files`.
+
+
+## Douzième tranche — archives mensuelles et sauvegarde Windows (2026-12-29)
+
+- `src/monthly_archive.js` inclut désormais les pièces jointes originales de `purchase_attachments` dans le dossier Achats de l'archive mensuelle, qu'elles soient encore en BYTEA ou référencées par `storage_ref`. Une pièce jointe introuvable provoque l'échec de génération au lieu d'être omise silencieusement.
+- `scripts/windows/backup-complete.ps1` refuse maintenant de créer une archive si `UPLOAD_DIR` est absent : il ne fabrique plus un dossier uploads vide qui donnerait l'impression d'une sauvegarde complète.
+- Nouveau contrôle en lecture seule `scripts/check-supabase-storage-backup-required.js` : compte les lignes `stored_files.storage_provider='supabase'` et impose `BACKUP_INCLUDE_SUPABASE_STORAGE=1` si des objets distants existent, même si `FILE_STORAGE_BACKEND` a été remis à PostgreSQL. Les schémas antérieurs sans colonne `storage_provider` sont reconnus.
+- Tests statiques correspondants ajoutés à `test/step26-complete-backup-static.js` ; workflow Storage élargi pour exécuter ces tests et vérifier la syntaxe des modules touchés.
+- Ces changements sont sur la branche `feat/storage-reference-verifier`, PR brouillon #105 vers `feat/supabase-storage-test`. CI non encore confirmée au moment de cette note.
+
+### Limites
+- Les justificatifs de dépenses et autres fichiers indépendants doivent encore être examinés dans le parcours de l'archive mensuelle.
+- Le contrôle Windows détecte les lignes Supabase du registre `stored_files`, pas des objets déposés manuellement dans le bucket sans référence DB.
+- L'inventaire runtime Render et la validation réelle sur un disque Windows restent à faire dans des conditions de test autorisées.
