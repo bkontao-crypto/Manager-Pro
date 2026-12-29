@@ -238,3 +238,11 @@ Inventaire statique des sources et migrations réalisé en lecture seule. Aucun 
 - Les justificatifs de dépenses et autres fichiers indépendants doivent encore être examinés dans le parcours de l'archive mensuelle.
 - Le contrôle Windows détecte les lignes Supabase du registre `stored_files`, pas des objets déposés manuellement dans le bucket sans référence DB.
 - L'inventaire runtime Render et la validation réelle sur un disque Windows restent à faire dans des conditions de test autorisées.
+
+
+### Complément — justificatifs de dépenses dans l'archive mensuelle (2026-12-29)
+
+- Le parcours `buildExpenses` inclut désormais aussi les lignes de `expense_receipts` rattachées aux dépenses du mois, en plus des références historiques `expenses.receipt_url`.
+- Les fichiers sont lus depuis BYTEA historique ou depuis `stored_files` via `storage_ref`. Une pièce jointe manquante fait échouer l'archive, elle n'est pas omise silencieusement.
+- Le test statique de l'archive mensuelle couvre maintenant achats et justificatifs de dépenses.
+- Validation CI de ces derniers commits en attente.
