@@ -248,7 +248,7 @@ async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
     for (const row of pkgTable.rows) {
       const vals = cols.map(c => (def.has(c) || row[c] === undefined ? null : restoreColumnValue(row[c], t.types.get(c))));
       await client.query(`INSERT INTO public.${ident(name)} (${cols.map(ident).join(',')}) VALUES (${placeholders}) ${conflict}`, vals);
-      for (const c of def) if (cols.includes(c) && row[c] != null && !t.pk.includes(c)) later.push({ name, t, col: c, val: row[c], pk: t.pk.map(k => row[k]) });
+      for (const c of def) if (cols.includes(c) && row[c] != null && !t.pk.includes(c)) later.push({ name, t, col: c, val: restoreColumnValue(row[c], t.types.get(c)), pk: t.pk.map(k => row[k]) });
     }
   }
   for (const u of later) await client.query(`UPDATE public.${ident(u.name)} SET ${ident(u.col)}=$1 WHERE ${pkWhere(u.t, 2)}`, [u.val, ...u.pk]);
