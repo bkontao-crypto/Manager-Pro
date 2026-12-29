@@ -401,7 +401,10 @@ r.post('/purchase-orders/:id/attachments', need('purchase.manage'), body(z.objec
       [req.sid, p.id, b.receipt_id || null, name, b.mime, bytes.length, storageRef, b.note || null, req.user.id]);
     await audit(c, req, 'achats', 'Pièce jointe ajoutée au bon ' + p.id, 'purchases', p.id, null, { fichier: name, taille: bytes.length });
     return loadDetail(c, req.sid, p.id);
-  });
+  }); } catch (error) {
+    if (storageRef) await files.remove(storageRef).catch(() => {});
+    throw error;
+  }
   res.status(201).json(out);
 }));
 r.get('/purchase-orders/:id/attachments/:aid', need(...VIEW), wrap(async (req, res) => {
