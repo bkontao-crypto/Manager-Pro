@@ -24,7 +24,7 @@ check('Archive mensuelle inclut les pièces jointes originales des achats et éc
   const monthly = fs.readFileSync('src/monthly_archive.js', 'utf8');
   assert(monthly.includes('FROM purchase_attachments a JOIN purchases pu'));
   assert(monthly.includes('a.storage_ref') && monthly.includes('files.read(attachment.storage_ref)'));
-  assert(monthly.includes('Pièce jointe d’achat introuvable'));
+  assert(monthly.includes('pièce jointe d’achat introuvable'));
   assert(monthly.includes('Justificatifs/Achat_'));
 });
 console.log(`\n${n}/${n} contrôles statiques réussis.`);
