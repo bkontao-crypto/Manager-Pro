@@ -20,4 +20,11 @@ check('Sauvegarde détecte les objets Supabase réellement référencés même s
   const guard = fs.readFileSync('scripts/check-supabase-storage-backup-required.js', 'utf8');
   assert(backup.includes('check-supabase-storage-backup-required.js') && guard.includes("storage_provider='supabase'") && guard.includes('BACKUP_INCLUDE_SUPABASE_STORAGE'));
 });
+check('Archive mensuelle inclut les pièces jointes originales des achats et échoue si un fichier manque', () => {
+  const monthly = fs.readFileSync('src/monthly_archive.js', 'utf8');
+  assert(monthly.includes('FROM purchase_attachments a JOIN purchases pu'));
+  assert(monthly.includes('a.storage_ref') && monthly.includes('files.read(attachment.storage_ref)'));
+  assert(monthly.includes('Pièce jointe d’achat introuvable'));
+  assert(monthly.includes('Justificatifs/Achat_'));
+});
 console.log(`\n${n}/${n} contrôles statiques réussis.`);
