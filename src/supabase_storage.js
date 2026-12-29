@@ -149,13 +149,16 @@ async function listObjects(prefix = '', { limit = 1000, maxObjects = 100000 } = 
 async function remove(objectPath) {
   const cfg = config();
   await assertPrivateBucket(cfg);
-  const response = await checked(await fetch(cfg.base + '/storage/v1/object/' + encodeURIComponent(cfg.bucket), {
+  const response = await fetch(cfg.base + '/storage/v1/object/' + encodeURIComponent(cfg.bucket), {
     method: 'DELETE',
     headers: { ...headers(cfg, 'application/json'), Accept: 'application/json' },
     body: JSON.stringify({ prefixes: [String(objectPath || '')] }),
     signal: AbortSignal.timeout(15000)
-  }), 'delete');
-  return response.status !== 404;
+  });
+  // Une suppression déjà effectuée avant une panne DB est une réussite idempotente.
+  if (response.status === 404) return false;
+  await checked(response, 'delete');
+  return true;
 }
 
 function sha256(bytes) {
