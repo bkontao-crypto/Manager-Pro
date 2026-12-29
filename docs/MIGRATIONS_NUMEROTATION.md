@@ -36,3 +36,10 @@ L'ordre alphabétique entre fichiers de même numéro est stable (le nom complet
 - Migration 139 additive : les anciens octets BYTEA restent intacts ; nouvelles références externes stockées dans `storage_ref`.
 - Le test d'inventaire `test/supabase-storage-migration.js` a été mis à jour pour reconnaître 139 et vérifier ses deux contraintes de cohérence.
 - Cette migration n'a été exécutée que sur des tables synthétiques PostgreSQL jetables via le workflow de test ; aucune base réelle n'a été modifiée.
+
+
+## Mise à jour 2026-12-29 — migration 140 (branche de test uniquement)
+
+- Ajout de `140_messaging_storage.sql` pour le stockage central des pièces jointes de messagerie.
+- Le numéro 140 suit les migrations 137 à 139 déjà présentes sur les branches de test ; aucun fichier historique n'a été renommé.
+- Validation attendue sur PostgreSQL jetable via le workflow Supabase Storage ; aucune base réelle n'est concernée.
