@@ -19,8 +19,10 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN
     REVOKE ALL ON TABLE storage_deletion_outbox FROM anon;
+    REVOKE ALL ON SEQUENCE storage_deletion_outbox_id_seq FROM anon;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN
     REVOKE ALL ON TABLE storage_deletion_outbox FROM authenticated;
+    REVOKE ALL ON SEQUENCE storage_deletion_outbox_id_seq FROM authenticated;
   END IF;
 END $$;
