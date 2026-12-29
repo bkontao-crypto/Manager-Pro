@@ -26,5 +26,9 @@ check('Archive mensuelle inclut les pièces jointes originales des achats et éc
   assert(monthly.includes('a.storage_ref') && monthly.includes('files.read(attachment.storage_ref)'));
   assert(monthly.includes('pièce jointe d’achat introuvable'));
   assert(monthly.includes('Justificatifs/Achat_'));
+  assert(monthly.includes('FROM expense_receipts'));
+  assert(monthly.includes('files.read(receipt.storage_ref)'));
+  assert(monthly.includes('justificatif de dépense introuvable'));
+  assert(monthly.includes('Justificatifs/Depense_'));
 });
 console.log(`\n${n}/${n} contrôles statiques réussis.`);
