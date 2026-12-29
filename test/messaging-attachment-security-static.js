@@ -15,10 +15,9 @@ check('refuse les sources absentes et les chemins hors du répertoire de télév
   assert.match(src, /doit être situé dans le répertoire de téléversement/);
 });
 check('refuse les sources qui ne sont pas des fichiers ordinaires', () => assert.match(src, /if \(!stat\.isFile\(\)\)/));
-check('les noms stockés sont aléatoires et ne réutilisent pas le nom fourni', () => {
-  assert.match(src, /crypto\.randomBytes\(16\)\.toString\('hex'\)/);
-  assert.match(src, /safeStoredName\(fileMeta\.originalname/);
-  assert.match(src, /safeStoredName\(req\.body\.file_name\)/);
+check('les fichiers sont enregistrés sous des références opaques du moteur central', () => {
+  assert.match(src, /files\.saveBuffer\('messaging\/' \+ clientId/);
+  assert.match(src, /storage_ref/);
 });
 check('envoi de document valide la source avant toute copie', () => assert.match(src, /const sourceFile = resolveUploadSource\(req\.body\.file_path\);[\s\S]*?fs\.copyFileSync\(sourceFile\.path, dest\)/));
 check('téléchargement limité au client et aux membres de la conversation', () => {
