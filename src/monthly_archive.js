@@ -295,7 +295,6 @@ async function buildExpenses(ctx) {
     }
     const expense = exp2.find(e => Number(e.id) === Number(receipt.expense_id));
     const day = expense?.d || 'date-inconnue';
-    const category = A.slug(expense?.category || 'depense');
     const safeName = A.slug(receipt.filename || ('justificatif-' + receipt.id));
     out.push({
       path: `${A.FOLDERS.expenses}/Justificatifs/Depense_${day}_${receipt.expense_id}_${receipt.id}_${safeName}`,
