@@ -277,3 +277,24 @@ Branche dédiée : `feat/client-storage-delete-safety` — PR brouillon #106 ver
 - Le nettoyage Storage est différé et reprenable ; tant que la file contient des lignes, les métadonnées restent présentes.
 - Les références non structurées hors colonnes texte/JSON (ex. chemins locaux historiques) ne sont pas transformées par cette tranche.
 - Aucun accès Render, base réelle, bucket de production, déploiement ou modification de `main`.
+
+
+## Mise à jour finale — test d'intégration complet et intégration branche (2026-12-29)
+
+La tranche de sauvegarde/suppression client est intégrée dans `feat/supabase-storage-test` par la PR [#107](https://github.com/bkontao-crypto/Manager-Pro/pull/107), fusion squash commit `f7a5b20ec233ed9edccc3b880f76ffd9ad8ba9d1`. La PR #106 avait été fusionnée dans la branche intermédiaire ; la PR #107 a réconcilié les 19 fichiers de la tranche sur la branche Storage.
+
+### Preuves de validation
+- GitHub Actions run #202 (`52454585387`) : succès sur la branche source après correction du démarrage du serveur.
+- GitHub Actions run #203 (`52454594057`) : succès sur la PR vers `feat/supabase-storage-test`.
+- Le workflow crée une base PostgreSQL jetable neuve, applique les migrations complètes 001–141, initialise un Super Admin CI et démarre l'API localement.
+- Test HTTP complet réussi : refus des confirmations incorrectes (403/400/404), panne simulée (409) avec rollback intégral, suppression (200), archive téléchargeable, 33 lignes supprimées dans 19 tables, 4 fichiers BYTEA exclusifs supprimés.
+- Le fichier référencé uniquement par `app_settings` est inclus dans l'archive puis supprimé ; le fichier partagé est conservé ; le client B, ses références, les comptes globaux, rôles, factures plateforme et protections audit restent intacts.
+- Les tests de file Storage sur PostgreSQL jetable vérifient l'échec de suppression distante, la conservation des métadonnées/outbox puis la reprise réussie. Les échanges réels avec le bucket privé de test et les tests de restauration complète passent également.
+
+### Correctif de démarrage découvert pendant le test
+Un `catch` orphelin préexistant dans `src/purchase_orders.js` empêchait le chargement de l'API. Le bloc mal placé, qui référençait une variable locale à une autre route, a été retiré ; le fichier est maintenant inclus dans les contrôles `node --check` du workflow.
+
+### Périmètre inchangé
+La migration 141 et les tests d'intégration ont été exécutés uniquement sur les bases jetables et le bucket Supabase de test. Aucun accès Render, aucune base réelle, aucune migration de production, aucun déploiement, aucune activation Storage et aucune modification de `main`.
+
+La validation CI post-fusion sur le commit de la branche cible est suivie séparément ; ne pas confondre cette exécution avec les runs #202/#203 déjà réussis.
