@@ -681,6 +681,8 @@ r.post('/:id/close', need('shift.close'), body(closeSchema), wrap(async (req, re
         if (!cid) throw new HttpError(400, 'Client requis pour le carburant à crédit');
         const { rows: [cu] } = await c.query('SELECT * FROM customers WHERE id = $1 AND station_id = $2 FOR UPDATE', [cid, req.sid]);
         if (!cu) throw new HttpError(400, 'Client inconnu');
+        if (cu.active === false) throw new HttpError(409, 'Client inactif (archivé) : réactivez ' + cu.name + ' avant une vente à crédit.');
+        if (cu.credit_blocked) throw new HttpError(409, 'Crédit bloqué pour ' + cu.name);
         if (cu.credit_limit > 0 && cu.balance + credit > cu.credit_limit) throw new HttpError(409, 'Limite de crédit dépassée pour ' + cu.name);
         await c.query('UPDATE customers SET balance = balance + $2 WHERE id = $1 AND station_id = $3', [cid, credit, req.sid]);
         await ledger(c, { customer: cid, station: req.sid, kind: 'credit', amount: credit, ref: ['shifts', s.id], by: req.user.id });
