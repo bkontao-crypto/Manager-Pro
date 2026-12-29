@@ -129,7 +129,9 @@ try {
     }
     $ok = $true
     Write-Host ''
-    Write-Host ('Sauvegarde complète vérifiée : ' + $archive + ' (' + [math]::Round((Get-Item -LiteralPath $archive).Length / 1MB, 2) + ' Mo, ' + $entries.Count + ' fichiers)') -ForegroundColor Green
+    $archiveSizeMb = [math]::Round(((Get-Item -LiteralPath $archive).Length / 1MB), 2)
+    $summary = 'Sauvegarde complète vérifiée : {0} ({1} Mo, {2} fichiers)' -f $archive, $archiveSizeMb, $entries.Count
+    Write-Host $summary -ForegroundColor Green
     Write-Host 'Cette vérification ne remplace pas un test de restauration sur une base distincte.'
 } catch {
     Write-Host ('ÉCHEC : ' + $_.Exception.Message) -ForegroundColor Red
