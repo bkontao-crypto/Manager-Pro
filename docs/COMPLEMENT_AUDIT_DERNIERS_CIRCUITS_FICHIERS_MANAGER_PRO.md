@@ -63,13 +63,13 @@ Le test statique `test/step26-complete-backup-static.js` vérifie ces branchemen
 |---|---|
 | Dump PostgreSQL + export Storage + remappage des clés | Test d'intégration synthétique réussi |
 | Références `stored_files:` textuelles et JSON | Vérificateur étendu |
-| Sauvegarde logique client et BYTEA | PR #106 : inclut app_settings et objets Supabase vérifiés/embarqués jusqu'à 70 Mio ; CI en cours |
+| Sauvegarde logique client et BYTEA | PR #107 fusionnée dans `feat/supabase-storage-test` ; test HTTP complet et CI post-fusion #204 réussis |
 | Archives mensuelles achats/dépenses | Branchement ajouté et CI réussie |
 | Sauvegarde Windows / détection des objets distants | Garde-fous ajoutés et CI réussie |
 | Documents RH historiques | Contrat et usages à clarifier |
 | Rapports `usage_reports.pdf` | Inclus dans dump global, hors archive logique plateforme |
-| Suppression définitive et objets Storage | PR #106 : partage détecté, outbox transactionnelle et reprise ; validation CI en cours |
-| Réglages client dans sauvegarde logique | PR #106 : inclusion et restauration app_settings ajoutées ; validation CI en cours |
+| Suppression définitive et objets Storage | Intégrée ; fichiers partagés préservés, outbox 141, échec/reprise testés et CI post-fusion #204 réussie |
+| Réglages client dans sauvegarde logique | `app_settings` inclus/restauré ; scénario app_settings-only et fichier partagé validés sur PostgreSQL jetable |
 | Inventaire réel Render / base réelle | Non exécuté ; autorisation runtime distincte nécessaire |
 
 ## Autorisations et limites
@@ -105,3 +105,8 @@ La PR #107 est fusionnée dans `feat/supabase-storage-test` (commit `f7a5b20ec23
 Un défaut syntaxique préexistant de `src/purchase_orders.js` empêchait le démarrage du serveur ; le bloc `catch` orphelin a été retiré et ce fichier est désormais contrôlé en CI.
 
 **État :** cette tranche est intégrée dans `feat/supabase-storage-test`. Le run post-fusion de la branche cible est suivi séparément. Aucune base réelle, Render, bucket de production, branche `main`, activation Storage ou déploiement n'a été touché.
+
+
+### Confirmation post-fusion — run #204 (2026-12-29)
+
+Le run #204 (`52454923004`) sur la branche cible `feat/supabase-storage-test` est terminé avec succès après la fusion squash de la PR #107 (commit `f7a5b20ec233ed9edccc3b880f76ffd9ad8ba9d1`). Il revalide les migrations 001–141, le bucket privé Supabase de test, la restauration complète et le scénario HTTP complet de suppression client sur une base PostgreSQL jetable. La tranche est intégrée et vérifiée sur la branche cible.
