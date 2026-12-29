@@ -263,3 +263,4 @@ repo-hygiene 7/7 ; sw-coherence 8/8 ; banner-static 15 contrôles OK ; migration
 - Prochaine tâche : test sur téléphone réel (cache vidé), avec un compte pompiste et un quart ouvert.
 
 > 2026-12-29 (contrôle du contrat) : branche `correctif/controle-contrat`, non fusionnée (`Dossier CHANGELOG/CONTROLE_CONTRAT_2026-12-29.md`). **Prochaine tâche** : fusion par le propriétaire.
+> 2026-12-29 (règles de paie par station) : branche `correctif/regles-paie-par-station` (`Dossier CHANGELOG/REGLES_PAIE_PAR_STATION_2026-12-29.md`). **Prochaine tâche** : fusion, puis vérification des règles communes en production.
