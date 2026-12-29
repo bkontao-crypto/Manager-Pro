@@ -15,4 +15,9 @@ check('Archive échouée est supprimée et les répertoires temporaires nettoyé
 check('Script de sauvegarde n’expose pas le mot de passe en argument de ligne de commande', () => assert(!/--password\s+\$/.test(backup)));
 check('Guide documente sauvegarde combinée DB + uploads sur disque externe', () => assert(guide.includes('backup-complete.ps1') && guide.includes('SHA-256') && guide.includes('fichiers téléversés')));
 check('Le projet garde les scripts npm existants sans les remplacer', () => assert(pkg.scripts.backup === 'node src/backup.js' && pkg.scripts.test));
+check('Sauvegarde refuse un UPLOAD_DIR absent au lieu de créer une archive vide', () => assert(backup.includes("Test-Path -LiteralPath $uploadDir -PathType Container") && backup.includes('sauvegarde refusée pour éviter une archive incomplète') && !backup.includes("New-Item -ItemType Directory -Path (Join-Path $stage 'uploads')")));
+check('Sauvegarde détecte les objets Supabase réellement référencés même si le backend a changé', () => {
+  const guard = fs.readFileSync('scripts/check-supabase-storage-backup-required.js', 'utf8');
+  assert(backup.includes('check-supabase-storage-backup-required.js') && guard.includes("storage_provider='supabase'") && guard.includes('BACKUP_INCLUDE_SUPABASE_STORAGE'));
+});
 console.log(`\n${n}/${n} contrôles statiques réussis.`);
