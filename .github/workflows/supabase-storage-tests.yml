@@ -5,9 +5,15 @@ on:
   push:
     branches:
       - feat/supabase-storage-test
+      - feat/supabase-storage-attachments
     paths:
       - 'src/files.js'
       - 'src/supabase_storage.js'
+      - 'src/purchase_orders.js'
+      - 'src/manager_extras.js'
+      - 'migrations/139_storage_attachments.sql'
+      - 'test/supabase-storage-attachments-*.sql'
+      - 'test/supabase-storage-attachments-*.js'
       - 'migrations/137_supabase_storage.sql'
       - 'migrations/138_stored_files_rls.sql'
       - 'test/supabase-storage-*.js'
@@ -48,7 +54,7 @@ jobs:
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Exécuter les tests hors ligne Supabase
-        run: npm run test:supabase-storage
+        run: npm run test:supabase-storage && npm run test:supabase-storage-attachments
       - name: Préparer le schéma historique minimal isolé
         env:
           PGPASSWORD: managerpro_test_only
@@ -64,6 +70,12 @@ jobs:
           PGPASSWORD: managerpro_test_only
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-rls-setup.sql -f migrations/138_stored_files_rls.sql -f test/supabase-storage-rls-integration.sql
+
+      - name: Tester la migration 139 sur des tables jetables
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-attachments-setup.sql -f migrations/139_storage_attachments.sql -f test/supabase-storage-attachments-migration.sql
 
       - name: Tester les échanges réels avec le bucket Supabase de test
         env:
