@@ -25,6 +25,8 @@ const payload = Buffer.from('Manager PRO Supabase Storage integration test');
   try {
     await storage.upload(objectPath, payload, 'text/plain');
     uploaded = true;
+    const inventory = await storage.listObjects('ci-tests');
+    assert.ok(inventory.some(item => item.name === objectPath), 'L’objet téléversé est absent de l’inventaire Storage');
     assert.deepStrictEqual(await storage.download(objectPath), payload, 'Le contenu relu diffère du contenu envoyé');
     await storage.remove(objectPath);
     uploaded = false;
