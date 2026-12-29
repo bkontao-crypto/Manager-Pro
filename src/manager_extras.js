@@ -7,6 +7,7 @@ const express = require('express');
 const { z } = require('zod');
 const { pool, tx, HttpError, wrap, body, need, audit } = require('./core');
 const { swallow } = require('./safe');
+const files = require('./files');
 const r = express.Router();
 const num = v => Number(v) || 0;
 const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
@@ -102,19 +103,26 @@ r.post('/expenses/:id/receipts', need('expense.create'), body(z.object({
   if (bytes.length > MAX_RECEIPT) throw new HttpError(413, 'Fichier trop volumineux (1,5 Mo maximum) : réduisez la photo.');
   if (!magicOk(b.mime, bytes)) throw new HttpError(400, 'Le contenu du fichier ne correspond pas à son type.');
   const name = b.filename.replace(/[^\w.\- ]+/g, '_');
-  const row = await tx(async c => {
+  let storageRef = null;
+  let row;
+  try { row = await tx(async c => {
     const { rows: [e] } = await c.query('SELECT id, created_by FROM expenses WHERE id = $1 AND station_id = $2 AND deleted_at IS NULL FOR UPDATE', [req.params.id, req.sid]);
     if (!e) throw new HttpError(404, 'Dépense introuvable');
     // Seul l'auteur de la dépense peut joindre un justificatif (les responsables gardent la consultation).
     if (e.created_by !== req.user.id) throw new HttpError(403, 'Seul l\'auteur de la dépense peut joindre un justificatif.');
     const { rows: [n] } = await c.query('SELECT COUNT(*)::int AS n FROM expense_receipts WHERE expense_id = $1', [e.id]);
     if (n.n >= MAX_PER_EXPENSE) throw new HttpError(409, `Maximum ${MAX_PER_EXPENSE} justificatifs par dépense.`);
-    const { rows: [ins] } = await c.query(
-      'INSERT INTO expense_receipts(station_id, expense_id, filename, mime, size, data, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, filename, mime, size, created_at',
-      [req.sid, e.id, name, b.mime, bytes.length, bytes, req.user.id]);
+    storageRef = await files.save('expense-receipts/' + req.sid + '/' + e.id, 'data:' + b.mime + ';base64,' + bytes.toString('base64'), true);
+    const result = await c.query(
+      'INSERT INTO expense_receipts(station_id, expense_id, filename, mime, size, data, storage_ref, created_by) VALUES ($1,$2,$3,$4,$5,NULL,$6,$7) RETURNING id, filename, mime, size, created_at',
+      [req.sid, e.id, name, b.mime, bytes.length, storageRef, req.user.id]);
+    const ins = result.rows[0];
     await audit(c, req, 'dépenses', 'Justificatif ajouté à la dépense ' + e.id, 'expenses', e.id, null, { fichier: name, taille: bytes.length });
     return ins;
-  });
+  }); } catch (error) {
+    if (storageRef) await files.remove(storageRef).catch(() => {});
+    throw error;
+  }
   res.status(201).json(row);
 }));
 r.get('/expenses/:id/receipts', need('expense.create', 'report.view', 'finance.view'), wrap(async (req, res) => {
@@ -122,9 +130,11 @@ r.get('/expenses/:id/receipts', need('expense.create', 'report.view', 'finance.v
   res.json(rows);
 }));
 r.get('/expenses/:id/receipts/:rid', need('expense.create', 'report.view', 'finance.view'), wrap(async (req, res) => {
-  const { rows: [a] } = await pool.query('SELECT filename, mime, data FROM expense_receipts WHERE id = $1 AND expense_id = $2 AND station_id = $3', [req.params.rid, req.params.id, req.sid]);
+  const { rows: [a] } = await pool.query('SELECT filename, mime, data, storage_ref FROM expense_receipts WHERE id = $1 AND expense_id = $2 AND station_id = $3', [req.params.rid, req.params.id, req.sid]);
   if (!a) throw new HttpError(404, 'Justificatif introuvable');
-  res.set('Content-Type', a.mime).set('Content-Disposition', `inline; filename="${a.filename.replace(/[^\w.-]/g, '_')}"`).set('X-Content-Type-Options', 'nosniff').send(a.data);
+  const content = a.storage_ref ? await files.read(a.storage_ref) : a.data;
+  if (!content) throw new HttpError(404, 'Justificatif absent du stockage.');
+  res.set('Content-Type', a.mime).set('Content-Disposition', `inline; filename="${a.filename.replace(/[^\w.-]/g, '_')}"`).set('X-Content-Type-Options', 'nosniff').send(content);
 }));
 
 module.exports = { r, weeklySummary, summaryText, runWeekly, startScheduler, mondayOf, magicOk };

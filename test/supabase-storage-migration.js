@@ -28,6 +28,11 @@ const rlsSql = fs.readFileSync(rlsMigration, 'utf8');
 for (const token of ['ENABLE ROW LEVEL SECURITY', 'REVOKE ALL PRIVILEGES', 'anon, authenticated']) {
   assert.ok(rlsSql.includes(token), 'Élément de sécurité RLS manquant : ' + token);
 }
-assert.ok(!names.some(n => Number(n.slice(0, 3)) > 138), 'Un numéro supérieur à 138 est présent : réconcilier avant de continuer');
-console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 137 (Storage) et 138 (RLS) présentes.');
+assert.ok(fs.existsSync(path.join(dir, '139_storage_attachments.sql')), 'Migration 139 des pièces jointes absente');
+const attachmentsSql = fs.readFileSync(path.join(dir, '139_storage_attachments.sql'), 'utf8');
+for (const token of ['purchase_attachments_storage_location_check', 'expense_receipts_storage_location_check', 'ALTER COLUMN data DROP NOT NULL']) {
+  assert.ok(attachmentsSql.includes(token), 'Élément de migration 139 manquant : ' + token);
+}
+assert.ok(!names.some(n => Number(n.slice(0, 3)) > 139), 'Un numéro supérieur à 139 est présent : réconcilier avant de continuer');
+console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 137 (Storage), 138 (RLS) et 139 (pièces jointes) présentes.');
 console.log('Aucune migration exécutée sur une base.');

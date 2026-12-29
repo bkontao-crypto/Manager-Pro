@@ -100,3 +100,33 @@ La réconciliation est consignée dans `docs/MIGRATIONS_RECONCILIATION_2026-12-2
 ## Mise à jour — audit sauvegarde/restauration (2026-12-28)
 
 L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets Supabase Storage et que l'archive complète Windows actuelle copie `UPLOAD_DIR` uniquement. Les restaurations SQL ne recréent pas les objets distants. Le plan de tests isolés et les critères d'acceptation sont consignés dans `docs/PLAN_TESTS_BACKUP_RESTAURATION_SUPABASE_STORAGE.md`. Avant toute bascule, il faut tester une archive DB + objets externes, une restauration sur base/bucket distincts, la correspondance des références et les SHA-256. L'inventaire runtime Render reste à réaliser ; aucun accès ni changement de production n'a été effectué.
+
+
+## Deuxième tranche — achats et justificatifs de dépenses (branche `feat/supabase-storage-attachments`)
+
+- Les nouvelles pièces jointes de bons de commande passent par `src/files.js` et reçoivent une référence `stored_files:<uuid>.<ext>`.
+- Les nouveaux justificatifs de dépenses suivent le même circuit.
+- Les lignes historiques restent lisibles depuis leur colonne `data BYTEA`; les nouvelles lignes utilisent `storage_ref` avec `data=NULL`.
+- Migration additive 139 : ajoute `storage_ref`, rend `data` nullable et impose un emplacement unique (BYTEA historique OU référence externe).
+- En cas d'échec de transaction métier, le fichier nouvellement créé est supprimé pour éviter un objet orphelin.
+- Les tests CI vérifient les chemins de lecture/écriture et appliquent la migration 139 à des tables jetables contenant des lignes historiques.
+- Périmètre non couvert dans cette tranche : messagerie (formats jusqu'à 10 Mio et formats Office), fichiers RH/fiscal spécifiques, sauvegardes/restaurations et migration des anciennes données.
+- Aucune donnée historique n'est transférée ; aucune migration 139 n'est appliquée à une base réelle ; aucun déploiement ni bascule Render.
+
+
+## État de validation — 2026-12-29
+
+- Implémentation de la deuxième tranche poussée sur `feat/supabase-storage-attachments` ; PR de revue isolée #99 vers `feat/supabase-storage-test`.
+- Vérification de cohérence via GitHub : `package.json` est un JSON valide ; les deux modules appellent `files.save` / `files.read`, conservent la lecture des anciens BYTEA et nettoient les références créées si la transaction échoue.
+- Migration 139 et fixtures PostgreSQL jetables ajoutées au workflow.
+- Validation automatisée en attente du run GitHub Actions associé à la PR #99. Aucun résultat de test ne doit être déclaré avant son achèvement.
+- Aucun merge de la PR #99, aucune migration réelle, aucun changement Render et aucun déploiement.
+
+
+## Validation CI réussie — 2026-12-29
+
+- GitHub Actions run `52423686324` : **success** sur la branche `feat/supabase-storage-attachments`.
+- Suite hors ligne Supabase : 20/20 contrôles statiques, 8/8 tests unitaires, 8/8 tests adaptateur, 11/11 tests moteur fichiers, 11/11 contrôles sécurité et 9 contrôles de la tranche pièces jointes.
+- PostgreSQL 17 jetable : migrations 137 et 138 validées ; migration 139 appliquée avec succès aux tables synthétiques contenant des lignes BYTEA historiques ; nouvelles références externes acceptées et emplacement double refusé.
+- Projet Supabase Free de test : `upload/read/hash/delete/private-bucket OK`.
+- Cela valide les modules achats et justificatifs de dépenses sur cette branche ; cela ne signifie pas que ces changements sont activés sur Render ou en production.
