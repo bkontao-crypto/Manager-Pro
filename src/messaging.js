@@ -35,6 +35,12 @@ function resolveUploadSource(filePath) {
   return { path: source, stat };
 }
 
+/** Une source locale doit appartenir au dossier de messagerie du client appelant. */
+function assertClientUploadScope(sourcePath, clientId) {
+  const own = path.join(fs.realpathSync(path.resolve(process.env.UPLOAD_DIR || './uploads')), 'messaging', String(Number(clientId))) + path.sep;
+  if (!sourcePath.startsWith(own)) throw new HttpError(403, 'Fichier source hors de votre organisation.');
+}
+
 function safeStoredName(originalName) {
   const ext = path.extname(String(originalName || '')).replace(/[^a-zA-Z0-9.]/g, '').slice(0, 16);
   return crypto.randomBytes(16).toString('hex') + ext;
@@ -688,6 +694,7 @@ r.post('/messaging/conversations/:id/attachments', wrap(async (req, res) => {
     uploadBuffer = fs.readFileSync(req.file.path);
   } else {
     const source = resolveUploadSource(req.body.file_path);
+    assertClientUploadScope(source.path, clientId);
     fileMeta = {
       originalname: String(req.body.file_name || path.basename(source.path)).slice(0, 240),
       mimetype: String(req.body.mime_type || 'application/octet-stream').toLowerCase()
@@ -794,6 +801,7 @@ r.post('/messaging/send-document', body(z.object({
   const clientId = await clientIdOf(req.user.id);
   await assertSameClient(req.body.user_id, clientId);
   const sourceFile = resolveUploadSource(req.body.file_path);
+  assertClientUploadScope(sourceFile.path, clientId);
   if (sourceFile.stat.size <= 0 || sourceFile.stat.size > 10 * 1024 * 1024) {
     throw new HttpError(413, 'La taille maximale est de 10 Mo par fichier.');
   }
@@ -1535,4 +1543,4 @@ r.post('/messaging/alert-health/run', need('settings.edit', 'user.manage'), wrap
   res.json({ ok: true, result });
 }));
 
-module.exports = { r, sendSystemAlert, deliverSystemMessage, clientAdminIds, disabledPayload, resolveUploadSource, safeStoredName };
+module.exports = { r, sendSystemAlert, deliverSystemMessage, clientAdminIds, disabledPayload, resolveUploadSource, safeStoredName, assertClientUploadScope };

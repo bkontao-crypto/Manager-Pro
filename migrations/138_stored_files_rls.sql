@@ -5,4 +5,13 @@
 
 ALTER TABLE public.stored_files ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL PRIVILEGES ON TABLE public.stored_files FROM anon, authenticated;
+-- Les rôles anon/authenticated n'existent que sur Supabase : sur un PostgreSQL ordinaire (Render, PC), ne rien révoquer.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN
+    REVOKE ALL PRIVILEGES ON TABLE public.stored_files FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN
+    REVOKE ALL PRIVILEGES ON TABLE public.stored_files FROM authenticated;
+  END IF;
+END $$;

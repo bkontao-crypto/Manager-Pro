@@ -60,7 +60,7 @@ if (ipMax > 0) {
 }
 // Corps JSON : petite limite par défaut ; 16 Mo seulement sur les routes qui reçoivent des fichiers en base64
 // (images, logos, signatures, pièces jointes, imports Excel). JSON_BODY_LIMIT_DEFAULT=16mb rétablit l'ancien comportement partout.
-const BIG_BODY = /(\/images\/|\/me\/photo|\/branding|\/advertising\/|\/home\/media|\/imports(\/|$)|\/messaging|\/signature|\/subscription-payment-info|\/fiscal|\/logo|\/photo|\/upload|\/attachments?|\/files?)/i;
+const BIG_BODY = /(\/images\/|\/me\/photo|\/branding|\/advertising\/|\/home\/media|\/imports(\/|$)|\/messaging|\/signature|\/subscription-payment-info|\/fiscal|\/logo|\/photo|\/upload|\/attachments?|\/files?|\/hr\/v2\/documents)/i;
 const jsonSmall = express.json({ limit: process.env.JSON_BODY_LIMIT_DEFAULT || '2mb' });
 const jsonBig = express.json({ limit: '16mb' });   // JSON/base64 : imports et pièces jointes (limite fichier 10 Mo côté route)
 app.use((req, res, next) => (BIG_BODY.test(req.path) ? jsonBig : jsonSmall)(req, res, next));

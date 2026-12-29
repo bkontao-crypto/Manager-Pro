@@ -8,6 +8,7 @@ const { getSetting } = require('./admin');
 const { sendMail } = require('./mailer');
 const { sendSystemAlert } = require('./messaging');
 const docs = require('./docs');
+const files = require('./files');
 const r = express.Router();
 
 const D = c => `to_char(${c}, 'YYYY-MM-DD')`;
@@ -163,14 +164,26 @@ r.post('/hr/v2/documents', any('hr.documents.upload', 'hr.employee.documents', '
   issued_on: ymd.optional().nullable(),
   expires_on: ymd.optional().nullable(),
   notes: z.string().optional().nullable(),
+  data_url: z.string().min(30).optional().nullable(),
   file_path: z.string().optional().nullable()
 })), wrap(async (req, res) => {
-  const b = req.body;
-  const { rows: [x] } = await pool.query(
+  const { data_url, file_path, ...b } = req.body;
+  // Un chemin fourni par le navigateur pourrait désigner le fichier d'un autre client : seul le contenu est accepté.
+  if (file_path) throw new HttpError(400, 'Envoyez le fichier lui-même (data_url) : un chemin n’est pas accepté.');
+  const { rows: [emp] } = await pool.query('SELECT 1 FROM employees WHERE id = $1 AND station_id = $2', [b.employee_id, req.sid]);
+  if (!emp) throw new HttpError(404, 'Employé introuvable');
+  const stored = data_url ? await files.save('hr-documents/' + req.sid, data_url, true) : null;
+  let x;
+  try {
+    ({ rows: [x] } = await pool.query(
     `INSERT INTO hr_documents(station_id, employee_id, category, title, issued_on, expires_on, notes, file_path, uploaded_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-    [req.sid, b.employee_id, b.category, b.title, b.issued_on || null, b.expires_on || null, b.notes || null, b.file_path || null, req.user.id]
-  );
+      [req.sid, b.employee_id, b.category, b.title, b.issued_on || null, b.expires_on || null, b.notes || null, stored, req.user.id]
+    ));
+  } catch (error) {
+    if (stored) await files.remove(stored).catch(ignored);
+    throw error;
+  }
   await audit(pool, req, 'rh', `Document RH « ${b.title} »`, 'hr_documents', x.id, null, b);
   if (b.expires_on) {
     await pool.query(
@@ -180,6 +193,21 @@ r.post('/hr/v2/documents', any('hr.documents.upload', 'hr.employee.documents', '
     );
   }
   res.status(201).json({ id: x.id });
+}));
+
+r.get('/hr/v2/documents/:id/file', any('hr.documents.view', 'hr.employee.documents', 'hr.view', 'hr.manage'), requireModule('documents'), wrap(async (req, res) => {
+  const { rows: [d] } = await pool.query('SELECT title, file_path FROM hr_documents WHERE id = $1 AND station_id = $2', [+req.params.id || 0, req.sid]);
+  if (!d || !d.file_path) throw new HttpError(404, 'Document introuvable');
+  // Anciennes valeurs « chemin » : non servies tant que la migration ne les a pas contrôlées et converties.
+  if (!d.file_path.startsWith('stored_files:')) throw new HttpError(409, 'Ancien document non encore migré vers le stockage.');
+  const buf = await files.read(d.file_path);
+  if (!buf) throw new HttpError(404, 'Fichier absent du stockage');
+  const name = String(d.title || 'document').replace(/[^\w.-]+/g, '_') + '.' + d.file_path.split('.').pop();
+  res.set('Content-Type', await files.typeOf(d.file_path))
+    .set('Content-Disposition', `attachment; filename="${name}"`)
+    .set('X-Content-Type-Options', 'nosniff')
+    .set('Cache-Control', 'private, no-store')
+    .send(buf);
 }));
 
 // ---------- Équipes & Planning ----------

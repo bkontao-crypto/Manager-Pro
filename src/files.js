@@ -137,6 +137,14 @@ async function read(rel) {
   try { return p ? fs.readFileSync(p) : null; } catch { return null; }
 }
 
+// Objet distant non supprimé : repris plus tard par la file de suppression (migration 141).
+async function queueDeletion(id, key) {
+  await pool.query(
+    'INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name,project_url) VALUES($1,$2,$3,$4) ON CONFLICT (file_id) DO NOTHING',
+    [id, key, String(process.env.SUPABASE_STORAGE_BUCKET || ''), new URL(process.env.SUPABASE_URL).origin]
+  );
+}
+
 async function remove(rel) {
   const id = idOf(rel);
   if (id) {
@@ -148,7 +156,10 @@ async function remove(rel) {
       await pool.query('DELETE FROM stored_files WHERE id=$1', [id]);
       if (row?.storage_provider === 'supabase') {
         try { await storage.remove(row.storage_key); }
-        catch (error) { console.error('Supabase Storage cleanup failed:', error.message); }
+        catch (error) {
+          console.error('Supabase Storage cleanup failed:', error.message);
+          await queueDeletion(id, row.storage_key).catch(e => console.error('Supabase Storage cleanup not queued:', e.message));
+        }
       }
       return;
     }

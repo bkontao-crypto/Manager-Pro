@@ -42,6 +42,18 @@ on:
       - 'test/platform-usage-reports-pdf-restore.js'
       - 'package.json'
       - '.github/workflows/supabase-storage-tests.yml'
+      - 'src/files.js'
+      - 'src/storage_migration.js'
+      - 'src/hr_v2.js'
+      - 'src/fiscal.js'
+      - 'src/messaging.js'
+      - 'src/server.js'
+      - 'scripts/migrate-files-to-supabase.js'
+      - 'migrations/138_stored_files_rls.sql'
+      - 'migrations/142_storage_migration_journal.sql'
+      - 'test/_fake-supabase.js'
+      - 'test/storage-migration-postgres.js'
+      - 'test/storage-direct-path-http.js'
   workflow_dispatch:
   push:
     branches:
@@ -89,6 +101,15 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/supabase-storage-tests.yml'
+      - 'src/storage_migration.js'
+      - 'src/hr_v2.js'
+      - 'src/fiscal.js'
+      - 'src/server.js'
+      - 'scripts/migrate-files-to-supabase.js'
+      - 'migrations/142_storage_migration_journal.sql'
+      - 'test/_fake-supabase.js'
+      - 'test/storage-migration-postgres.js'
+      - 'test/storage-direct-path-http.js'
 
 permissions:
   contents: read
@@ -186,6 +207,19 @@ jobs:
           else
             npm run test:supabase-storage-integration && npm run test:supabase-storage-backup-integration && npm run test:supabase-storage-full-restore-integration
           fi
+
+      - name: Migrer une base neuve sans rôles Supabase, puis tester la migration historique et les dépôts par chemin
+        env:
+          PGPASSWORD: managerpro_test_only
+          DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_history_test
+          BACKUP_DIR: /tmp/managerpro-history-backups
+          MAIL_MODE: json
+        run: |
+          createdb -h 127.0.0.1 -U managerpro managerpro_history_test
+          node src/migrate.js
+          node src/setup.js ci_superadmin 'CiSuperadmin#2026-12-29' 'Station CI'
+          node test/storage-migration-postgres.js
+          node test/storage-direct-path-http.js
 
       - name: Préparer une base complète jetable pour le test HTTP de suppression client
         env:

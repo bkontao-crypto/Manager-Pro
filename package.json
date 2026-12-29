@@ -16,6 +16,7 @@
     "doctor": "node scripts/doctor.js",
     "access:rescue": "node scripts/access-key-rescue.js",
     "backup": "node src/backup.js",
+    "storage:migrate": "node scripts/migrate-files-to-supabase.js",
     "storage:export": "node scripts/export-supabase-storage.js",
     "storage:restore": "node scripts/restore-supabase-storage.js",
     "restore": "node src/restore.js",
