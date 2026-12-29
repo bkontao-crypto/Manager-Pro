@@ -83,6 +83,7 @@ on:
       - 'test/storage-deletion-*.sql'
       - 'test/storage-reference-audit-*.js'
       - 'test/client-permanent-delete-static.js'
+      - 'test/platform-usage-reports-pdf-restore.js'
       - 'test/messaging-attachment-security-static.js'
       - 'test/b1-messaging-attachments-direct-static.js'
       - 'package.json'
