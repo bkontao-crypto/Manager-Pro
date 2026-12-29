@@ -14,8 +14,9 @@ if (!['localhost','127.0.0.1','::1'].includes(url.hostname.replace(/^\[|\]$/g,''
   const client = new Client({ connectionString: raw });
   await client.connect();
   try {
-    await client.query('CREATE TABLE IF NOT EXISTS public.app_settings (key TEXT PRIMARY KEY, value JSONB NOT NULL)');
-    await client.query('TRUNCATE public.app_settings');
+    const existing = await client.query("SELECT to_regclass('public.app_settings') AS name");
+    if (existing.rows[0].name) throw new Error('Le test exige une base jetable sans table app_settings préexistante.');
+    await client.query('CREATE TABLE public.app_settings (key TEXT PRIMARY KEY, value JSONB NOT NULL)');
     const shared = '00000000-0000-4000-8000-000000000141';
     const exclusive = '00000000-0000-4000-8000-000000000142';
     const ownRows = [
@@ -31,7 +32,6 @@ if (!['localhost','127.0.0.1','::1'].includes(url.hostname.replace(/^\[|\]$/g,''
     assert.deepStrictEqual(result, [shared], 'le fichier référencé aussi par un autre client doit être conservé');
     console.log('storage-reference-audit-postgres : app_settings partagé conservé, fichier exclusif détecté OK');
   } finally {
-    await client.query('TRUNCATE public.app_settings').catch(() => {});
     await client.query('DROP TABLE IF EXISTS public.app_settings').catch(() => {});
     await client.end();
   }
