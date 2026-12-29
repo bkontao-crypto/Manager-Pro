@@ -146,3 +146,19 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 - Le contrôle compare toutes les références, les objets présents, les objets orphelins, les tailles et les SHA-256 ; il vérifie aussi la reprise idempotente et simule un objet manquant puis un objet sans référence.
 - Le workflow installe le client PostgreSQL 17 et crée deux bases jetables. L'exécution HTTP réelle attend le résultat CI ; aucune validation n'est déclarée à ce stade.
 - Périmètre strict : bucket Supabase test et bases PostgreSQL GitHub Actions jetables uniquement. Aucun accès Render, aucune base réelle, aucune migration réelle, aucune activation ni fusion vers `main`.
+
+
+## Validation complète — dump PostgreSQL + Supabase Storage (2026-12-29)
+
+- Scénario exécuté avec succès dans GitHub Actions : run `52429589728`, commit `3dc1ed1d356be4c8e1dfc7a3e7ef49cc1dac61c0).
+- Le test a construit deux bases PostgreSQL 17 locales jetables distinctes, appliqué les migrations 060/137/139/140 au schéma source synthétique, puis produit un vrai dump via `src/backup.js` et `pg_dump`.
+- Le dump a été restauré dans la seconde base vierge via `src/restore.js` et `psql`.
+- Trois objets synthétiques du bucket privé de test ont été exportés et restaurés sous un préfixe distinct.
+- Après restauration Storage, les trois clés `stored_files.storage_key` ont été remappées dans la base restaurée vers le nouveau préfixe ; les UUID des références de pièces jointes sont restés inchangés.
+- Vérification réussie : 3 références d'attachement (achats, justificatifs, messagerie), 3 lignes `stored_files`, 3 objets Storage ; chaque objet relu correspond à la taille et au SHA-256 enregistrés.
+- Reprise idempotente réussie : 0 nouvel upload, 3 objets identiques ignorés.
+- Contrôles négatifs réussis : un objet manquant et un objet Storage orphelin sont détectés comme erreurs.
+- Nettoyage des deux préfixes synthétiques terminé ; aucune donnée de test conservée.
+- Log de preuve : `Supabase full backup/restore integration : PostgreSQL dump + Storage + DB references + SHA-256 + resume + orphan checks + cleanup OK`.
+- Limite : schéma et enregistrements synthétiques couvrant les trois familles de pièces jointes migrées, pas un clone complet de toutes les tables de Manager PRO ni un inventaire des fichiers d'un environnement Render. Ce test ne prouve donc pas la restauration complète des données réelles.
+- Aucun accès Render, aucune base réelle, aucune migration réelle, aucun déploiement, aucune activation de `FILE_STORAGE_BACKEND=supabase`, aucune fusion vers `main`.
