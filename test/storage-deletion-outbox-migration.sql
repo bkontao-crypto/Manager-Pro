@@ -10,6 +10,13 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'colonne last_error absente';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema='public' AND table_name='storage_deletion_outbox'
+       AND column_name='project_url'
+  ) THEN
+    RAISE EXCEPTION 'colonne project_url absente';
+  END IF;
 END $$;
 
 INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name,project_url)
