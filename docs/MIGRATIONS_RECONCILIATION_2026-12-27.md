@@ -38,3 +38,12 @@ Les index historiques `docs/MIGRATIONS_INDEX.md` et `docs/MIGRATIONS_NUMEROTATIO
 - Migration 139 additive : les anciens octets BYTEA restent intacts ; nouvelles références externes stockées dans `storage_ref`.
 - Le test d'inventaire `test/supabase-storage-migration.js` a été mis à jour pour reconnaître 139 et vérifier ses deux contraintes de cohérence.
 - Cette migration n'a été exécutée que sur des tables synthétiques PostgreSQL jetables via le workflow de test ; aucune base réelle n'a été modifiée.
+
+
+## Validation CI réussie — 2026-12-29
+
+- GitHub Actions run `52423686324` : **success** sur la branche `feat/supabase-storage-attachments`.
+- Suite hors ligne Supabase : 20/20 contrôles statiques, 8/8 tests unitaires, 8/8 tests adaptateur, 11/11 tests moteur fichiers, 11/11 contrôles sécurité et 9 contrôles de la tranche pièces jointes.
+- PostgreSQL 17 jetable : migrations 137 et 138 validées ; migration 139 appliquée avec succès aux tables synthétiques contenant des lignes BYTEA historiques ; nouvelles références externes acceptées et emplacement double refusé.
+- Projet Supabase Free de test : `upload/read/hash/delete/private-bucket OK`.
+- Cela valide les modules achats et justificatifs de dépenses sur cette branche ; cela ne signifie pas que ces changements sont activés sur Render ou en production.
