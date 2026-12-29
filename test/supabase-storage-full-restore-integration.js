@@ -144,15 +144,15 @@ async function cleanup(prefix) {
     const exported = await exportObjects(exportDir,{ prefix:sourcePrefix });
     assert.strictEqual(exported.object_count,fixtures.length,'Export Storage incomplet.');
 
-    const restoredDb = spawnSync(process.execPath,['src/restore.js',dumpPath],{
-      cwd:path.join(__dirname,'..'),encoding:'utf8',env:{...process.env,DATABASE_URL:restoreUrl}
+    const completeRestore = await require('../scripts/restore-full-supabase-backup').restoreFullBackup(
+      { dump:dumpPath, storageExport:exportDir, targetPrefix },
+      { ...process.env, DATABASE_URL:restoreUrl }
+    );
+    assert.strictEqual(completeRestore.storage.restored,fixtures.length);
+    assert.strictEqual(completeRestore.storage.skipped,0);
+    assert.deepStrictEqual(completeRestore.verification,{
+      storage_references:fixtures.length, stored_files:fixtures.length, storage_objects:fixtures.length
     });
-    assert.strictEqual(restoredDb.status,0,'Restauration PostgreSQL échouée : '+(restoredDb.stderr||restoredDb.stdout||'code inconnu'));
-
-    const restoredStorage = await restoreObjects(exportDir,{targetPrefix});
-    assert.strictEqual(restoredStorage.restored,fixtures.length);
-    assert.strictEqual(restoredStorage.skipped,0);
-    await remapRestoredKeys(restoreClient);
     const proof = await verifyAllReferences(restoreClient,targetPrefix);
     assert.deepStrictEqual(proof,{attachment_references:fixtures.length,stored_files:fixtures.length,storage_objects:fixtures.length});
 
