@@ -14,7 +14,7 @@ async function processPendingStorageDeletes(db, storage = defaultStorage, { limi
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `SELECT id, file_id, storage_key, bucket_name
+      `SELECT id, file_id, storage_key, bucket_name, project_url
          FROM storage_deletion_outbox
         ORDER BY id
         LIMIT $1
@@ -24,6 +24,9 @@ async function processPendingStorageDeletes(db, storage = defaultStorage, { limi
     for (const row of rows) {
       try {
         if (!storage.isConfigured()) throw new Error('Supabase Storage non configuré : suppression différée.');
+        if (String(row.project_url) !== new URL(process.env.SUPABASE_URL).origin) {
+          throw new Error('Le projet Supabase configuré ne correspond pas au projet enregistré dans la file.');
+        }
         if (String(row.bucket_name) !== String(process.env.SUPABASE_STORAGE_BUCKET || '')) {
           throw new Error('Le bucket configuré ne correspond pas au bucket enregistré dans la file.');
         }
