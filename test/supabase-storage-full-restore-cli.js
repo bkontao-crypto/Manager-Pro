@@ -12,7 +12,7 @@ async function main() {
   });
   assert.throws(() => full.parseArgs(['--unknown','x']), /Argument inconnu/);
   assert.throws(() => full.validateTargetDatabaseUrl('postgres://u:p@example.com/db_test'), /local de test/);
-  assert.throws(() => full.validateTargetDatabaseUrl('postgres://u:p@localhost/db_prod'), /contienne/);
+  assert.throws(() => full.validateTargetDatabaseUrl('postgres://u:p@localhost/db_prod'), /contenir/);
   assert.throws(() => full.validateTargetDatabaseUrl('postgres://u:p@localhost/db_production_test'), /interdite/);
   assert.strictEqual(full.validateTargetDatabaseUrl('postgres://u:p@127.0.0.1:5432/managerpro_restore_test').database, 'managerpro_restore_test');
 
