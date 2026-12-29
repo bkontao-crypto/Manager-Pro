@@ -264,13 +264,13 @@ Branche dédiée : `feat/client-storage-delete-safety` — PR brouillon #106 ver
 - Les fichiers PostgreSQL BYTEA exclusifs sont supprimés dans la transaction. Les fichiers partagés sont conservés avec leur ligne `stored_files`.
 - Les objets Supabase exclusifs sont enregistrés dans `storage_deletion_outbox` avant le COMMIT ; leur ligne `stored_files` reste présente jusqu'à confirmation de la suppression distante.
 - Une route Super Admin permet de relancer le nettoyage. Les erreurs sont conservées dans la file (compteur de tentatives et dernier message). Une réponse HTTP 404 au DELETE est traitée comme une suppression déjà effectuée, pour reprendre après une panne entre Storage et PostgreSQL.
-- Migration additive 141 : file outbox avec unicité par fichier ; accès des rôles API publics révoqué.
+- Migration additive 141 : file outbox avec unicité par fichier, bucket et URL du projet Supabase épinglés ; accès table/séquence des rôles API publics révoqué.
 
 ### Tests ajoutés
-- Test unitaire : échec Storage simulé, entrée conservée, nouvelle tentative réussie et suppression du registre seulement après confirmation.
+- Test unitaire et test PostgreSQL jetable : échec Storage simulé, entrée persistée, registre conservé, nouvelle tentative réussie et suppression du registre seulement après confirmation. Le projet Supabase et le bucket doivent correspondre aux valeurs enregistrées.
 - Test PostgreSQL jetable : une référence JSON dans `app_settings` partagée entre deux clients conserve le fichier ; un fichier référencé uniquement par le client reste exclusif.
 - Test de migration : table, colonne d'erreur et unicité de `file_id`.
-- Le test d'intégration existant de suppression client est enrichi pour vérifier l'archive `app_settings`, le fichier partagé et la conservation de la référence de l'autre client.
+- Le test d'intégration existant de suppression client est enrichi pour vérifier un fichier référencé uniquement par `app_settings`, un fichier partagé, l'archive et la conservation de la référence de l'autre client. Il est syntaxiquement vérifié en CI ; son exécution exige un serveur local et une base complète jetable.
 - CI GitHub Actions en cours de validation ; aucune migration réelle n'a été appliquée.
 
 ### Limites et garde-fous
