@@ -1,10 +1,9 @@
 // Suppression définitive d'un compte client (Super Admin) — test d'intégration.
 // Usage : node test/client-permanent-delete.js <superadmin> <mot_de_passe>
-// Prérequis : serveur démarré sur une base de TEST migrée jusqu'à 128 avec CLIENT_DELETE_ENABLED=1 et BACKUP_DIR dédié ;
+// Prérequis : serveur démarré sur une base de TEST migrée jusqu'à 141 avec CLIENT_DELETE_ENABLED=1 et BACKUP_DIR dédié ;
 // DATABASE_URL pointe vers cette même base (le test y insère des lignes d'essai). Ne JAMAIS lancer sur la production.
 require('dotenv').config();
 const crypto = require('crypto');
-const zlib = require('zlib');
 const zlib = require('zlib');
 const { Pool } = require('pg');
 const BASE = process.env.API || 'http://localhost:3000/api';
