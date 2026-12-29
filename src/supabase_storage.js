@@ -85,6 +85,66 @@ async function download(objectPath) {
   return Buffer.from(await response.arrayBuffer());
 }
 
+async function listObjects(prefix = '', { limit = 1000, maxObjects = 100000 } = {}) {
+  const cfg = config();
+  const cleanPrefix = prefix ? String(prefix) : '';
+  if (cleanPrefix.startsWith('/') || cleanPrefix.endsWith('/') || cleanPrefix.includes('//')) {
+    throw new Error('Préfixe Storage invalide.');
+  }
+  if (cleanPrefix) cleanObjectPath(cleanPrefix);
+  const pageSize = Math.max(1, Math.min(1000, Number(limit) || 1000));
+  const maximum = Math.max(1, Math.min(100000, Number(maxObjects) || 100000));
+  await assertPrivateBucket(cfg);
+
+  const found = [];
+  const pending = [cleanPrefix];
+  const visited = new Set();
+  while (pending.length) {
+    const current = pending.shift();
+    if (visited.has(current)) continue;
+    visited.add(current);
+    let offset = 0;
+    while (true) {
+      const response = await checked(await fetch(
+        cfg.base + '/storage/v1/object/list/' + encodeURIComponent(cfg.bucket),
+        {
+          method: 'POST',
+          headers: { ...headers(cfg, 'application/json'), Accept: 'application/json' },
+          body: JSON.stringify({
+            prefix: current,
+            limit: pageSize,
+            offset,
+            sortBy: { column: 'name', order: 'asc' }
+          }),
+          signal: AbortSignal.timeout(15000)
+        }
+      ), 'list');
+      const entries = await response.json();
+      if (!Array.isArray(entries)) throw new Error('Réponse de liste Storage invalide.');
+      for (const entry of entries) {
+        if (!entry || typeof entry.name !== 'string' || !entry.name || entry.name === '.' || entry.name === '..') {
+          throw new Error('Entrée Storage invalide pendant l’inventaire.');
+        }
+        const objectPath = current ? current + '/' + entry.name : entry.name;
+        cleanObjectPath(objectPath);
+        if (entry.id || entry.metadata) {
+          found.push({
+            name: objectPath,
+            size: Number(entry.metadata?.size ?? entry.metadata?.contentLength ?? 0),
+            updated_at: entry.updated_at || null
+          });
+          if (found.length > maximum) throw new Error('Inventaire Storage dépassant la limite de sécurité.');
+        } else {
+          pending.push(objectPath);
+        }
+      }
+      if (entries.length < pageSize) break;
+      offset += entries.length;
+    }
+  }
+  return found.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 async function remove(objectPath) {
   const cfg = config();
   await assertPrivateBucket(cfg);
@@ -101,4 +161,4 @@ function sha256(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
-module.exports = { isConfigured, isEnabled, upload, download, remove, cleanObjectPath, sha256 };
+module.exports = { isConfigured, isEnabled, upload, download, listObjects, remove, cleanObjectPath, sha256 };

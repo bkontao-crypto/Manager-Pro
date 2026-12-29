@@ -67,3 +67,21 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 - Interdit : accès en écriture à la base Supabase principale, Render production, migration réelle, déploiement, bascule de `FILE_STORAGE_BACKEND`, fusion vers `main`.
 - L'inventaire du disque Render et toute commande sur son environnement nécessitent un accès runtime dédié et une validation distincte avant exécution.
 - Aucune sauvegarde/restauration réelle de production n'a été tentée.
+
+
+## Reprise après validation de la messagerie — 2026-12-29
+
+- La tranche messagerie est intégrée dans la branche de test `feat/supabase-storage-test` via PR #100 ; CI push et PR réussies.
+- Nouvelle branche de travail `feat/supabase-storage-backup`, sans lien avec `main`.
+- Première brique préparatoire : `src/supabase_storage.js` expose `listObjects(prefix, options)` ; parcours récursif, pagination, vérification `public=false`, validation des clés et plafond d'inventaire.
+- Test unitaire couvre les dossiers imbriqués ; test HTTP opt-in couvre la visibilité d'un objet temporaire dans le bucket privé de test.
+- PR #101 ouverte vers `feat/supabase-storage-test`, en brouillon. CI push en attente de fin d'initialisation au moment de cette mise à jour.
+
+### Étapes restantes avant toute migration ou bascule
+
+1. Valider la primitive d'inventaire en CI et sur le bucket de test.
+2. Construire l'export des objets Storage avec manifeste (clé relative, taille, SHA-256), sans secrets.
+3. Étendre l'archive complète pour inclure dump PostgreSQL + `UPLOAD_DIR` + objets Storage.
+4. Construire la restauration vers une base et un bucket de test distincts ; contrôler toutes les références et empreintes.
+5. Tester la reprise idempotente, les transferts partiels et la réconciliation des orphelins.
+6. L'inventaire réel Render reste une opération distincte : aucun accès runtime ni commande de diagnostic sur Render n'est autorisé par cette tâche.
