@@ -52,7 +52,15 @@ function validateInputs(args, env = process.env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_STORAGE_BUCKET) {
     throw new Error('Configuration Supabase Storage serveur incomplète.');
   }
-  if (!/(?:test|ci|sandbox)/i.test(env.SUPABASE_STORAGE_BUCKET)) throw new Error('Le bucket cible doit être identifié test/ci/sandbox.');
+  let supabaseHost = '';
+  try {
+    const parsedSupabase = new URL(env.SUPABASE_URL);
+    if (parsedSupabase.protocol !== 'https:') throw new Error();
+    supabaseHost = parsedSupabase.hostname;
+  } catch (_) { throw new Error('SUPABASE_URL doit être une URL HTTPS valide.'); }
+  if (supabaseHost !== 'txherrsevhplpveskyhp.supabase.co' || env.SUPABASE_STORAGE_BUCKET !== 'manager-pro-storage-test') {
+    throw new Error('Sécurité : seule l’instance Supabase de test Manager PRO et son bucket privé de test sont autorisés.');
+  }
   const manifestInfo = readManifest(args.storageExport);
   if (manifestInfo.manifest.prefix && (args.targetPrefix === manifestInfo.manifest.prefix ||
       args.targetPrefix.startsWith(manifestInfo.manifest.prefix + '/') ||
