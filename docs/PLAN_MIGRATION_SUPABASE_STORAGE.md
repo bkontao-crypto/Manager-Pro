@@ -130,3 +130,15 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - PostgreSQL 17 jetable : migrations 137 et 138 validées ; migration 139 appliquée avec succès aux tables synthétiques contenant des lignes BYTEA historiques ; nouvelles références externes acceptées et emplacement double refusé.
 - Projet Supabase Free de test : `upload/read/hash/delete/private-bucket OK`.
 - Cela valide les modules achats et justificatifs de dépenses sur cette branche ; cela ne signifie pas que ces changements sont activés sur Render ou en production.
+
+
+## Troisième tranche — messagerie (branche `feat/supabase-storage-messaging`, 2026-12-29)
+
+- Audit du circuit existant : limite de 10 Mio, formats PDF/images/GIF/texte/Word/Excel, rattachement par `client_id`, appartenance à la conversation et contrôle contractuel `messaging_attachments`.
+- Les nouveaux téléversements de conversation et envois de documents utilisent désormais `files.saveBuffer` et stockent une référence `storage_ref` dans `message_attachments`.
+- Les anciennes pièces jointes restent accessibles via leur `file_path` historique ; les nouvelles utilisent `file_path=NULL` et une référence centrale.
+- Migration additive 140 : élargit les types MIME et la taille maximale de `stored_files` à 10 Mio ; ajoute la référence externe et la contrainte d'emplacement unique sur `message_attachments`.
+- La route de téléchargement conserve les vérifications de client et d'appartenance à la conversation avant lecture Storage.
+- Nettoyage du fichier central si la transaction message/pièce jointe échoue.
+- Tests statiques et SQL PostgreSQL jetable ajoutés. CI en attente ; ne pas déclarer la tranche validée avant son résultat.
+- Aucun objet historique transféré, aucune migration réelle, aucun changement Render, aucun déploiement et aucune activation de `FILE_STORAGE_BACKEND=supabase`.
