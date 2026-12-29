@@ -165,10 +165,10 @@ function reviveJsonBuffer(value) {
 }
 function restoreColumnValue(value, dataType) {
   const restored = reviveJsonBuffer(value);
-  // node-postgres parses JSON/JSONB string scalars into JavaScript strings. Passing
-  // that string directly makes PostgreSQL parse it as raw JSON (and reject text
-  // such as `Station ...`). Re-encode scalar strings as valid JSON literals.
-  return (dataType === 'json' || dataType === 'jsonb') && typeof restored === 'string'
+  // node-postgres décode JSON/JSONB en valeurs JavaScript. Ré-encoder TOUTES
+  // les valeurs, y compris null (qui sinon devient SQL NULL), préserve le JSON
+  // scalaire : chaîne, nombre, booléen et null.
+  return dataType === 'json' || dataType === 'jsonb'
     ? JSON.stringify(restored)
     : restored;
 }
