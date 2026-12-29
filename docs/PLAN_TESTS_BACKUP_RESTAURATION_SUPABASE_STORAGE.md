@@ -324,7 +324,7 @@ Branche : `feat/supabase-storage-test`.
 - `scripts/check-supabase-storage-backup-required.js` exige `BACKUP_INCLUDE_SUPABASE_STORAGE=1` dès que Supabase est configuré, même si le registre DB ne contient aucune ligne distante ; il refuse aussi une configuration partielle.
 - `scripts/windows/backup-complete.ps1` active la vérification DB/manifeste et applique la même priorité des variables que `dotenv` : variables du processus avant `.env`.
 - Tests unitaires ajoutés pour objet manquant, objet orphelin, clé hors préfixe, taille divergente et SHA-256 divergent ; assertions statiques sur le script Windows et le contrôle de configuration.
-- CI #240 déclenchée sur le commit `ae4dfa310ccc1bce1cf4cbc0a5d3332558205279` ; résultat final à confirmer. Le script Windows n'a pas été exécuté sur un poste Windows réel.
+- CI #240 (`52464209481`) réussie sur le commit `ae4dfa310ccc1bce1cf4cbc0a5d3332558205279` : syntaxe, tests hors ligne, migrations 137–141, bucket privé, restauration complète PostgreSQL + Storage et scénario HTTP de suppression client sont verts. Le script Windows n'a pas été exécuté sur un poste Windows réel.
 
 ### Limites conservées
 
