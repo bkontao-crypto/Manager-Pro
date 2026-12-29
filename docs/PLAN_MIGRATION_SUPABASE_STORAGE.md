@@ -142,3 +142,19 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - Nettoyage du fichier central si la transaction message/pièce jointe échoue.
 - Tests statiques et SQL PostgreSQL jetable ajoutés. CI en attente ; ne pas déclarer la tranche validée avant son résultat.
 - Aucun objet historique transféré, aucune migration réelle, aucun changement Render, aucun déploiement et aucune activation de `FILE_STORAGE_BACKEND=supabase`.
+
+
+## Validation CI réussie — troisième tranche messagerie (2026-12-29)
+
+- PR #100 fusionnée dans `feat/supabase-storage-test` uniquement ; commit de fusion `96f50e05665e1517a9e04b5dc28462bca4798ed3`.
+- CI push `52426256525` et CI Pull Request `52426264365` : **success** sur le commit `bbe3e0ec4131582987184a745f7cc0ac252521bf`.
+- Migration 140 et tests messagerie validés dans la suite CI de la branche de test.
+- Cette fusion n'est pas une fusion vers `main`. Aucune migration réelle, aucun déploiement Render et aucune activation de `FILE_STORAGE_BACKEND=supabase`.
+
+## Quatrième tranche — sauvegarde/restauration Storage (préparation)
+
+- Branche dédiée `feat/supabase-storage-backup`, basée sur `feat/supabase-storage-test` après intégration de la messagerie.
+- PR de travail #101 : ajout initial de l'inventaire récursif paginé des objets du bucket privé, avec contrôle de confidentialité et limite de sécurité.
+- La sauvegarde complète doit inclure dump PostgreSQL + `UPLOAD_DIR` + objets Storage, manifeste et SHA-256 ; la restauration doit être testée vers une destination distincte.
+- Aucun transfert d'objets, aucune restauration et aucune suppression de source ne sont autorisés hors environnement synthétique de test.
+- CI de cette tranche en cours ; ne pas la déclarer validée avant le résultat.
