@@ -13,3 +13,14 @@ CREATE TABLE IF NOT EXISTS storage_deletion_outbox (
 );
 CREATE INDEX IF NOT EXISTS storage_deletion_outbox_created_idx
   ON storage_deletion_outbox (created_at, id);
+
+-- La file est strictement interne au serveur : aucun accès direct depuis les rôles API publics.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN
+    REVOKE ALL ON TABLE storage_deletion_outbox FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN
+    REVOKE ALL ON TABLE storage_deletion_outbox FROM authenticated;
+  END IF;
+END $$;
