@@ -228,6 +228,7 @@
     "test:supabase-storage-backup": "node test/supabase-storage-backup-unit.js",
     "test:supabase-storage-complete-backup": "node test/supabase-storage-complete-backup-static.js",
     "test:supabase-storage-restore": "node test/supabase-storage-restore-unit.js && node test/supabase-storage-restore-cli-static.js",
+    "test:supabase-storage-backup-integration": "node test/supabase-storage-backup-integration.js",
     "test:supabase-storage-files": "node test/supabase-storage-files-unit.js",
     "test:supabase-storage-attachments": "node test/supabase-storage-attachments-static.js",
     "test:supabase-storage-messaging": "node test/supabase-storage-messaging-static.js && node test/messaging-attachment-security-static.js && node test/b1-messaging-attachments-direct-static.js"
