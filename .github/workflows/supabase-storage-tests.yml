@@ -6,18 +6,21 @@ on:
     branches:
       - feat/supabase-storage-test
       - feat/supabase-storage-attachments
+      - feat/supabase-storage-messaging
     paths:
       - 'src/files.js'
+      - 'src/messaging.js'
       - 'src/supabase_storage.js'
       - 'src/purchase_orders.js'
       - 'src/manager_extras.js'
-      - 'migrations/139_storage_attachments.sql'
-      - 'test/supabase-storage-attachments-*.sql'
-      - 'test/supabase-storage-attachments-*.js'
       - 'migrations/137_supabase_storage.sql'
       - 'migrations/138_stored_files_rls.sql'
+      - 'migrations/139_storage_attachments.sql'
+      - 'migrations/140_messaging_storage.sql'
       - 'test/supabase-storage-*.js'
       - 'test/supabase-storage-*.sql'
+      - 'test/messaging-attachment-security-static.js'
+      - 'test/b1-messaging-attachments-direct-static.js'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/supabase-storage-tests.yml'
@@ -54,7 +57,7 @@ jobs:
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Exécuter les tests hors ligne Supabase
-        run: npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging
+        run: npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
       - name: Préparer le schéma historique minimal isolé
         env:
           PGPASSWORD: managerpro_test_only
@@ -70,14 +73,17 @@ jobs:
           PGPASSWORD: managerpro_test_only
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-rls-setup.sql -f migrations/138_stored_files_rls.sql -f test/supabase-storage-rls-integration.sql
-
       - name: Tester la migration 139 sur des tables jetables
         env:
           PGPASSWORD: managerpro_test_only
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-attachments-setup.sql -f migrations/139_storage_attachments.sql -f test/supabase-storage-attachments-migration.sql
-
-      - name: Tester la migration 140 de la messagerie sur PostgreSQL jetable\n        env:\n          PGPASSWORD: managerpro_test_only\n        run: |\n          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-messaging-setup.sql -f migrations/140_messaging_storage.sql -f test/supabase-storage-messaging-migration.sql\n\n      - name: Tester les échanges réels avec le bucket Supabase de test
+      - name: Tester la migration 140 de la messagerie sur PostgreSQL jetable
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-messaging-setup.sql -f migrations/140_messaging_storage.sql -f test/supabase-storage-messaging-migration.sql
+      - name: Tester les échanges réels avec le bucket Supabase de test
         env:
           SUPABASE_STORAGE_TESTS: '1'
           SUPABASE_STORAGE_TEST_URL: https://txherrsevhplpveskyhp.supabase.co
