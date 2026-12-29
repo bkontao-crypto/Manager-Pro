@@ -8,9 +8,13 @@ on:
       - 'src/purchase_orders.js'
       - 'src/supabase_storage.js'
       - 'src/supabase_storage_backup.js'
+      - 'src/supabase_storage_restore.js'
       - 'test/supabase-storage-backup-unit.js'
       - 'test/supabase-storage-complete-backup-static.js'
+      - 'test/supabase-storage-restore-unit.js'
+      - 'test/supabase-storage-restore-cli-static.js'
       - 'scripts/export-supabase-storage.js'
+      - 'scripts/restore-supabase-storage.js'
       - 'scripts/windows/backup-complete.ps1'
       - 'src/manager_extras.js'
       - 'migrations/139_storage_attachments.sql'
@@ -83,9 +87,9 @@ jobs:
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Vérifier la syntaxe JavaScript des modules modifiés
-        run: node --check src/files.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check scripts/export-supabase-storage.js
+        run: node --check src/files.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check src/supabase_storage_restore.js && node --check scripts/export-supabase-storage.js && node --check scripts/restore-supabase-storage.js
       - name: Exécuter les tests hors ligne Supabase
-        run: npm run test:supabase-storage-backup && npm run test:supabase-storage-complete-backup && npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
+        run: npm run test:supabase-storage-backup && npm run test:supabase-storage-complete-backup && npm run test:supabase-storage-restore && npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
       - name: Préparer le schéma historique minimal isolé
         env:
           PGPASSWORD: managerpro_test_only
