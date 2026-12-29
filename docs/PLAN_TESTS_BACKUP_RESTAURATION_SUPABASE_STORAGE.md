@@ -324,10 +324,13 @@ Branche : `feat/supabase-storage-test`.
 - `scripts/check-supabase-storage-backup-required.js` exige `BACKUP_INCLUDE_SUPABASE_STORAGE=1` dès que Supabase est configuré, même si le registre DB ne contient aucune ligne distante ; il refuse aussi une configuration partielle.
 - `scripts/windows/backup-complete.ps1` active la vérification DB/manifeste et applique la même priorité des variables que `dotenv` : variables du processus avant `.env`.
 - Tests unitaires ajoutés pour objet manquant, objet orphelin, clé hors préfixe, taille divergente et SHA-256 divergent ; assertions statiques sur le script Windows et le contrôle de configuration.
-- CI #240 (`52464209481`) réussie sur le commit `ae4dfa310ccc1bce1cf4cbc0a5d3332558205279` : syntaxe, tests hors ligne, migrations 137–141, bucket privé, restauration complète PostgreSQL + Storage et scénario HTTP de suppression client sont verts. Le script Windows n'a pas été exécuté sur un poste Windows réel.
+- CI #240 (`52464209481`) et #254 (`52465639773`) réussies. Le run #254 passe les deux jobs : `storage-tests` et `windows-backup-script-syntax` sur `windows-latest`. Les tests hors ligne, migrations 137–141, bucket privé, restauration complète PostgreSQL + Storage, scénario HTTP de suppression client et syntaxe PowerShell sont verts. Le script Windows n'a pas été exécuté opérationnellement sur un poste Windows réel.
 
 ### Limites conservées
 
 - Une comparaison manifeste/registre ne démontre pas que le dump SQL contenu dans la même archive correspond exactement au même instantané DB. Seule une restauration du dump exact suivie de la vérification des objets le démontre.
 - L'inventaire de chemins locaux et `UPLOAD_DIR` sur Render reste non effectué. `hr_documents.file_path` demeure non normalisé, sans flux d'upload/download confirmé.
 - Aucune base réelle, aucun bucket de production, aucun Render et aucune branche `main` ne sont concernés.
+
+- Correctif PowerShell découvert par le runner Windows : l'apostrophe typographique U+2019 dans une chaîne était interprétée comme délimiteur par le parseur. Le message a été reformulé ; les chemins finissant par un antislash ont aussi été remplacés par le caractère `[char]92` pour éviter toute ambiguïté. Le run #254 confirme la syntaxe.
+- Une assertion statique existante (`test/step26-complete-backup-static.js`) a été alignée sur le libellé SHA-256 actuel ; le contrôle de hash reste actif.
