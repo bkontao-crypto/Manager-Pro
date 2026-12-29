@@ -273,6 +273,12 @@ async function buildExpenses(ctx) {
   if (journal) out.push(journal); else notes.push('journal des dépenses non inclus (droit d\'export dépenses requis).');
   const exp2 = await q(`SELECT e.id, e.spent_on::text AS d, e.category, e.receipt_url FROM expenses e
       WHERE e.station_id = $1 AND e.deleted_at IS NULL AND e.spent_on >= $2::date AND e.spent_on <= $3::date ORDER BY e.spent_on, e.id`, P);
+  const expenseIds = exp2.map(e => e.id);
+  const receipts = expenseIds.length ? await q(
+    `SELECT id, expense_id, filename, mime, data, storage_ref FROM expense_receipts
+      WHERE station_id = $2 AND expense_id = ANY($1::bigint[]) ORDER BY expense_id, id`,
+    [expenseIds, sid]
+  ) : [];
   for (const e of exp2) {
     const ref = String(e.receipt_url || '');
     if (!/^stored_files:/.test(ref)) continue;              // justificatif stocké par l'application : joint à l'archive
@@ -281,6 +287,23 @@ async function buildExpenses(ctx) {
       const ext = (ref.split('.').pop() || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'bin';
       out.push({ path: `${A.FOLDERS.expenses}/Justificatifs/Depense_${e.d}_${A.slug(e.category)}_${e.id}.${ext}`, rows: 1, description: `Justificatif de la dépense n° ${e.id} (${e.category}, ${e.d})`, sources: 'expenses.receipt_url, stored_files', data: buf });
     }
+  }
+  for (const receipt of receipts) {
+    const bytes = receipt.storage_ref ? await files.read(receipt.storage_ref) : receipt.data;
+    if (!bytes || !Buffer.isBuffer(bytes) || !bytes.length) {
+      throw new HttpError(409, 'Archive mensuelle interrompue : justificatif de dépense introuvable (' + receipt.id + ').');
+    }
+    const expense = exp2.find(e => Number(e.id) === Number(receipt.expense_id));
+    const day = expense?.d || 'date-inconnue';
+    const category = A.slug(expense?.category || 'depense');
+    const safeName = A.slug(receipt.filename || ('justificatif-' + receipt.id));
+    out.push({
+      path: `${A.FOLDERS.expenses}/Justificatifs/Depense_${day}_${receipt.expense_id}_${receipt.id}_${safeName}`,
+      rows: 1,
+      description: 'Pièce jointe originale d’un justificatif de dépense',
+      sources: 'expense_receipts, expenses, stored_files',
+      data: bytes
+    });
   }
   const missing = exp2.filter(e => !e.receipt_url).length;
   if (missing) notes.push(`${missing} dépense(s) sans justificatif enregistré dans l'application.`);
