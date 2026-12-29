@@ -178,3 +178,12 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - CI push `52428122582` et PR `52428126444` : **success** sur le commit `83c764f07842b2065929d054cf220f0e5000fac0`.
 - La restauration réelle dans le bucket de test reste à valider avec des objets synthétiques ; aucune restauration de production n'a été tentée.
 - PR #102 reste en brouillon vers `feat/supabase-storage-test`. Aucun merge vers `main`, aucune migration réelle, aucun déploiement et aucune activation du stockage.
+
+
+## Validation du cycle réel export → restauration — 2026-12-29
+
+- Test HTTP réel sur le bucket de test : deux objets synthétiques exportés puis restaurés sous un autre préfixe, relus et comparés par octets et SHA-256.
+- Deuxième restauration idempotente : les deux objets déjà identiques sont ignorés ; nettoyage des préfixes temporaires confirmé.
+- CI push `52428392176` et CI PR `52428396296` : **success** sur le commit `d32a6648e8784977041c03003db0ff0f851f6ef5`.
+- PR #102 fusionnée dans `feat/supabase-storage-test` uniquement, merge commit `2081aef9928ec0f0a7082c8bfcc2e38386fc6aa9`.
+- Cette preuve couvre les objets synthétiques du bucket de test, pas la restauration combinée du dump PostgreSQL et de toutes les références métier. Aucune action production, Render ou `main`.
