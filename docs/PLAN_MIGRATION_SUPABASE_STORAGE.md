@@ -198,3 +198,16 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - Le workflow prépare deux bases jetables locales PostgreSQL 17 et refuse toute URL de base qui ne cible pas explicitement localhost et un nom contenant `test`.
 - Résultat CI en attente ; ne pas considérer la restauration complète comme validée avant la preuve HTTP réelle.
 - Aucun accès Render, aucune base Supabase réelle, aucune migration réelle, aucun déploiement ni activation de `FILE_STORAGE_BACKEND=supabase`.
+
+
+## Validation CI — restauration complète PostgreSQL + Storage (2026-12-29)
+
+- Run GitHub Actions `52429589728` : **success** sur commit `3dc1ed1d356be4c8e1dfc7a3e7ef49cc1dac61c0`.
+- Un dump PostgreSQL réel (PostgreSQL 17) a été restauré dans une seconde base locale jetable vierge.
+- Trois fichiers synthétiques privés (logo, reçu, document de messagerie) ont été exportés puis restaurés sous un préfixe différent du bucket de test.
+- Les clés `stored_files.storage_key` ont été remappées dans la base restaurée ; les références achats, justificatifs et messagerie ont toutes été retrouvées par UUID.
+- Les trois fichiers ont été relus et vérifiés : taille et SHA-256 conformes ; aucune référence sans objet ni objet sans référence.
+- Reprise idempotente validée (3 ignorés), tests négatifs de fichier manquant et d'objet orphelin validés, nettoyage des objets synthétiques confirmé.
+- Log : `Supabase full backup/restore integration : PostgreSQL dump + Storage + DB references + SHA-256 + resume + orphan checks + cleanup OK`.
+- Périmètre limité aux bases jetables et au bucket de test. L'inventaire des fichiers réels Render et la restauration d'une sauvegarde réelle restent des opérations séparées, non autorisées ici.
+- Aucune modification de `main`, aucune base réelle, aucun déploiement et aucune activation du backend Storage.
