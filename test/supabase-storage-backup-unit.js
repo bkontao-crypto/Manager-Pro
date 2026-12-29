@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { exportObjects, safeRelativeKey } = require('../src/supabase_storage_backup');
+const { exportObjects, safeRelativeKey, verifyDatabaseInventory } = require('../src/supabase_storage_backup');
 
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'manager-pro-storage-export-'));
@@ -35,6 +35,16 @@ const { exportObjects, safeRelativeKey } = require('../src/supabase_storage_back
     assert.strictEqual(manifest.objects[0].key, 'docs/nested.txt');
     assert.strictEqual(manifest.objects[0].sha256, crypto.createHash('sha256').update(payloads.get('ci/run-a/docs/nested.txt')).digest('hex'));
     assert.ok(!JSON.stringify(manifest).includes('service_role'));
+    const databaseRows = [
+      { storage_key: 'ci/run-a/docs/nested.txt', file_size: 14, sha256: manifest.objects.find(x => x.key === 'docs/nested.txt').sha256 },
+      { storage_key: 'ci/run-a/photo.bin', file_size: 4, sha256: manifest.objects.find(x => x.key === 'photo.bin').sha256 }
+    ];
+    assert.deepStrictEqual(verifyDatabaseInventory(manifest, databaseRows), { stored_files: 2, storage_objects: 2 });
+    assert.throws(() => verifyDatabaseInventory(manifest, databaseRows.slice(0, 1)), /Objet Supabase sans ligne stored_files/);
+    assert.throws(() => verifyDatabaseInventory(manifest, [...databaseRows, { storage_key: 'ci/run-a/missing.bin', file_size: 1, sha256: 'a'.repeat(64) }]), /absent du manifeste/);
+    assert.throws(() => verifyDatabaseInventory(manifest, databaseRows.map(row => row.storage_key.endsWith('photo.bin') ? { ...row, file_size: 99 } : row)), /Taille PostgreSQL/);
+    assert.throws(() => verifyDatabaseInventory(manifest, databaseRows.map(row => row.storage_key.endsWith('photo.bin') ? { ...row, sha256: '0'.repeat(64) } : row)), /SHA-256 PostgreSQL/);
+    assert.throws(() => verifyDatabaseInventory(manifest, databaseRows.map(row => row.storage_key.endsWith('photo.bin') ? { ...row, storage_key: 'ci/other/photo.bin' } : row)), /hors du préfixe/);
     await assert.rejects(() => exportObjects(resultDir, { listObjects: async () => [], download: async () => Buffer.alloc(0) }), /nouveau et inexistant/);
 
     const mismatch = path.join(root, 'mismatch');
@@ -72,7 +82,7 @@ const { exportObjects, safeRelativeKey } = require('../src/supabase_storage_back
 
     assert.throws(() => safeRelativeKey('ci/x/../../escape', 'ci/x'), /invalide/);
     assert.throws(() => safeRelativeKey('ci/y/file', 'ci/x'), /hors du préfixe/);
-    console.log('Export Supabase Storage : 6 scénarios réussis');
+    console.log('Export Supabase Storage : export et cohérence PostgreSQL, scénarios négatifs réussis');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
