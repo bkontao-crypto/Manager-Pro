@@ -103,6 +103,7 @@ const total = f => Object.values(f).reduce((a, b) => a + b, 0);
     ok(r.s >= 400, 'panne simulée en cours de suppression : refus (HTTP ' + r.s + ')');
     ok(JSON.stringify(await footprint(A)) === JSON.stringify(fa) && !!(await one('SELECT 1 x FROM clients WHERE id=$1', [A.id])), 'transaction annulée : toutes les lignes de A sont encore là');
     ok((await one('SELECT count(*)::int n FROM stored_files WHERE id = ANY($1::uuid[])', [A.files])).n === 3, 'transaction annulée : fichiers stockés de A conservés');
+    ok(!!(await one('SELECT 1 x FROM stored_files WHERE id=$1', [A.settingsOnlyFile])) && !!(await one('SELECT 1 x FROM stored_files WHERE id=$1', [A.sharedFile])), 'transaction annulée : fichiers app_settings exclusif et partagé conservés');
   } finally { await q('DROP TRIGGER zz_test_block ON messages'); await q('DROP FUNCTION zz_test_block()'); }
 
   console.log('--- Suppression du client A ---');
@@ -131,6 +132,7 @@ const total = f => Object.values(f).reduce((a, b) => a + b, 0);
   ok(!!(await one('SELECT 1 x FROM stored_files WHERE id=$1', [A.sharedFile])), 'fichier partagé conservé dans stored_files');
   ok(!!(await one('SELECT 1 x FROM app_settings WHERE key=$1', [`client_shared_banner_${B.id}`])), 'référence app_settings du client B toujours présente');
   ok(!(await one(`SELECT 1 x FROM app_settings WHERE key=$1`, [`client_default_banner_${A.id}`])), 'réglage propre de A supprimé');
+  ok(!(await one(`SELECT 1 x FROM app_settings WHERE key=$1`, [`client_only_logo_${A.id}`])), 'réglage app_settings exclusif supprimé');
   ok(!(await one('SELECT 1 x FROM users WHERE id=$1', [A.owner])), 'comptes utilisateurs de A supprimés');
   const rem = await one(`SELECT count(*)::int n FROM audit_logs WHERE action LIKE 'Suppression définitive du client ${A.id} %'`); ok(rem.n === 1, 'la suppression est tracée dans le journal d\'audit');
   ok((await one('SELECT count(*)::int c FROM clients')).c === before.c - 1, 'un seul client supprimé');
