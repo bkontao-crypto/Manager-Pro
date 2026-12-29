@@ -85,3 +85,15 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 4. Construire la restauration vers une base et un bucket de test distincts ; contrôler toutes les références et empreintes.
 5. Tester la reprise idempotente, les transferts partiels et la réconciliation des orphelins.
 6. L'inventaire réel Render reste une opération distincte : aucun accès runtime ni commande de diagnostic sur Render n'est autorisé par cette tâche.
+
+
+## Cinquième tranche — export Storage local avec manifeste (2026-12-29)
+
+- Branche de travail : `feat/supabase-storage-backup-export`, basée sur `feat/supabase-storage-test` après fusion de la PR #101.
+- `src/supabase_storage_backup.js` exporte les objets d'un préfixe vers un dossier local neuf, sans écraser une sauvegarde existante.
+- Chaque fichier exporté est contrôlé par rapport à la taille annoncée ; le manifeste `MANIFEST.storage.json` contient la clé relative, la taille, l'empreinte SHA-256 et la date de mise à jour.
+- Limites de sécurité : 100 000 objets maximum et 10 Gio maximum par export ; chemins absolus, traversées (`..`), doublons, objets hors préfixe et tailles incohérentes rejetés.
+- Les fichiers sont créés avec des permissions restrictives sur les systèmes compatibles ; aucun secret, jeton ou clé Service Role n'est écrit dans le manifeste.
+- Commande explicite : `npm run storage:export -- --prefix <préfixe> --destination <nouveau-dossier>`. Le préfixe est obligatoire afin d'éviter un export accidentel de tout le bucket.
+- Tests unitaires ajoutés pour export nominal, empreintes, collision de destination, traversée de chemin, doublons, tailles et plafond total.
+- La commande n'a pas été exécutée contre le bucket réel ; la CI doit valider le code avant toute utilisation.
