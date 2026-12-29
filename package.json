@@ -223,6 +223,7 @@
     "test:supabase-storage-migration": "node test/supabase-storage-migration.js",
     "test:supabase-storage": "npm run test:supabase-storage-static && npm run test:supabase-storage-unit && npm run test:supabase-storage-adapter && npm run test:supabase-storage-files && npm run test:supabase-storage-security && npm run test:supabase-storage-migration",
     "test:supabase-storage-adapter": "node test/supabase-storage-adapter-unit.js",
+    "test:supabase-storage-backup": "node test/supabase-storage-backup-unit.js",
     "test:supabase-storage-files": "node test/supabase-storage-files-unit.js",
     "test:supabase-storage-attachments": "node test/supabase-storage-attachments-static.js",
     "test:supabase-storage-messaging": "node test/supabase-storage-messaging-static.js && node test/messaging-attachment-security-static.js && node test/b1-messaging-attachments-direct-static.js"
