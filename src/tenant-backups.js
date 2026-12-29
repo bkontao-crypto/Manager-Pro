@@ -143,12 +143,23 @@ function reviveJsonBuffer(value) {
   }
   return value;
 }
-async function createPackage(scope,id) {
-  const c=await pool.connect(); try { const data=await scopedRows(c,id,{platform:scope==='platform'}); await includeReferencedStoredFiles(c,data); const client=scope==='platform'?null:(await c.query('SELECT id,name,code FROM clients WHERE id=$1',[id])).rows[0];
+async function createPackage(scope,id,suppliedClient=null) {
+  const c=suppliedClient || await pool.connect();
+  try {
+    const data=await scopedRows(c,id,{platform:scope==='platform'});
+    await includeReferencedStoredFiles(c,data);
+    const client=scope==='platform'?null:(await c.query('SELECT id,name,code FROM clients WHERE id=$1',[id])).rows[0];
     const payload={format:'station-manager-pro-logical-backup',version:1,scope,client:client?{id:Number(client.id),name:client.name,code:client.code}:null,created_at:new Date().toISOString(),tables:data.tables};
-    const buf=zlib.gzipSync(Buffer.from(JSON.stringify(payload)),{level:9}); if(buf.length<50) throw new Error('Archive de sauvegarde vide.');
-    const dir=scope==='platform'?PLATFORM_DIR():CLIENT_DIR(id); fs.mkdirSync(dir,{recursive:true,mode:0o700}); const name=fileName(scope,id), file=path.join(dir,name); fs.writeFileSync(file,buf,{flag:'wx',mode:0o600}); return {name,size:buf.length,created_at:new Date().toISOString(),table_count:Object.keys(data.tables).length,scope,client_id:id||null};
-  } finally { c.release(); }
+    const buf=zlib.gzipSync(Buffer.from(JSON.stringify(payload)),{level:9});
+    if(buf.length<50) throw new Error('Archive de sauvegarde vide.');
+    const dir=scope==='platform'?PLATFORM_DIR():CLIENT_DIR(id);
+    fs.mkdirSync(dir,{recursive:true,mode:0o700});
+    const name=fileName(scope,id), file=path.join(dir,name);
+    fs.writeFileSync(file,buf,{flag:'wx',mode:0o600});
+    return {name,size:buf.length,created_at:new Date().toISOString(),table_count:Object.keys(data.tables).length,scope,client_id:id||null};
+  } finally {
+    if (!suppliedClient) c.release();
+  }
 }
 function listFiles(scope,id){const dir=scope==='platform'?PLATFORM_DIR():CLIENT_DIR(id); if(!fs.existsSync(dir))return[];return fs.readdirSync(dir).filter(n=>NAME.test(n)).map(name=>{const p=path.join(dir,name);const s=fs.statSync(p);return{name,size:s.size,created_at:s.mtime.toISOString(),scope,client_id:id||null};}).sort((a,b)=>b.created_at.localeCompare(a.created_at));}
 function readPackage(file){ let p; try{p=JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString('utf8'));}catch{throw new HttpError(400,'Archive de sauvegarde invalide ou endommagée.');} if(p.format!=='station-manager-pro-logical-backup'||p.version!==1||!p.tables||typeof p.tables!=='object')throw new HttpError(400,'Format de sauvegarde non reconnu.'); return p; }
@@ -317,11 +328,13 @@ r.post('/admin/clients/:id/permanent-delete', needGlobal, wrap(async (req, res) 
   if (!cl) throw new HttpError(404, 'Client introuvable.');
   if (String(req.body?.client_name || '').trim() !== String(cl.name || '').trim()) throw new HttpError(400, 'Le nom du client saisi ne correspond pas : suppression refusée.');
   if ((await pool.query('SELECT 1 FROM users WHERE client_id=$1 AND is_global=true LIMIT 1', [id])).rowCount || Number(req.user.client_id) === id) throw new HttpError(409, 'Ce compte contient un compte Super Admin : suppression refusée.');
-  // Archive finale (hors transaction) : seule trace des données après suppression ; téléchargée par le Super Admin.
-  const b = await createPackage('client', id);
-  const c = await pool.connect(); let result;
+  // Archive finale et suppression partagent la même transaction sérialisable :
+  // aucun changement client ne peut se glisser entre la sauvegarde et la purge.
+  const c = await pool.connect(); let result, b;
   try {
-    await c.query('BEGIN');
+    await c.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    await c.query('SELECT id FROM public.clients WHERE id=$1 FOR UPDATE', [id]);
+    b = await createPackage('client', id, c);
     await c.query("SELECT set_config('station_manager.audited_client_reset','on',true)");
     await c.query("SELECT set_config('station_manager.audited_client_delete','on',true)");
     result = await purgeClientRows(c, id);
@@ -329,7 +342,7 @@ r.post('/admin/clients/:id/permanent-delete', needGlobal, wrap(async (req, res) 
     await c.query('COMMIT');
   } catch (e) {
     await c.query('ROLLBACK').catch(() => {});
-    await logOperation({ clientId: id, scope: 'client', kind: 'client-delete', status: 'failed', fileName: b.name, error: e.message, actorId: req.user.id });
+    await logOperation({ clientId: id, scope: 'client', kind: 'client-delete', status: 'failed', fileName: b?.name || null, error: e.message, actorId: req.user.id });
     throw e;
   } finally { c.release(); }
   const storageCleanup = result.storage_cleanup_queued
