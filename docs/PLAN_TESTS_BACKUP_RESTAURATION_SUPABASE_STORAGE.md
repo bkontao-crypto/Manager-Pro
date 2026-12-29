@@ -303,3 +303,13 @@ La validation CI post-fusion sur le commit de la branche cible est également r�
 ### Confirmation CI post-fusion (2026-12-29)
 
 Le run GitHub Actions #204 (`52454923004`), déclenché après la fusion de la PR #107 dans `feat/supabase-storage-test`, est terminé avec succès. Le scénario HTTP complet a de nouveau passé sur une base PostgreSQL jetable neuve : rollback après panne simulée, suppression finale, archive, références `app_settings`, fichier partagé, isolation du client B et protections d'audit. Les migrations 001–141 et les échanges Storage de test sont verts sur cette exécution post-fusion.
+
+
+## Mise à jour — rapports PDF de plateforme (2026-12-29)
+
+- La sauvegarde logique plateforme inclut désormais la table indépendante `usage_reports` en plus des paramètres et comptes globaux.
+- Les lignes `usage_reports.pdf` sont exportées comme BYTEA dans l'archive gzip JSON. À la restauration, les objets JSON Buffer sont réhydratés en Buffer Node.js avant insertion PostgreSQL, afin de préserver exactement les octets PDF.
+- L'allowlist de restauration plateforme accepte explicitement `usage_reports`. La restauration reste additive/upsert : elle restaure les rapports de l'archive sans supprimer les rapports supplémentaires présents dans la cible.
+- Le contrôle statique `test:step23-isolated-backups-static` vérifie l'inclusion et la réhydratation BYTEA.
+- À valider en CI sur base PostgreSQL jetable : sauvegarde plateforme, restauration d'un PDF synthétique, comparaison longueur/SHA-256 et absence d'altération des données client.
+- Aucun rapport réel, aucune base distante, aucun Render, aucune migration, aucun déploiement et aucune branche `main` n'ont été touchés.
