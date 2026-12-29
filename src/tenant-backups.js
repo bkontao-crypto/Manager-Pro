@@ -315,9 +315,9 @@ async function purgeClientRows(c, id) {
     if (!bucket) throw new HttpError(409, 'Suppression refusée : bucket Supabase absent, nettoyage distant impossible à préparer.');
     for (const row of remoteRows) {
       await c.query(
-        `INSERT INTO public.storage_deletion_outbox(file_id,storage_key,bucket_name)
-         VALUES ($1,$2,$3) ON CONFLICT (file_id) DO NOTHING`,
-        [row.id, row.storage_key, bucket]
+        `INSERT INTO public.storage_deletion_outbox(file_id,storage_key,bucket_name,project_url)
+         VALUES ($1,$2,$3,$4) ON CONFLICT (file_id) DO NOTHING`,
+        [row.id, row.storage_key, bucket, new URL(process.env.SUPABASE_URL).origin]
       );
       queued++;
     }
