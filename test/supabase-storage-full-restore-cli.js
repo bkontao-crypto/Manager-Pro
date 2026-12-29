@@ -28,7 +28,7 @@ async function main() {
     }));
     const env = {
       DATABASE_URL:'postgres://u:p@127.0.0.1:5432/managerpro_restore_test',
-      SUPABASE_URL:'https://example.supabase.co',
+      SUPABASE_URL:'https://txherrsevhplpveskyhp.supabase.co',
       SUPABASE_SERVICE_ROLE_KEY:'test-service-role-key-only',
       SUPABASE_STORAGE_BUCKET:'manager-pro-storage-test'
     };
@@ -36,6 +36,7 @@ async function main() {
     assert.strictEqual(full.validateInputs(args,env).database,'managerpro_restore_test');
     assert.throws(() => full.validateInputs({...args,targetPrefix:'ci-source-123/sub'},env), /distinct et non imbriqué/);
     assert.throws(() => full.validateInputs(args,{...env,SUPABASE_STORAGE_BUCKET:'manager-pro-files'}), /bucket cible/);
+    assert.throws(() => full.validateInputs(args,{...env,SUPABASE_URL:'https://other-project.supabase.co'}), /instance Supabase de test/);
     assert.throws(() => full.validateInputs(args,{...env,DATABASE_URL:'postgres://u:p@db.example.com/managerpro_restore_test'}), /local de test/);
 
     const emptyClient = {query: async () => ({rows:[{count:0}]})};
