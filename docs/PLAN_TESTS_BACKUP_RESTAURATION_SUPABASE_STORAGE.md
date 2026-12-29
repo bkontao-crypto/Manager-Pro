@@ -196,3 +196,21 @@ Constats bloquants avant procédure opérationnelle :
 8. Le test des sauvegardes logiques doit valider la sérialisation/réhydratation des Buffer BYTEA historiques.
 
 Inventaire statique des sources et migrations réalisé en lecture seule. Aucun inventaire de lignes réelles ni du disque Render n'a été effectué. L'accès runtime/base réelle reste une étape distincte nécessitant autorisation explicite. Ne pas activer le backend Supabase en production ni préparer une bascule tant que les points bloquants ne sont pas corrigés et testés.
+
+
+## Dixième tranche — inventaire élargi des références de fichiers (2026-12-29)
+
+- Branche de travail : `feat/storage-reference-verifier`, basée sur `feat/supabase-storage-test`.
+- Le vérificateur de restauration ne se limite plus aux colonnes `storage_ref` : il parcourt les colonnes textuelles et JSON du schéma `public` pour retrouver les références `stored_files:<uuid>`, y compris les chemins historiques (`photo_path`, `file_path`, `attachment_path`, `receipt_url`, `image_path`, `handwritten_path`) et les valeurs JSON de `app_settings`.
+- Chaque référence détectée doit correspondre à une ligne `stored_files`. Les lignes utilisant PostgreSQL conservent leurs octets dans le dump SQL ; les lignes Supabase doivent avoir été remappées sous le préfixe de restauration. Les objets Supabase restent soumis au contrôle d'inventaire, taille et SHA-256.
+- Test ajouté pour trois emplacements représentatifs : `users.photo_path`, `message_attachments.storage_ref` et `app_settings.value` JSON.
+- PR brouillon #104 : https://github.com/bkontao-crypto/Manager-Pro/pull/104 (base `feat/supabase-storage-test`, pas `main`).
+- Au moment de la préparation de cette note, aucun statut CI n'était encore remonté pour le commit de la PR ; ne pas déclarer cette tranche validée avant résultat vert.
+
+### Restant bloquant après cette tranche
+
+1. Corriger les sauvegardes logiques client : inclure les lignes `stored_files` effectivement référencées, préserver correctement les valeurs BYTEA/Buffer au format JSON et définir une stratégie testée pour les objets Supabase distants. Tant que ce point n'est pas corrigé, ne pas considérer une sauvegarde logique client comme complète lorsqu'elle référence des fichiers.
+2. Tester le cycle export/restauration logique client sur une base PostgreSQL jetable avec fichiers BYTEA et références Supabase synthétiques.
+3. Corriger l'inclusion des justificatifs d'achats dans l'archive mensuelle et traiter `usage_reports.pdf` / `hr_documents.file_path` selon une stratégie de stockage documentée.
+4. Corriger la sauvegarde Windows pour détecter les objets distants réellement présents, même si le commutateur backend est revenu à PostgreSQL ; refuser également une archive lorsque `UPLOAD_DIR` est absent au lieu de fabriquer un dossier vide.
+5. Inventaire runtime Render et base réelle : opération séparée, lecture seule, qui nécessite une autorisation explicite spécifique. Aucun accès n'a été effectué.
