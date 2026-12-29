@@ -23,6 +23,47 @@ function safeRelativeKey(key, prefix) {
   return relative;
 }
 
+/**
+ * Vérifie que le manifeste exporté représente exactement les objets Supabase
+ * déclarés dans stored_files. Détecte les références manquantes, les objets
+ * orphelins dans le périmètre exporté et les métadonnées divergentes.
+ */
+function verifyDatabaseInventory(manifest, rows) {
+  if (!manifest || typeof manifest.prefix !== 'string' || !Array.isArray(manifest.objects) || !Array.isArray(rows)) {
+    throw new Error('Manifeste ou inventaire PostgreSQL Storage invalide.');
+  }
+  if (manifest.object_count !== manifest.objects.length) {
+    throw new Error('Nombre d’objets du manifeste Storage incohérent.');
+  }
+  const byKey = new Map();
+  for (const item of manifest.objects) {
+    if (!item || typeof item.key !== 'string' || !Number.isInteger(item.size) || item.size < 0 ||
+        !/^[a-f0-9]{64}$/i.test(String(item.sha256 || ''))) {
+      throw new Error('Métadonnées invalides dans le manifeste Storage.');
+    }
+    safeRelativeKey(item.key, '');
+    if (byKey.has(item.key)) throw new Error('Doublon de clé dans le manifeste Storage.');
+    byKey.set(item.key, item);
+  }
+  const seen = new Set();
+  for (const row of rows) {
+    const relative = safeRelativeKey(String(row.storage_key || ''), manifest.prefix);
+    if (seen.has(relative)) throw new Error('Clé Storage dupliquée dans stored_files.');
+    seen.add(relative);
+    const item = byKey.get(relative);
+    if (!item) throw new Error('Fichier stored_files absent du manifeste Storage : ' + relative + '.');
+    if (Number(row.file_size) !== item.size) throw new Error('Taille PostgreSQL/manifeste incohérente pour ' + relative + '.');
+    if (String(row.sha256 || '').toLowerCase() !== String(item.sha256).toLowerCase()) {
+      throw new Error('SHA-256 PostgreSQL/manifeste incohérent pour ' + relative + '.');
+    }
+  }
+  if (seen.size !== byKey.size) {
+    const orphan = [...byKey.keys()].find(key => !seen.has(key));
+    throw new Error('Objet Supabase sans ligne stored_files dans le périmètre exporté : ' + orphan + '.');
+  }
+  return { stored_files: rows.length, storage_objects: manifest.objects.length };
+}
+
 async function exportObjects(destination, options = {}) {
   const prefix = options.prefix ? String(options.prefix) : '';
   const maxObjects = Math.max(1, Math.min(DEFAULT_MAX_OBJECTS, Number(options.maxObjects) || DEFAULT_MAX_OBJECTS));
@@ -84,4 +125,4 @@ async function exportObjects(destination, options = {}) {
   }
 }
 
-module.exports = { exportObjects, safeRelativeKey };
+module.exports = { exportObjects, safeRelativeKey, verifyDatabaseInventory };
