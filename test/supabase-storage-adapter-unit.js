@@ -18,6 +18,13 @@ process.env.SUPABASE_STORAGE_BUCKET = 'manager-pro-test';
 global.fetch = async (url, options = {}) => {
   calls.push({ url: String(url), options });
   if (String(url).includes('/storage/v1/bucket/')) return new Response(JSON.stringify({ public: bucketPublic }), { status: 200 });
+  if (String(url).includes('/storage/v1/object/list/')) {
+    const request = JSON.parse(options.body || '{}');
+    const entries = request.prefix === 'station-1'
+      ? [{ name: 'photo.png', id: 'object-1', metadata: { size: payload.length } }, { name: 'nested', id: null, metadata: null }]
+      : [{ name: 'inside.txt', id: 'object-2', metadata: { size: 5 } }];
+    return new Response(JSON.stringify(entries), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
   if (options.method === 'GET') return new Response(payload, { status: 200 });
   return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 };
@@ -31,17 +38,23 @@ global.fetch = async (url, options = {}) => {
     assert.strictEqual(uploaded.size, payload.length);
     assert.match(uploaded.sha256, /^[0-9a-f]{64}$/);
     assert.strictEqual((await storage.download('station-1/photo.png')).toString(), payload.toString());
+    const inventory = await storage.listObjects('station-1', { limit: 2 });
+    assert.deepStrictEqual(inventory.map(x => x.name), ['station-1/nested/inside.txt', 'station-1/photo.png']);
+    assert.strictEqual(inventory.find(x => x.name.endsWith('photo.png')).size, payload.length);
     await storage.remove('station-1/photo.png');
-    assert.strictEqual(calls.length, 6);
+    assert.strictEqual(calls.length, 9);
     assert.ok(calls[0].url.includes('/storage/v1/bucket/manager-pro-test'));
     assert.ok(calls[1].url.includes('/storage/v1/object/manager-pro-test/station-1/photo.png'));
     assert.strictEqual(calls[1].options.method, 'POST');
     assert.strictEqual(calls[1].options.headers.apikey, 'test-server-secret');
     assert.ok(calls[3].url.includes('/storage/v1/object/authenticated/manager-pro-test/'));
-    assert.strictEqual(calls[5].options.method, 'DELETE');
+    assert.strictEqual(calls[5].options.method, 'POST');
+    assert.ok(calls[5].url.includes('/storage/v1/object/list/manager-pro-test'));
+    assert.strictEqual(calls[5].options.headers.apikey, 'test-server-secret');
+    assert.strictEqual(calls[8].options.method, 'DELETE');
     bucketPublic = true;
     await assert.rejects(() => storage.upload('station-1/public.png', payload, 'image/png'), /doit exister et être privé/);
-    console.log('8/8 tests adaptateur Supabase réussis');
+    console.log('10/10 tests adaptateur Supabase réussis');
   } finally {
     global.fetch = originalFetch;
     for (const [key, value] of Object.entries(saved)) {
