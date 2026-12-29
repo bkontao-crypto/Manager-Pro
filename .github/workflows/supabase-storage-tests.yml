@@ -295,8 +295,8 @@ jobs:
           SUPABASE_STORAGE_TEST_URL: https://txherrsevhplpveskyhp.supabase.co
           SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY }}
           SUPABASE_STORAGE_TEST_BUCKET: manager-pro-storage-test
-          SUPABASE_STORAGE_TEST_SOURCE_DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_source_test
-          SUPABASE_STORAGE_TEST_RESTORE_DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_restore_test
+          SUPABASE_STORAGE_TEST_SOURCE_DATABASE_URL: postgres://postgres:managerpro_test_only@127.0.0.1:5432/managerpro_storage_source_test
+          SUPABASE_STORAGE_TEST_RESTORE_DATABASE_URL: postgres://postgres:managerpro_test_only@127.0.0.1:5432/managerpro_storage_restore_test
           PG_DUMP: pg_dump
           PSQL: psql
         run: |
