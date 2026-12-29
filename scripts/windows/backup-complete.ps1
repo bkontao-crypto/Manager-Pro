@@ -70,19 +70,16 @@ try {
     Copy-Item -LiteralPath $dump.FullName -Destination (Join-Path $stage 'database')
 
     $uploadDir = Resolve-Dir (Read-EnvValue 'UPLOAD_DIR' '.\uploads')
-    if (Test-Path -LiteralPath $uploadDir) {
-        Copy-Item -LiteralPath $uploadDir -Destination (Join-Path $stage 'uploads') -Recurse
-    } else {
-        Write-Host "Dossier des fichiers téléversés introuvable ($uploadDir) : archive sans fichiers téléversés." -ForegroundColor Yellow
-        New-Item -ItemType Directory -Path (Join-Path $stage 'uploads') -Force | Out-Null
+    if (-not (Test-Path -LiteralPath $uploadDir -PathType Container)) {
+        throw "Dossier UPLOAD_DIR absent ($uploadDir) : sauvegarde refusée pour éviter une archive incomplète."
     }
+    Copy-Item -LiteralPath $uploadDir -Destination (Join-Path $stage 'uploads') -Recurse
 
-    # Si le backend actif utilise Supabase, refuser une archive qui omettrait silencieusement les objets distants.
-    $storageBackend = (Read-EnvValue 'FILE_STORAGE_BACKEND' '').ToLowerInvariant()
+    # Vérifier les lignes réellement hébergées dans Supabase, même si le backend d'écriture
+    # a depuis été remis à PostgreSQL. Le contrôle est en lecture seule.
     $includeStorage = Read-EnvValue 'BACKUP_INCLUDE_SUPABASE_STORAGE' '0'
-    if ($storageBackend -eq 'supabase' -and $includeStorage -ne '1') {
-        throw 'FILE_STORAGE_BACKEND=supabase : définissez BACKUP_INCLUDE_SUPABASE_STORAGE=1 pour inclure les objets distants.'
-    }
+    & node 'scripts/check-supabase-storage-backup-required.js'
+    if ($LASTEXITCODE -ne 0) { throw "Le contrôle des objets Supabase Storage a échoué (code $LASTEXITCODE)." }
     if ($includeStorage -eq '1') {
         Write-Host '3/6 Export des objets Supabase Storage...' -ForegroundColor Cyan
         $storageDestination = Join-Path $stage 'supabase-storage'
