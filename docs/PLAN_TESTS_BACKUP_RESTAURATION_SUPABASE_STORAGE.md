@@ -214,3 +214,13 @@ Inventaire statique des sources et migrations réalisé en lecture seule. Aucun 
 3. Corriger l'inclusion des justificatifs d'achats dans l'archive mensuelle et traiter `usage_reports.pdf` / `hr_documents.file_path` selon une stratégie de stockage documentée.
 4. Corriger la sauvegarde Windows pour détecter les objets distants réellement présents, même si le commutateur backend est revenu à PostgreSQL ; refuser également une archive lorsque `UPLOAD_DIR` est absent au lieu de fabriquer un dossier vide.
 5. Inventaire runtime Render et base réelle : opération séparée, lecture seule, qui nécessite une autorisation explicite spécifique. Aucun accès n'a été effectué.
+
+
+## Onzième tranche — sauvegardes logiques client : fichiers BYTEA et garde-fou Storage (2026-12-29)
+
+- `src/tenant-backups.js` identifie les références `stored_files:<uuid>` présentes dans les lignes réellement sélectionnées pour le paquet logique, puis ajoute les lignes correspondantes de `stored_files` à l'archive.
+- Une sauvegarde logique est maintenant refusée avec une erreur explicite si une ligne référencée est hébergée dans Supabase Storage. Le format logique v1 n'embarque pas encore les octets distants ; mieux vaut bloquer que produire une archive faussement complète. Pour ces clients, l'archive complète PostgreSQL + Supabase Storage reste le chemin pris en charge.
+- À la restauration logique, les objets Buffer sérialisés par `JSON.stringify` sous la forme `{type:'Buffer',data:[...]}` sont reconvertis en Buffer avant insertion des colonnes `content` BYTEA.
+- Tests statiques ajoutés dans `test/step23-isolated-backups-static.js` pour l'inclusion des lignes, le refus des objets Supabase distants et la réhydratation Buffer.
+- Le commit de cette tranche est présent sur `feat/storage-reference-verifier`. Aucun statut GitHub Actions n'est encore remonté pour le commit le plus récent ; validation CI en attente.
+- Limite : cette tranche couvre les fichiers centraux `stored_files` référencés dans les données du paquet. Elle ne rend pas encore le format logique client compatible avec les objets distants, et ne résout pas les fichiers historiques hors `stored_files`.
