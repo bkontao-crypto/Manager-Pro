@@ -27,11 +27,11 @@ async function verifyPassword(req, supplied) {
 }
 const ident = s => '"' + String(s).replace(/"/g,'""') + '"';
 async function schema(client) {
-  const { rows: cols } = await client.query(`SELECT c.table_name,c.column_name,c.ordinal_position,c.is_nullable FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema=c.table_schema AND t.table_name=c.table_name WHERE c.table_schema='public' AND t.table_type='BASE TABLE' ORDER BY c.table_name,c.ordinal_position`);
+  const { rows: cols } = await client.query(`SELECT c.table_name,c.column_name,c.ordinal_position,c.is_nullable,c.data_type,c.udt_name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema=c.table_schema AND t.table_name=c.table_name WHERE c.table_schema='public' AND t.table_type='BASE TABLE' ORDER BY c.table_name,c.ordinal_position`);
   const { rows: pks } = await client.query(`SELECT tc.table_name,kcu.column_name,kcu.ordinal_position FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON kcu.constraint_name=tc.constraint_name AND kcu.constraint_schema=tc.constraint_schema WHERE tc.constraint_type='PRIMARY KEY' AND tc.table_schema='public' ORDER BY tc.table_name,kcu.ordinal_position`);
   const { rows: fks } = await client.query(`SELECT tc.table_name AS child,kcu.column_name AS child_col,ccu.table_name AS parent,ccu.column_name AS parent_col FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON kcu.constraint_name=tc.constraint_name AND kcu.constraint_schema=tc.constraint_schema JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name=tc.constraint_name AND ccu.constraint_schema=tc.constraint_schema WHERE tc.constraint_type='FOREIGN KEY' AND tc.table_schema='public' AND ccu.table_schema='public'`);
   const tables = new Map();
-  for (const c of cols) { if (!tables.has(c.table_name)) tables.set(c.table_name,{name:c.table_name,cols:[],pk:[],fks:[],nullable:new Set()}); tables.get(c.table_name).cols.push(c.column_name); if(c.is_nullable==='YES')tables.get(c.table_name).nullable.add(c.column_name); }
+  for (const c of cols) { if (!tables.has(c.table_name)) tables.set(c.table_name,{name:c.table_name,cols:[],pk:[],fks:[],nullable:new Set(),types:new Map()}); tables.get(c.table_name).cols.push(c.column_name); tables.get(c.table_name).types.set(c.column_name,c.data_type); if(c.is_nullable==='YES')tables.get(c.table_name).nullable.add(c.column_name); }
   for (const p of pks) tables.get(p.table_name)?.pk.push(p.column_name);
   for (const f of fks) if (tables.has(f.child)&&tables.has(f.parent)) tables.get(f.child).fks.push(f);
   return tables;
@@ -163,6 +163,15 @@ function reviveJsonBuffer(value) {
   }
   return value;
 }
+function restoreColumnValue(value, dataType) {
+  const restored = reviveJsonBuffer(value);
+  // node-postgres décode JSON/JSONB en valeurs JavaScript. Ré-encoder TOUTES
+  // les valeurs, y compris null (qui sinon devient SQL NULL), préserve le JSON
+  // scalaire : chaîne, nombre, booléen et null.
+  return dataType === 'json' || dataType === 'jsonb'
+    ? JSON.stringify(restored)
+    : restored;
+}
 async function createPackage(scope,id,suppliedClient=null) {
   const c=suppliedClient || await pool.connect();
   try {
@@ -237,9 +246,9 @@ async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
     const placeholders = cols.map((_, i) => `$${i + 1}`).join(',');
     const conflict = t.pk.length ? `ON CONFLICT (${t.pk.map(ident).join(',')}) ${updates.length ? 'DO UPDATE SET ' + updates.join(',') : 'DO NOTHING'}` : '';
     for (const row of pkgTable.rows) {
-      const vals = cols.map(c => (def.has(c) || row[c] === undefined ? null : (c === 'content' ? reviveJsonBuffer(row[c]) : row[c])));
+      const vals = cols.map(c => (def.has(c) || row[c] === undefined ? null : restoreColumnValue(row[c], t.types.get(c))));
       await client.query(`INSERT INTO public.${ident(name)} (${cols.map(ident).join(',')}) VALUES (${placeholders}) ${conflict}`, vals);
-      for (const c of def) if (cols.includes(c) && row[c] != null && !t.pk.includes(c)) later.push({ name, t, col: c, val: row[c], pk: t.pk.map(k => row[k]) });
+      for (const c of def) if (cols.includes(c) && row[c] != null && !t.pk.includes(c)) later.push({ name, t, col: c, val: restoreColumnValue(row[c], t.types.get(c)), pk: t.pk.map(k => row[k]) });
     }
   }
   for (const u of later) await client.query(`UPDATE public.${ident(u.name)} SET ${ident(u.col)}=$1 WHERE ${pkWhere(u.t, 2)}`, [u.val, ...u.pk]);
@@ -391,7 +400,7 @@ r.post('/admin/maintenance/platform-backups',needGlobal,wrap(async(req,res)=>{aw
 r.get('/admin/maintenance/platform-backups/:name',needGlobal,wrap(async(req,res)=>{const name=String(req.params.name);if(!NAME.test(name)||!name.startsWith('smp-platform-'))throw new HttpError(400,'Nom de sauvegarde plateforme invalide.');const file=path.join(PLATFORM_DIR(),name);if(!fs.existsSync(file))throw new HttpError(404,'Sauvegarde plateforme introuvable.');res.download(file,name);}));
 r.post('/admin/maintenance/platform-restore',needGlobal,express.raw({type:['application/gzip','application/x-gzip','application/octet-stream'],limit:Math.max(1,Math.min(200,+(process.env.RESTORE_MAX_MB||100)))*1024*1024}),wrap(async(req,res)=>{if(process.env.PLATFORM_RESTORE_ENABLED!=='1')throw new HttpError(403,'Restauration plateforme désactivée par sécurité. Configurez PLATFORM_RESTORE_ENABLED=1 après test isolé.');await verifyPassword(req,req.headers['x-superadmin-password']);if(!Buffer.isBuffer(req.body)||req.body.length<50)throw new HttpError(400,'Fichier de sauvegarde absent.');let pkg;try{pkg=JSON.parse(zlib.gunzipSync(req.body).toString('utf8'));}catch{throw new HttpError(400,'Archive gzip/JSON invalide.');}if(pkg.format!=='station-manager-pro-logical-backup'||pkg.version!==1||pkg.scope!=='platform'||!pkg.tables)throw new HttpError(400,'Cette archive n’est pas une sauvegarde de plateforme.');const safety=await createPackage('platform');await logOperation({scope:'platform',kind:'platform-backup',status:'ok',fileName:safety.name,size:safety.size,actorId:req.user.id});const c=await pool.connect();let count=0;try{await c.query('BEGIN');const live=await schema(c);const allowed=new Set(['users','roles','permissions','role_permissions','app_settings','settings','usage_reports']);const names=Object.keys(pkg.tables).filter(n=>allowed.has(n));for(const n of names){if(!live.has(n)||pkg.tables[n].columns.some(col=>!live.get(n).cols.includes(col)))throw new HttpError(400,`Schéma incompatible : ${n}.`);}
   // Ne remplacer que le compte global et les paramètres sans rattachement client/station.
-  for(const n of names){const t=live.get(n);for(const row of pkg.tables[n].rows||[]){if(n==='users'&&!row.is_global)continue;if((n==='app_settings'||n==='settings')&&((t.cols.includes('client_id')&&row.client_id!=null)||(t.cols.includes('station_id')&&row.station_id!=null)))continue;const cols=pkg.tables[n].columns.filter(x=>t.cols.includes(x));const vals=cols.map(x=>row[x]===undefined?null:reviveJsonBuffer(row[x]));const updates=cols.filter(x=>!t.pk.includes(x)).map(x=>`${ident(x)}=EXCLUDED.${ident(x)}`);await c.query(`INSERT INTO public.${ident(n)} (${cols.map(ident).join(',')}) VALUES (${cols.map((_,i)=>`$${i+1}`).join(',')}) ON CONFLICT (${t.pk.map(ident).join(',')}) ${updates.length?'DO UPDATE SET '+updates.join(','):'DO NOTHING'}`,vals);count++;}}
+  for(const n of names){const t=live.get(n);for(const row of pkg.tables[n].rows||[]){if(n==='users'&&!row.is_global)continue;if((n==='app_settings'||n==='settings')&&((t.cols.includes('client_id')&&row.client_id!=null)||(t.cols.includes('station_id')&&row.station_id!=null)))continue;const cols=pkg.tables[n].columns.filter(x=>t.cols.includes(x));const vals=cols.map(x=>row[x]===undefined?null:restoreColumnValue(row[x], t.types.get(x)));const updates=cols.filter(x=>!t.pk.includes(x)).map(x=>`${ident(x)}=EXCLUDED.${ident(x)}`);await c.query(`INSERT INTO public.${ident(n)} (${cols.map(ident).join(',')}) VALUES (${cols.map((_,i)=>`$${i+1}`).join(',')}) ON CONFLICT (${t.pk.map(ident).join(',')}) ${updates.length?'DO UPDATE SET '+updates.join(','):'DO NOTHING'}`,vals);count++;}}
   await c.query('COMMIT');}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}await pool.query('UPDATE user_sessions SET revoked_at=now() WHERE user_id IN (SELECT id FROM users WHERE is_global=true)').catch(()=>{});await logOperation({scope:'platform',kind:'platform-restore',status:'ok',size:req.body.length,actorId:req.user.id});await audit(pool,req,'maintenance','Restauration de la configuration de plateforme (sans données clients)');res.json({ok:true,restored_records:count,safety_backup:safety.name,note:'Configuration plateforme restaurée. Aucune donnée métier client n’a été remplacée; reconnectez-vous.'});}));
 
 module.exports=r;
