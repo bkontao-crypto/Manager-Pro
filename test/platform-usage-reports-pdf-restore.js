@@ -42,7 +42,7 @@ async function api(method, route, { body, raw, contentType, passwordHeader=false
   assert(loginResult.response.status === 200 && loginResult.json?.token, 'connexion Super Admin locale');
   token = loginResult.json.token;
 
-  const pdf = Buffer.from('%PDF-1.4\\nManager PRO isolated usage report test\\n%%EOF\\n', 'utf8');
+  const pdf = Buffer.from('%PDF-1.4\nManager PRO isolated usage report test\n%%EOF\n', 'utf8');
   const expectedHash = crypto.createHash('sha256').update(pdf).digest('hex');
   const inserted = await pool.query(
     'INSERT INTO public.usage_reports(label,days,pdf,emailed_to) VALUES ($1,$2,$3,$4) RETURNING id',
