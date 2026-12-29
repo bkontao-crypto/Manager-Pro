@@ -182,3 +182,23 @@ Le constat historique de la section 4.2 est désormais partiellement traité sur
 Les documents RH `hr_documents.file_path` restent non normalisés : l'interface consultée affiche uniquement les métadonnées et ne propose pas d'envoi/téléchargement du fichier. Aucune conversion automatique de chemins historiques n'est donc engagée ; il faut préserver les valeurs existantes jusqu'à clarification de leur contrat et des usages externes.
 
 Cette mise à jour ne modifie pas les constats sur les anciens chemins `UPLOAD_DIR`, les fichiers réels Render, ni la nécessité d'un inventaire runtime autorisé.
+
+
+## Mise à jour de cohérence — 2026-12-29
+
+Les constats de la matrice historique ci-dessus doivent être lus avec les corrections suivantes :
+
+- `usage_reports.pdf` est inclus dans `pg_dump` et dans la sauvegarde logique plateforme (`usage_reports` autorisé à la restauration). La PR #110 a ajouté un test PostgreSQL 17 jetable qui vérifie le PDF synthétique, son SHA-256 avant/après restauration et l'absence d'altération des données client. Run post-fusion #232 réussi sur `feat/supabase-storage-test`.
+- Les sauvegardes logiques client incluent les lignes `stored_files` effectivement référencées et téléchargent/vérifient les objets Supabase correspondants avant de les transporter en BYTEA (limite cumulée 70 Mio). Les références non trouvées, tailles ou SHA-256 incorrects font échouer l'archive.
+- Les sauvegardes complètes Windows exportent les objets du bucket quand Supabase est configuré et `BACKUP_INCLUDE_SUPABASE_STORAGE=1`. Une vérification ajoutée compare le manifeste au registre DB : chaque ligne Supabase doit avoir un objet correspondant, et chaque objet dans le périmètre exporté doit avoir une ligne `stored_files` avec taille et SHA-256 identiques. Les objets orphelins dans ce périmètre provoquent un échec explicite.
+- La priorité des variables d'environnement dans le script PowerShell est alignée sur `dotenv` : l'environnement du processus prime sur `.env`.
+- CI de la dernière tranche : run #240 encore en cours à la rédaction. Le contrôle Windows sur un poste réel et une restauration de l'archive ZIP complète restent non exécutés.
+
+### Écarts non clos
+
+- Les anciens chemins locaux (`UPLOAD_DIR`, chemins historiques de messagerie, documents RH) ne sont pas tous normalisés ni reliés à `stored_files`. Une copie du répertoire local ne prouve pas que chaque chemin historique pointe vers un fichier existant.
+- `hr_documents.file_path` reste un champ texte enregistré comme métadonnée ; le parcours RH actuel ne téléverse ni ne télécharge le fichier lui-même. Ne pas transformer automatiquement les chemins existants avant clarification de leur contrat et des usages externes.
+- Le test de restauration complète PostgreSQL + Storage s'exécute sur deux bases locales jetables et le bucket privé de test. Il ne prouve pas la présence, la taille ni la persistance des fichiers réels sur Render.
+- La vérification de manifeste assure la cohérence entre l'inventaire DB et le bucket exporté au moment du contrôle ; elle ne remplace pas la restauration du dump SQL exact contenu dans l'archive ZIP. Cette restauration opérationnelle doit rester une étape distincte avant toute procédure de production.
+
+Aucune donnée réelle, aucun bucket de production, aucune configuration Render, aucun déploiement et aucune branche `main` n'ont été modifiés.
