@@ -38,7 +38,7 @@ async function findSharedStoredFileIds(client, ids, scopedTables = {}) {
       const ownedRows = scopedTables[table]?.rows || [];
       const ownedCount = ownedRows.reduce((count, row) => {
         const value = row[name];
-        return count + (value != null && String(value).includes(ref) ? 1 : 0);
+        return count + (value != null && JSON.stringify(value).includes(ref) ? 1 : 0);
       }, 0);
       if (totalRows > ownedCount) {
         shared.add(id);
