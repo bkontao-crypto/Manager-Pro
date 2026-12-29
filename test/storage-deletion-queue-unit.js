@@ -12,7 +12,7 @@ function fakeDb(initial) {
           state.sql.push(sql);
           if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [], rowCount: 0 };
           if (sql.includes('FROM storage_deletion_outbox') && sql.includes('FOR UPDATE')) return { rows: state.queue.slice(0, args[0]), rowCount: state.queue.length };
-          if (sql.startsWith('SELECT storage_key, storage_provider FROM stored_files')) return { rows: [{ storage_key: args[0] === entry.file_id ? entry.storage_key : null, storage_provider: 'supabase' }], rowCount: 1 };
+          if (sql.startsWith('SELECT storage_key, storage_provider FROM stored_files')) { const current = state.queue.find(row => row.file_id === args[0]); return { rows: current ? [{ storage_key: current.storage_key, storage_provider: current.storage_provider }] : [], rowCount: current ? 1 : 0 }; }
           if (sql.includes('count(*)::int AS count FROM storage_deletion_outbox')) return { rows: [{ count: state.queue.length }], rowCount: 1 };
           if (sql.startsWith('DELETE FROM stored_files')) { state.files.delete(args[0]); return { rows: [], rowCount: 1 }; }
           if (sql.startsWith('DELETE FROM storage_deletion_outbox')) { state.queue = state.queue.filter(row => row.id !== args[0]); return { rows: [], rowCount: 1 }; }
