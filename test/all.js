@@ -32,7 +32,7 @@ const run = (file) => new Promise(res => { console.log('\n=== ' + file + ' ===')
     console.error('Le serveur de test ne démarre pas (DATABASE_URL, JWT_SECRET ?)'); srv.kill(); process.exit(1);
   };
   const res = {};
-  for (const f of ['test/smoke.js', 'test/hr-finance.js', 'test/hr-payroll-security.js', 'test/hr-v2.js', 'test/contracts.js', 'test/licenses.js', 'test/superadmin.js', 'test/security.js', 'test/ui.js', 'test/client-permanent-delete.js', 'test/shift-cancel.js', 'test/station-refs.js', 'test/gaps-space.js', 'test/excel.js']) {
+  for (const f of ['test/smoke.js', 'test/hr-finance.js', 'test/hr-payroll-security.js', 'test/hr-v2.js', 'test/contracts.js', 'test/contract-guard.js', 'test/licenses.js', 'test/superadmin.js', 'test/security.js', 'test/ui.js', 'test/client-permanent-delete.js', 'test/shift-cancel.js', 'test/station-refs.js', 'test/gaps-space.js', 'test/excel.js']) {
     const srv = await start();
     res[f] = await run(f);
     const closed = new Promise(r => srv.once('close', r)); srv.kill(); await closed;

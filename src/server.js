@@ -155,7 +155,9 @@ const { loadContractForUser, featureOn } = require('./contracts');
 app.use('/api', async (req, res, next) => {
   try {
     if (!req.user || req.user.is_global) return next();
-    const path = req.path || '';
+    // Express ignore la casse et le « / » final pour choisir la route : le contrôle du contrat doit comparer la même adresse,
+    // sinon /api/HR/... ou /api/reports/client-profit/ contournent les modules non inclus.
+    const path = (req.path || '').toLowerCase().replace(/\/+$/, '');
     // Audit performance (phase 2) : client_id déjà résolu par auth (req.user.client_id).
     const contract = await loadContractForUser(req.user.id, false, req.user.client_id);
     req.contract = contract;

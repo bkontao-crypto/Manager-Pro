@@ -261,3 +261,5 @@ repo-hygiene 7/7 ; sw-coherence 8/8 ; banner-static 15 contrôles OK ; migration
 - Écarts volontaires avec la maquette (données ou droits absents) : « Écart caisse » affiche « — » (calculé seulement à la clôture) ; index = ancien index + ventes carburant du même produit sur la pompe, car l'index final n'est relevé qu'à la clôture (pas affiché si deux compteurs d'une pompe vendent le même produit) ; « Clôturer le quart » seulement avec `shift.close` ; « Cuves / Stock » seulement avec accès aux cuves ; modification d'index depuis l'accueil, mode nuit, pastille de synchronisation et onglet Rapports non repris (règles métier et menu existants conservés).
 - Vérifié en simulation (Chromium 390 px, base PostgreSQL 16 locale jetable, 2 pompes, quart ouvert, 3 ventes carburant réelles par l'API) ; tests statiques réussis ; non testé sur téléphone réel.
 - Prochaine tâche : test sur téléphone réel (cache vidé), avec un compte pompiste et un quart ouvert.
+
+> 2026-12-29 (contrôle du contrat) : branche `correctif/controle-contrat`, non fusionnée (`Dossier CHANGELOG/CONTROLE_CONTRAT_2026-12-29.md`). **Prochaine tâche** : fusion par le propriétaire.
