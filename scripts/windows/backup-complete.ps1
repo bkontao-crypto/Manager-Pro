@@ -77,7 +77,11 @@ try {
     if (-not (Test-Path -LiteralPath $uploadDir -PathType Container)) {
         throw "Dossier UPLOAD_DIR absent ($uploadDir) : sauvegarde refusée pour éviter une archive incomplète."
     }
-    Copy-Item -LiteralPath $uploadDir -Destination (Join-Path $stage 'uploads') -Recurse
+    $stagedUploads = Join-Path $stage 'uploads'
+    New-Item -ItemType Directory -Path $stagedUploads -Force | Out-Null
+    Get-ChildItem -LiteralPath $uploadDir -Force | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $stagedUploads -Recurse -Force
+    }
 
     # Vérifier les lignes réellement hébergées dans Supabase, même si le backend d'écriture
     # a depuis été remis à PostgreSQL. Le contrôle est en lecture seule.
