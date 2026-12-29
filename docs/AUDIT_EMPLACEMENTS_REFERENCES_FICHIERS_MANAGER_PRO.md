@@ -192,7 +192,7 @@ Les constats de la matrice historique ci-dessus doivent être lus avec les corre
 - Les sauvegardes logiques client incluent les lignes `stored_files` effectivement référencées et téléchargent/vérifient les objets Supabase correspondants avant de les transporter en BYTEA (limite cumulée 70 Mio). Les références non trouvées, tailles ou SHA-256 incorrects font échouer l'archive.
 - Les sauvegardes complètes Windows exportent les objets du bucket quand Supabase est configuré et `BACKUP_INCLUDE_SUPABASE_STORAGE=1`. Une vérification ajoutée compare le manifeste au registre DB : chaque ligne Supabase doit avoir un objet correspondant, et chaque objet dans le périmètre exporté doit avoir une ligne `stored_files` avec taille et SHA-256 identiques. Les objets orphelins dans ce périmètre provoquent un échec explicite.
 - La priorité des variables d'environnement dans le script PowerShell est alignée sur `dotenv` : l'environnement du processus prime sur `.env`.
-- CI de la dernière tranche : run #240 encore en cours à la rédaction. Le contrôle Windows sur un poste réel et une restauration de l'archive ZIP complète restent non exécutés.
+- CI de la dernière tranche : run #240 (`52464209481`) réussi sur le commit `ae4dfa310ccc1bce1cf4cbc0a5d3332558205279` ; tests hors ligne, migrations 137–141, échanges bucket privé, restauration PostgreSQL + Storage et scénario HTTP de suppression client réussis. Le contrôle Windows sur un poste réel et une restauration de l'archive ZIP complète restent non exécutés.
 
 ### Écarts non clos
 
