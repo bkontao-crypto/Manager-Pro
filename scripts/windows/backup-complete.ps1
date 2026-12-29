@@ -92,7 +92,7 @@ try {
             $storageArgs += '--all'
         }
         & node @storageArgs
-        if ($LASTEXITCODE -ne 0) { throw ('L''export Supabase Storage a échoué (code ' + $LASTEXITCODE + ').') }
+        if ($LASTEXITCODE -ne 0) { throw ("Supabase Storage export failed (code " + $LASTEXITCODE + ").") }
     } else {
         Write-Host 'Supabase Storage non inclus : BACKUP_INCLUDE_SUPABASE_STORAGE=1 est requis pour l’export.' -ForegroundColor Yellow
     }
@@ -123,9 +123,9 @@ try {
     $check = Get-Content -LiteralPath (Join-Path $verify 'MANIFEST.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($f in @($check.files)) {
         $p = Join-Path $verify $f.path
-        if (-not (Test-Path -LiteralPath $p)) { throw ('Fichier manquant dans l''archive : ' + $f.path) }
-        if ((Get-Item -LiteralPath $p).Length -ne [int64]$f.size) { throw ('Taille incorrecte dans l''archive : ' + $f.path) }
-        if ((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash -ne $f.sha256) { throw ('SHA-256 incorrect dans l''archive : ' + $f.path) }
+        if (-not (Test-Path -LiteralPath $p)) { throw ("Missing file in archive: " + $f.path) }
+        if ((Get-Item -LiteralPath $p).Length -ne [int64]$f.size) { throw ("Wrong file size in archive: " + $f.path) }
+        if ((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash -ne $f.sha256) { throw ("Wrong SHA-256 in archive: " + $f.path) }
     }
     $ok = $true
     Write-Host ''
@@ -140,7 +140,7 @@ try {
 } finally {
     if (-not $ok -and (Test-Path -LiteralPath $archive)) {
         Remove-Item -LiteralPath $archive -Force
-        Write-Host 'Archive incomplète supprimée.' -ForegroundColor Yellow
+        Write-Host "Incomplete archive removed." -ForegroundColor Yellow
     }
     foreach ($tmp in @($stage, $verify)) {
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
