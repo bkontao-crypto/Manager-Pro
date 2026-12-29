@@ -23,5 +23,10 @@ const checks = [
   ['historique filtré par scope et client', src.includes("meta->>'scope'='client'") && src.includes("meta->>'client_id'=$1")],
   ['migration conserve et étend les types d’opération', migration.includes('client-backup') && migration.includes('platform-restore')]
 ];
+checks.push(
+  ['archive logique inclut les lignes stored_files effectivement référencées', src.includes('includeReferencedStoredFiles') && src.includes("SELECT * FROM public.stored_files WHERE id = ANY($1::uuid[])")],
+  ['archive logique refuse les objets Supabase distants non embarqués', src.includes("row.storage_provider === 'supabase'") && src.includes('archive complète PostgreSQL + Supabase Storage')],
+  ['restauration réhydrate les Buffer BYTEA sérialisés en JSON', src.includes('function reviveJsonBuffer') && src.includes("c === 'content' ? reviveJsonBuffer(row[c]) : row[c]")]
+);
 let failures=0; for(const [label,ok] of checks){console.log(`${ok?'PASS':'FAIL'} ${label}`);if(!ok)failures++;}
 console.log(`${checks.length-failures}/${checks.length} contrôles statiques réussis`); if(failures)process.exit(1);
