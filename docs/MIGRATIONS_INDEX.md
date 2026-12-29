@@ -42,3 +42,11 @@ Ne pas renommer les fichiers déjà appliqués en production. Pour clarifier un 
 - `079_comptabilite.sql` — Comptabilité OHADA : plan comptable, exercices, écritures manuelles, immobilisations, permissions `accounting.*` (non destructif, idempotent).
 - `124_qr_codes_scan_pompes.sql` — Scan QR des pompes : tables `qr_codes` (un QR actif par compteur, jeton opaque), `qr_scans` (session de scan, 15 min, usage unique), `qr_events` (journal en ajout seul), permission `qr.manage` (ADMIN, GERANT). Additive et rejouable ; retour arrière : voir `docs/SCAN_QR_POMPES_TECHNIQUE.md`.
 - `126_index_reports_ledger.sql` — Performance : index `reports (shift_id, kind)` et `customer_ledger (station_id, kind, occurred_at)` ; additif, idempotent, réversible par `DROP INDEX IF EXISTS` (audit `docs/audit/AUDIT_INDEX_SQL_2026-11-24.md`).
+
+
+## Mise à jour 2026-12-29 — migration 139 (branche de test uniquement)
+
+- Ajout de `139_storage_attachments.sql` pour permettre aux pièces jointes achats et justificatifs dépenses d'utiliser les références `stored_files`.
+- Migration 139 additive : les anciens octets BYTEA restent intacts ; nouvelles références externes stockées dans `storage_ref`.
+- Le test d'inventaire `test/supabase-storage-migration.js` a été mis à jour pour reconnaître 139 et vérifier ses deux contraintes de cohérence.
+- Cette migration n'a été exécutée que sur des tables synthétiques PostgreSQL jetables via le workflow de test ; aucune base réelle n'a été modifiée.
