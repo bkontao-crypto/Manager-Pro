@@ -49,8 +49,9 @@ async function exportObjects(destination, options = {}) {
       const output = path.resolve(target, ...relative.split('/'));
       if (!output.startsWith(target + path.sep)) throw new Error('Chemin de sortie Storage hors destination.');
       const bytes = Buffer.from(await download(item.name));
-      if (Number.isFinite(Number(item.size)) && Number(item.size) > 0 && bytes.length !== Number(item.size)) {
-        throw new Error('Taille téléchargée différente de l’inventaire pour ' + relative + '.');
+      const listedSize = Number(item.size);
+      if (!Number.isFinite(listedSize) || listedSize < 0 || bytes.length !== listedSize) {
+        throw new Error('Taille téléchargée différente ou invalide dans l’inventaire pour ' + relative + '.');
       }
       totalBytes += bytes.length;
       if (totalBytes > maxTotalBytes) throw new Error('Export Storage dépassant la limite totale autorisée.');
