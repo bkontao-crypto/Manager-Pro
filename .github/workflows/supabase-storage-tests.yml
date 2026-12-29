@@ -1,6 +1,17 @@
 name: Tests Supabase Storage (branche de test)
 
 on:
+  pull_request:
+    branches:
+      - feat/supabase-storage-test
+    paths:
+      - 'src/purchase_orders.js'
+      - 'src/manager_extras.js'
+      - 'migrations/139_storage_attachments.sql'
+      - 'test/supabase-storage-attachments-*.sql'
+      - 'test/supabase-storage-attachments-*.js'
+      - 'package.json'
+      - '.github/workflows/supabase-storage-tests.yml'
   workflow_dispatch:
   push:
     branches:
