@@ -160,7 +160,10 @@ r.post('/purchase-orders', need('purchase.manage'), body(z.object({
     await c.query('UPDATE purchases SET order_no = $2 WHERE id = $1', [p.id, orderNo]);
     await audit(c, req, 'achats', `Bon de commande ${orderNo} (${status === 'commande' ? 'validé' : 'brouillon'})`, 'purchases', p.id, null, { total, fournisseur: sup.name });
     return loadDetail(c, req.sid, p.id);
-  });
+  }); } catch (error) {
+    if (storageRef) await files.remove(storageRef).catch(() => {});
+    throw error;
+  }
   res.status(201).json(out);
 }));
 
@@ -380,7 +383,9 @@ r.post('/purchase-orders/:id/attachments', need('purchase.manage'), body(z.objec
   const okMagic = (b.mime === 'image/jpeg' && magic.startsWith('ffd8ff')) || (b.mime === 'image/png' && magic === '89504e47') ||
     (b.mime === 'image/webp' && bytes.subarray(0, 4).toString() === 'RIFF') || (b.mime === 'application/pdf' && bytes.subarray(0, 4).toString() === '%PDF');
   if (!okMagic) throw new HttpError(400, 'Le contenu du fichier ne correspond pas à son type.');
-  const out = await tx(async c => {
+  let storageRef = null;
+  let out;
+  try { out = await tx(async c => {
     const { rows: [p] } = await c.query("SELECT id, status FROM purchases WHERE id = $1 AND station_id = $2 AND flow = 'bc' FOR UPDATE", [req.params.id, req.sid]);
     if (!p) throw new HttpError(404, 'Bon de commande introuvable');
     if (p.status === 'annule') throw new HttpError(409, 'Bon annulé : pièce jointe impossible.');
@@ -391,14 +396,9 @@ r.post('/purchase-orders/:id/attachments', need('purchase.manage'), body(z.objec
       if (!rc) throw new HttpError(400, 'Réception inconnue pour ce bon.');
     }
     const name = b.filename.replace(/[^\w.\- ]+/g, '_');
-    const storageRef = await files.save('purchase-orders/' + req.sid + '/' + p.id, 'data:' + b.mime + ';base64,' + bytes.toString('base64'), true);
-    try {
-      await c.query('INSERT INTO purchase_attachments(station_id, purchase_id, receipt_id, filename, mime, size, data, storage_ref, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,NULL,$7,$8,$9)',
-        [req.sid, p.id, b.receipt_id || null, name, b.mime, bytes.length, storageRef, b.note || null, req.user.id]);
-    } catch (error) {
-      await files.remove(storageRef).catch(() => {});
-      throw error;
-    }
+    storageRef = await files.save('purchase-orders/' + req.sid + '/' + p.id, 'data:' + b.mime + ';base64,' + bytes.toString('base64'), true);
+    await c.query('INSERT INTO purchase_attachments(station_id, purchase_id, receipt_id, filename, mime, size, data, storage_ref, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,NULL,$7,$8,$9)',
+      [req.sid, p.id, b.receipt_id || null, name, b.mime, bytes.length, storageRef, b.note || null, req.user.id]);
     await audit(c, req, 'achats', 'Pièce jointe ajoutée au bon ' + p.id, 'purchases', p.id, null, { fichier: name, taille: bytes.length });
     return loadDetail(c, req.sid, p.id);
   });
