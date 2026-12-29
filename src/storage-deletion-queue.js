@@ -8,7 +8,7 @@ const defaultStorage = require('./supabase_storage');
  * peuvent pas traiter simultanément le même objet. Si le processus s'arrête
  * après la suppression distante, la reprise est sûre car remove() est idempotent.
  */
-async function processPendingStorageDeletes(db, storage = defaultStorage, { limit = 25 } = {}) {
+async function processPendingStorageDeletes(db, storage = defaultStorage, { limit = 5 } = {}) {
   const client = await db.connect();
   const result = { deleted: 0, pending: 0, errors: [] };
   try {
@@ -40,10 +40,11 @@ async function processPendingStorageDeletes(db, storage = defaultStorage, { limi
           'UPDATE storage_deletion_outbox SET attempts=attempts+1, last_error=$2, updated_at=now() WHERE id=$1',
           [row.id, message]
         );
-        result.pending++;
         result.errors.push({ file_id: row.file_id, message });
       }
     }
+    const remaining = await client.query('SELECT count(*)::int AS count FROM storage_deletion_outbox');
+    result.pending = Number(remaining.rows?.[0]?.count || 0);
     await client.query('COMMIT');
     return result;
   } catch (error) {
