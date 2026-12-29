@@ -51,7 +51,9 @@ async function api(method, route, { body, raw, contentType, passwordHeader=false
   const reportId = inserted.rows[0].id;
   const settingKey = 'ci_pdf_restore_json_scalar_' + Date.now();
   const settingValue = 'Station Manager PRO — valeur JSON texte à restaurer';
+  const nullSettingKey = 'ci_pdf_restore_json_null_' + Date.now();
   await pool.query('INSERT INTO public.app_settings(key,value) VALUES ($1,$2::jsonb)', [settingKey, JSON.stringify(settingValue)]);
+  await pool.query("INSERT INTO public.app_settings(key,value) VALUES ($1,'null'::jsonb)", [nullSettingKey]);
   let archiveName;
   try {
     const backup = await api('POST','/admin/maintenance/platform-backups',{body:{superadmin_password:password}});
@@ -73,6 +75,7 @@ async function api(method, route, { body, raw, contentType, passwordHeader=false
     const clientsBefore = await pool.query('SELECT count(*)::int AS n FROM public.clients');
     await pool.query('DELETE FROM public.usage_reports WHERE id=$1',[reportId]);
     await pool.query('DELETE FROM public.app_settings WHERE key=$1',[settingKey]);
+    await pool.query('DELETE FROM public.app_settings WHERE key=$1',[nullSettingKey]);
     const restore = await api('POST','/admin/maintenance/platform-restore',{
       raw:archiveBytes, contentType:'application/gzip', passwordHeader:true
     });
@@ -83,12 +86,15 @@ async function api(method, route, { body, raw, contentType, passwordHeader=false
     assert(actualHash === expectedHash, 'le BYTEA restauré correspond exactement au SHA-256 original');
     const setting = await pool.query('SELECT value FROM public.app_settings WHERE key=$1',[settingKey]);
     assert(setting.rowCount === 1 && setting.rows[0].value === settingValue, 'une valeur JSONB de type chaîne est restaurée sans erreur');
+    const nullSetting = await pool.query('SELECT value FROM public.app_settings WHERE key=$1',[nullSettingKey]);
+    assert(nullSetting.rowCount === 1 && nullSetting.rows[0].value === null, 'une valeur JSONB null est restaurée sans devenir SQL NULL');
     const clientsAfter = await pool.query('SELECT count(*)::int AS n FROM public.clients');
     assert(clientsAfter.rows[0].n === clientsBefore.rows[0].n, 'aucune donnée client affectée par la restauration plateforme');
     console.log('PDF test restauré : ' + pdf.length + ' octets ; SHA-256 ' + actualHash);
   } finally {
     await pool.query('DELETE FROM public.usage_reports WHERE id=$1',[reportId]).catch(()=>{});
     await pool.query('DELETE FROM public.app_settings WHERE key=$1',[settingKey]).catch(()=>{});
+    await pool.query('DELETE FROM public.app_settings WHERE key=$1',[nullSettingKey]).catch(()=>{});
     await pool.end();
   }
 })().catch(async error => {
