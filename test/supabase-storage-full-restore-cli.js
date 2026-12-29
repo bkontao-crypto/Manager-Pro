@@ -71,6 +71,29 @@ async function main() {
   } finally {
     fs.rmSync(root,{recursive:true,force:true});
   }
+  // Inventaire exhaustif : chemins historiques, références normalisées et réglages JSON.
+  const refId = crypto.randomUUID();
+  const scanCalls = [];
+  const scanClient = { query: async (sql) => {
+    scanCalls.push(sql);
+    if (sql.includes('information_schema.columns')) return { rows: [
+      {table_schema:'public',table_name:'users',column_name:'photo_path'},
+      {table_schema:'public',table_name:'message_attachments',column_name:'storage_ref'},
+      {table_schema:'public',table_name:'app_settings',column_name:'value'}
+    ]};
+    if (sql.includes('"users"')) return { rows:[{reference_value:'stored_files:'+refId}] };
+    if (sql.includes('"message_attachments"')) return { rows:[{reference_value:'stored_files:'+refId}] };
+    if (sql.includes('"app_settings"')) return { rows:[{reference_value:JSON.stringify({banner:'stored_files:'+refId})}] };
+    return { rows:[] };
+  }};
+  const refs = await full.collectStorageReferences(scanClient);
+  assert.strictEqual(refs.length,3);
+  assert.ok(refs.some(x => x.table==='users' && x.column==='photo_path'));
+  assert.ok(refs.some(x => x.table==='message_attachments' && x.column==='storage_ref'));
+  assert.ok(refs.some(x => x.table==='app_settings' && x.column==='value'));
+  assert.strictEqual(refs[0].id,refId);
+  assert.ok(scanCalls.some(sql => sql.includes("data_type IN ('text','character varying','character','json','jsonb')")));
+
   console.log('supabase-storage-full-restore-cli : arguments + destination guards + empty DB + atomic key remap OK');
 }
 main().catch(error => { console.error(error.stack || error.message); process.exitCode=1; });
