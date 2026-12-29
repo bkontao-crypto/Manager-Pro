@@ -76,9 +76,22 @@ async function insertFixtures(client) {
   await client.query('INSERT INTO message_attachments(file_path,storage_ref,file_name,mime_type,size_bytes) VALUES(NULL,$1,$2,$3,$4)', [ref(fixtures[2]),'document.txt',fixtures[2].mime,fixtures[2].bytes.length]);
 }
 async function remapRestoredKeys(client) {
-  // Le dump conserve les clés source ; elles doivent être remappées vers le préfixe restauré.
-  const result = await client.query('UPDATE stored_files SET storage_key = $2 || substring(storage_key from $3) WHERE storage_provider = \'supabase\' AND left(storage_key,length($1)+1) = $1 || \'/\' RETURNING id', [sourcePrefix,targetPrefix,sourcePrefix.length+1]);
-  assert.strictEqual(result.rowCount, fixtures.length, 'Chaque clé Storage restaurée doit être remappée dans PostgreSQL.');
+  // Le dump conserve les clés source ; remapper chaque chemin explicitement vers la destination.
+  const rows = await client.query("SELECT id,storage_key FROM stored_files WHERE storage_provider='supabase'");
+  const matching = rows.rows.filter(row => row.storage_key.startsWith(sourcePrefix + '/'));
+  assert.strictEqual(matching.length, fixtures.length, 'Chaque clé Storage source doit être présente dans PostgreSQL.');
+  await client.query('BEGIN');
+  try {
+    for (const row of matching) {
+      const destinationKey = targetPrefix + row.storage_key.slice(sourcePrefix.length);
+      const updated = await client.query('UPDATE stored_files SET storage_key=$2 WHERE id=$1 AND storage_provider=\'supabase\'', [row.id,destinationKey]);
+      assert.strictEqual(updated.rowCount, 1, 'La clé Storage doit être remappée exactement une fois.');
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
 }
 async function verifyAllReferences(client, expectedPrefix) {
   const refs = await client.query("SELECT 'purchase_attachments' AS source,storage_ref FROM purchase_attachments WHERE storage_ref IS NOT NULL UNION ALL SELECT 'expense_receipts',storage_ref FROM expense_receipts WHERE storage_ref IS NOT NULL UNION ALL SELECT 'message_attachments',storage_ref FROM message_attachments WHERE storage_ref IS NOT NULL");
