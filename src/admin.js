@@ -191,9 +191,8 @@ r.get('/settings', need('settings.edit', 'hr.manage', 'appearance.manage'), wrap
   }
   res.json({ ...out, payment_methods: pmRes.rows });
 }));
-r.put('/settings/:key', wrap(async (req, res) => {
-  const k = KEYS[req.params.key];
-  if (!k) throw new HttpError(404, 'Paramètre inconnu');
+// Droits communs à la modification et à la réinitialisation d'un paramètre.
+async function assertSettingWrite(req, k) {
   if (!req.user.perms.has(k.perm)) throw new HttpError(403, 'Permission refusée : ' + k.perm);
   if (req.params.key === 'dashboard_config' && !req.user.is_global) throw new HttpError(403, 'La configuration Dashboard se gère désormais dans la fiche de chaque client.');
   // Contrat : signature / personnalisation / paramètres avancés
@@ -210,6 +209,11 @@ r.put('/settings/:key', wrap(async (req, res) => {
       throw new HttpError(403, 'Paramètres avancés non autorisés par votre contrat.');
     }
   }
+}
+r.put('/settings/:key', wrap(async (req, res) => {
+  const k = KEYS[req.params.key];
+  if (!k) throw new HttpError(404, 'Paramètre inconnu');
+  await assertSettingWrite(req, k);
   const p = k.schema.safeParse(req.body.value);
   if (!p.success) throw new HttpError(400, 'Valeur invalide', p.error.issues.map(i => i.path.join('.') + ' : ' + i.message));
   const old = await getSetting(req.sid, req.params.key);
@@ -220,7 +224,7 @@ r.put('/settings/:key', wrap(async (req, res) => {
 r.post('/settings/reset/:key', wrap(async (req, res) => {       // réinitialisation aux valeurs par défaut
   const k = KEYS[req.params.key];
   if (!k) throw new HttpError(404, 'Paramètre inconnu');
-  if (!req.user.perms.has(k.perm)) throw new HttpError(403, 'Permission refusée : ' + k.perm);
+  await assertSettingWrite(req, k);
   await pool.query('DELETE FROM settings WHERE station_id = $1 AND key = $2', [req.sid, req.params.key]);
   await audit(pool, req, 'paramètres', 'Réinitialisation de ' + req.params.key, 'settings');
   res.json({ ok: true });

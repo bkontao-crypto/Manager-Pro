@@ -79,7 +79,7 @@ async function loadInvoice(c, id, stationId) {
 }
 
 // Toute route d'une facture précise (lecture, PDF, règlement, modification) : la sienne uniquement.
-r.param('id', (req, res, next, id) => (req.path.startsWith('/invoices/') ? assertMyInvoice(req, id).then(() => next(), next) : next()));
+r.param('id', (req, res, next, id) => (req.path.toLowerCase().startsWith('/invoices/') ? assertMyInvoice(req, id).then(() => next(), next) : next()));
 
 r.get('/invoices', need(...VIEW), wrap(async (req, res) => {
   await assertBilling(req);
