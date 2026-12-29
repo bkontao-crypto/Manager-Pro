@@ -243,7 +243,12 @@ jobs:
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors) | Out-Null
           if ($errors.Count -gt 0) {
-            $errors | ForEach-Object { Write-Error $_ }
+            foreach ($errorItem in $errors) {
+              Write-Host ("PARSE_ERROR line={0} id={1} text={2} message={3}" -f $errorItem.Extent.StartLineNumber, $errorItem.ErrorId, $errorItem.Extent.Text, $errorItem.Message)
+            }
+            foreach ($token in $tokens | Where-Object { $_.Kind.ToString() -match 'String' }) {
+              Write-Host ("STRING_TOKEN line={0}-{1} kind={2} text={3}" -f $token.Extent.StartLineNumber, $token.Extent.EndLineNumber, $token.Kind, $token.Text)
+            }
             throw 'Le script de sauvegarde Windows contient une erreur de syntaxe PowerShell.'
           }
           Write-Host 'Syntaxe PowerShell valide : scripts/windows/backup-complete.ps1'
