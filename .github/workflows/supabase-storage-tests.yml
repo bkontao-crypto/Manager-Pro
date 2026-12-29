@@ -50,6 +50,7 @@ on:
       - 'test/supabase-storage-*.js'
       - 'test/supabase-storage-backup-unit.js'
       - 'test/supabase-storage-complete-backup-static.js'
+      - 'scripts/restore-full-supabase-backup.js'
       - 'scripts/export-supabase-storage.js'
       - 'scripts/windows/backup-complete.ps1'
       - 'test/supabase-storage-*.sql'
