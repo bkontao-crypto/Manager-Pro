@@ -94,3 +94,14 @@ Le complément de développement est porté par la PR brouillon [#106](https://g
 **État CI :** run GitHub Actions #194 réussi sur le commit de validation : tests hors ligne, PostgreSQL jetable, migration 141, outbox et échanges avec le bucket Supabase de test tous réussis. Le scénario d'intégration client complet est enrichi mais reste à exécuter sur un serveur local et une base complète jetable.
 
 **Important :** la migration 141 n'a été testée que dans PostgreSQL jetable. Elle n'a été appliquée à aucune base réelle. Aucun objet réel, Render, `main` ou déploiement n'a été touché.
+
+
+## Clôture — suppression client et références Storage (2026-12-29)
+
+La PR #107 est fusionnée dans `feat/supabase-storage-test` (commit `f7a5b20ec233ed9edccc3b880f76ffd9ad8ba9d1`). Elle intègre la tranche #106, l'outbox 141, les références `app_settings`, la détection des fichiers partagés et la reprise des suppressions distantes.
+
+**Validation d'intégration complète :** runs #202 (`52454585387`) et #203 (`52454594057`) réussis. Sur une base PostgreSQL jetable créée à blanc, les migrations 001–141 ont été appliquées, l'API a démarré, puis le scénario HTTP complet a passé : refus de requêtes invalides, panne simulée avec rollback, suppression confirmée, archive téléchargeable, fichier app_settings-only embarqué puis supprimé, fichier partagé conservé, client B et données plateforme inchangés. Les tests outbox couvrent échec Storage puis reprise ; les échanges avec le bucket privé de test et la restauration complète sont verts.
+
+Un défaut syntaxique préexistant de `src/purchase_orders.js` empêchait le démarrage du serveur ; le bloc `catch` orphelin a été retiré et ce fichier est désormais contrôlé en CI.
+
+**État :** cette tranche est intégrée dans `feat/supabase-storage-test`. Le run post-fusion de la branche cible est suivi séparément. Aucune base réelle, Render, bucket de production, branche `main`, activation Storage ou déploiement n'a été touché.
