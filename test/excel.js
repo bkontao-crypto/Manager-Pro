@@ -33,7 +33,7 @@ const open = async buf => { const wb = new ExcelJS.Workbook(); await wb.xlsx.loa
     check(r.s === 201 && r.j.ok === 1, 'import réel « ' + k.key + ' » ' + (r.j && r.j.ok === 1 ? '' : JSON.stringify(r.j)));
   }
   let r = await call('POST', '/imports/customers/preview', { file_base64: Buffer.from('ceci n’est pas un fichier Excel').toString('base64') }, o);
-  check(r.s >= 400 && (await call('GET', '/imports/kinds', null, o)).s === 200, 'fichier invalide refusé (' + r.s + ') sans arrêter le serveur');
+  check(r.s === 400 && /\.xlsx/.test(r.j?.error || r.j?.message || ''), 'fichier invalide refusé avec un message clair (' + r.s + ')');
 
   for (const d of (await call('GET', '/admin/platform/reports')).j) {
     r = await call('GET', `/admin/platform/reports/${d.key}?format=xlsx`);
