@@ -13,12 +13,12 @@ BEGIN
 END $$;
 
 INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name)
-VALUES ('00000000-0000-4000-8000-000000000141','ci-migration-test/object.png','manager-pro-storage-test');
+VALUES ('00000000-0000-4000-8000-000000000141','ci-migration-test/object.png','manager-pro-storage-test','https://test-project.supabase.co');
 DO $$
 BEGIN
   BEGIN
     INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name)
-    VALUES ('00000000-0000-4000-8000-000000000141','ci-migration-test/duplicate.png','manager-pro-storage-test');
+    VALUES ('00000000-0000-4000-8000-000000000141','ci-migration-test/duplicate.png','manager-pro-storage-test','https://test-project.supabase.co');
     RAISE EXCEPTION 'la contrainte unique file_id n’a pas bloqué le doublon';
   EXCEPTION WHEN unique_violation THEN
     NULL;
