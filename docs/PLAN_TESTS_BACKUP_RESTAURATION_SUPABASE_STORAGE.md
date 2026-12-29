@@ -246,3 +246,34 @@ Inventaire statique des sources et migrations réalisé en lecture seule. Aucun 
 - Les fichiers sont lus depuis BYTEA historique ou depuis `stored_files` via `storage_ref`. Une pièce jointe manquante fait échouer l'archive, elle n'est pas omise silencieusement.
 - Le test statique de l'archive mensuelle couvre maintenant achats et justificatifs de dépenses.
 - Validation CI de ces derniers commits en attente.
+
+
+## Nouvelle tranche — sauvegarde client et suppression Storage sécurisées (2026-12-29)
+
+Branche dédiée : `feat/client-storage-delete-safety` — PR brouillon #106 vers `feat/supabase-storage-test`.
+
+### Sauvegarde logique client
+- Les lignes `app_settings` dont la clé est propre au client (motif `client_*_<id>`) sont désormais incluses dans l'archive client.
+- La restauration logique client remplace également ces réglages ; les réglages globaux et l'identité du client restent protégés.
+- Les références `stored_files:<uuid>` présentes dans ces réglages sont ajoutées à l'inventaire des fichiers du paquet.
+- Pour les objets Supabase, les octets sont téléchargés avant l'archive et contrôlés par taille et SHA-256. Ils sont encodés en base64 compact et restaurés en BYTEA PostgreSQL. Limite totale des objets distants embarqués : 70 Mio. En cas de fichier manquant, d'empreinte incorrecte ou de dépassement, la sauvegarde échoue sans paquet annoncé comme valide.
+
+### Suppression définitive
+- La création de l'archive finale et la purge utilisent la même transaction PostgreSQL sérialisable : un changement concurrent peut faire échouer la transaction, jamais laisser croire à une sauvegarde cohérente.
+- Un audit parcourt les colonnes texte/JSON publiques pour repérer les références qui subsistent hors des lignes du client supprimé. En cas de doute, le fichier est conservé.
+- Les fichiers PostgreSQL BYTEA exclusifs sont supprimés dans la transaction. Les fichiers partagés sont conservés avec leur ligne `stored_files`.
+- Les objets Supabase exclusifs sont enregistrés dans `storage_deletion_outbox` avant le COMMIT ; leur ligne `stored_files` reste présente jusqu'à confirmation de la suppression distante.
+- Une route Super Admin permet de relancer le nettoyage. Les erreurs sont conservées dans la file (compteur de tentatives et dernier message). Une réponse HTTP 404 au DELETE est traitée comme une suppression déjà effectuée, pour reprendre après une panne entre Storage et PostgreSQL.
+- Migration additive 141 : file outbox avec unicité par fichier ; accès des rôles API publics révoqué.
+
+### Tests ajoutés
+- Test unitaire : échec Storage simulé, entrée conservée, nouvelle tentative réussie et suppression du registre seulement après confirmation.
+- Test PostgreSQL jetable : une référence JSON dans `app_settings` partagée entre deux clients conserve le fichier ; un fichier référencé uniquement par le client reste exclusif.
+- Test de migration : table, colonne d'erreur et unicité de `file_id`.
+- Le test d'intégration existant de suppression client est enrichi pour vérifier l'archive `app_settings`, le fichier partagé et la conservation de la référence de l'autre client.
+- CI GitHub Actions en cours de validation ; aucune migration réelle n'a été appliquée.
+
+### Limites et garde-fous
+- Le nettoyage Storage est différé et reprenable ; tant que la file contient des lignes, les métadonnées restent présentes.
+- Les références non structurées hors colonnes texte/JSON (ex. chemins locaux historiques) ne sont pas transformées par cette tranche.
+- Aucun accès Render, base réelle, bucket de production, déploiement ou modification de `main`.
