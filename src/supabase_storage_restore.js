@@ -66,7 +66,7 @@ function validateManifest(manifest) {
     if (seen.has(item.key)) throw new Error('Doublon dans le manifeste Storage.');
     seen.add(item.key);
     if (!Number.isInteger(item.size) || item.size < 0 || !/^[a-f0-9]{64}$/.test(item.sha256) ||
-        (item.content_type != null && (typeof item.content_type !== 'string' || item.content_type.length > 255 || /[\\u0000-\\u001f]/.test(item.content_type)))) {
+        (item.content_type != null && (typeof item.content_type !== 'string' || item.content_type.length > 255 || /[\u0000-\u001f]/.test(item.content_type)))) {
       throw new Error('Métadonnées de manifeste Storage invalides.');
     }
     total += item.size;
