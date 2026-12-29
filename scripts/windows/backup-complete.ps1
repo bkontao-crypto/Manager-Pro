@@ -100,7 +100,7 @@ try {
     Write-Host '4/6 Manifeste et empreintes SHA-256...' -ForegroundColor Cyan
     $entries = @(Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
         [pscustomobject]@{
-            path   = $_.FullName.Substring($stage.Length).TrimStart('\')
+            path   = $_.FullName.Substring($stage.Length).TrimStart([char]92)
             size   = $_.Length
             sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
         }
