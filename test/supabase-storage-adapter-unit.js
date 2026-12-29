@@ -20,7 +20,7 @@ global.fetch = async (url, options = {}) => {
   if (String(url).includes('/storage/v1/bucket/')) return new Response(JSON.stringify({ public: bucketPublic }), { status: 200 });
   if (String(url).includes('/storage/v1/object/list/')) {
     const request = JSON.parse(options.body || '{}');
-    const entries = request.prefix === 'station-1'
+    const entries = request.offset > 0 ? [] : request.prefix === 'station-1'
       ? [{ name: 'photo.png', id: 'object-1', metadata: { size: payload.length } }, { name: 'nested', id: null, metadata: null }]
       : [{ name: 'inside.txt', id: 'object-2', metadata: { size: 5 } }];
     return new Response(JSON.stringify(entries), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -42,7 +42,7 @@ global.fetch = async (url, options = {}) => {
     assert.deepStrictEqual(inventory.map(x => x.name), ['station-1/nested/inside.txt', 'station-1/photo.png']);
     assert.strictEqual(inventory.find(x => x.name.endsWith('photo.png')).size, payload.length);
     await storage.remove('station-1/photo.png');
-    assert.strictEqual(calls.length, 9);
+    assert.strictEqual(calls.length, 10);
     assert.ok(calls[0].url.includes('/storage/v1/bucket/manager-pro-test'));
     assert.ok(calls[1].url.includes('/storage/v1/object/manager-pro-test/station-1/photo.png'));
     assert.strictEqual(calls[1].options.method, 'POST');
@@ -51,7 +51,7 @@ global.fetch = async (url, options = {}) => {
     assert.strictEqual(calls[5].options.method, 'POST');
     assert.ok(calls[5].url.includes('/storage/v1/object/list/manager-pro-test'));
     assert.strictEqual(calls[5].options.headers.apikey, 'test-server-secret');
-    assert.strictEqual(calls[8].options.method, 'DELETE');
+    assert.strictEqual(calls[9].options.method, 'DELETE');
     bucketPublic = true;
     await assert.rejects(() => storage.upload('station-1/public.png', payload, 'image/png'), /doit exister et être privé/);
     console.log('10/10 tests adaptateur Supabase réussis');
