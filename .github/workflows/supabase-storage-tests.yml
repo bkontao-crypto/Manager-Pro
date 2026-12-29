@@ -52,6 +52,7 @@ on:
       - feat/supabase-storage-backup-export
       - feat/storage-reference-verifier
       - feat/client-storage-delete-safety
+      - test/platform-usage-reports-pdf-restore
     paths:
       - 'src/files.js'
       - 'src/messaging.js'
