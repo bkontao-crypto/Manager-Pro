@@ -12,6 +12,9 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location $root
 
 function Read-EnvValue([string]$Name, [string]$Default = '') {
+    # Même priorité que dotenv : l'environnement du processus remplace .env.
+    $fromEnv = [Environment]::GetEnvironmentVariable($Name)
+    if ($null -ne $fromEnv -and $fromEnv -ne '') { return $fromEnv }
     $envFile = Join-Path $root '.env'
     if (Test-Path -LiteralPath $envFile) {
         foreach ($line in Get-Content -LiteralPath $envFile -Encoding UTF8) {
@@ -25,8 +28,6 @@ function Read-EnvValue([string]$Name, [string]$Default = '') {
             }
         }
     }
-    $fromEnv = [Environment]::GetEnvironmentVariable($Name)
-    if ($fromEnv) { return $fromEnv }
     return $Default
 }
 
