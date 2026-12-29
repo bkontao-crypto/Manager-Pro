@@ -122,3 +122,15 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 3. Tester les reprises après transfert partiel et les orphelins sur le bucket de test réel.
 4. Préparer une procédure d'archive complète et de restauration de bout en bout, avec preuves.
 5. Aucun accès Render, aucune migration réelle, aucune activation du backend ou fusion vers `main` sans autorisation distincte.
+
+
+## Septième tranche — test HTTP réel export → restauration (2026-12-29)
+
+- Test ajouté : `test/supabase-storage-backup-integration.js`, exécuté uniquement avec `SUPABASE_STORAGE_TESTS=1`.
+- Le scénario crée deux objets synthétiques sous un préfixe CI unique, exporte leurs octets localement avec manifeste, puis les restaure sous un second préfixe CI isolé.
+- Vérifications réelles : relecture des deux objets restaurés, égalité des octets et SHA-256, puis seconde exécution idempotente (0 restauré, 2 ignorés).
+- Nettoyage des deux préfixes synthétiques confirmé ; aucun objet de production n'est concerné.
+- GitHub Actions push run `52428392176` et PR run `52428396296` : **success**, commit `d32a6648e8784977041c03003db0ff0f851f6ef5`.
+- Log d'intégration : `Supabase Storage backup integration : export/restore/hash/resume/cleanup OK`.
+- Le test valide l'export/restauration HTTP de fichiers synthétiques dans le bucket de test. Il ne valide pas encore une restauration combinée d'un dump PostgreSQL et de tous les objets/références métier.
+- PR #102 reste un brouillon vers `feat/supabase-storage-test`, non fusionnée. Aucune modification de `main`, aucune migration réelle, aucun changement Render, aucun déploiement et aucune activation du backend Storage.
