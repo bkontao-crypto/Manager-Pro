@@ -115,10 +115,10 @@ try {
     }
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $stage 'MANIFEST.json') -Encoding UTF8
 
-    Write-Host '5/6 Création de l''archive...' -ForegroundColor Cyan
+    Write-Host "5/6 Création archive..." -ForegroundColor Cyan
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $archive -CompressionLevel Optimal
 
-    Write-Host '6/6 Vérification de l''archive (extraction temporaire)...' -ForegroundColor Cyan
+    Write-Host "6/6 Vérification archive (extraction temporaire)..." -ForegroundColor Cyan
     Expand-Archive -LiteralPath $archive -DestinationPath $verify -Force
     $check = Get-Content -LiteralPath (Join-Path $verify 'MANIFEST.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($f in @($check.files)) {
@@ -133,9 +133,9 @@ try {
     $archiveSizeMb = [math]::Round(($archiveSizeBytes / 1MB), 2)
     $summary = "Sauvegarde complète vérifiée : " + $archive + " (" + $archiveSizeMb + " Mo, " + $entries.Count + " fichiers)"
     Write-Host $summary -ForegroundColor Green
-    Write-Host 'Cette vérification ne remplace pas un test de restauration sur une base distincte.'
+    Write-Host "Cette vérification ne remplace pas un test de restauration sur une base distincte."
 } catch {
-    Write-Host ('ÉCHEC : ' + $_.Exception.Message) -ForegroundColor Red
+    Write-Host ("BACKUP FAILED: " + $_.Exception.Message) -ForegroundColor Red
     $exitCode = 1
 } finally {
     if (-not $ok -and (Test-Path -LiteralPath $archive)) {
