@@ -229,3 +229,21 @@ jobs:
           fi
           node test/client-permanent-delete.js ci_superadmin 'CiSuperadmin#2026-12-29'
           node test/platform-usage-reports-pdf-restore.js ci_superadmin 'CiSuperadmin#2026-12-29'
+
+  windows-backup-script-syntax:
+    runs-on: windows-latest
+    steps:
+      - name: Récupérer la branche de test
+        uses: actions/checkout@v4
+      - name: Analyser la syntaxe PowerShell de la sauvegarde Windows
+        shell: pwsh
+        run: |
+          $scriptPath = Join-Path $PWD 'scripts/windows/backup-complete.ps1'
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_ }
+            throw 'Le script de sauvegarde Windows contient une erreur de syntaxe PowerShell.'
+          }
+          Write-Host 'Syntaxe PowerShell valide : scripts/windows/backup-complete.ps1'
