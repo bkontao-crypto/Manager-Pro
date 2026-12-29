@@ -121,3 +121,12 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - Migration 139 et fixtures PostgreSQL jetables ajoutées au workflow.
 - Validation automatisée en attente du run GitHub Actions associé à la PR #99. Aucun résultat de test ne doit être déclaré avant son achèvement.
 - Aucun merge de la PR #99, aucune migration réelle, aucun changement Render et aucun déploiement.
+
+
+## Validation CI réussie — 2026-12-29
+
+- GitHub Actions run `52423686324` : **success** sur la branche `feat/supabase-storage-attachments`.
+- Suite hors ligne Supabase : 20/20 contrôles statiques, 8/8 tests unitaires, 8/8 tests adaptateur, 11/11 tests moteur fichiers, 11/11 contrôles sécurité et 9 contrôles de la tranche pièces jointes.
+- PostgreSQL 17 jetable : migrations 137 et 138 validées ; migration 139 appliquée avec succès aux tables synthétiques contenant des lignes BYTEA historiques ; nouvelles références externes acceptées et emplacement double refusé.
+- Projet Supabase Free de test : `upload/read/hash/delete/private-bucket OK`.
+- Cela valide les modules achats et justificatifs de dépenses sur cette branche ; cela ne signifie pas que ces changements sont activés sur Render ou en production.
