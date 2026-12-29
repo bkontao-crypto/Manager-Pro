@@ -1,7 +1,8 @@
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
-const script = fs.readFileSync(require.resolve('../scripts/windows/backup-complete.ps1'), 'utf8');
+const path = require('path');
+const script = fs.readFileSync(path.join(__dirname, '../scripts/windows/backup-complete.ps1'), 'utf8');
 assert.match(script, /BACKUP_INCLUDE_SUPABASE_STORAGE/);
 assert.match(script, /FILE_STORAGE_BACKEND/);
 assert.match(script, /scripts\/export-supabase-storage\.js/);
