@@ -1,0 +1,80 @@
+# Complément d'audit — derniers circuits fichiers Manager PRO
+
+Date : 2026-12-29  
+Branche : `feat/storage-reference-verifier`  
+Périmètre : lecture seule du code existant après validation CI de la tranche de sauvegarde.
+
+## Validation CI de la tranche précédente
+
+Le run GitHub Actions `52435879784` s'est terminé avec succès. Le job `storage-tests` et toutes ses étapes sont en `success`, notamment la syntaxe des modules, les tests hors ligne, les migrations PostgreSQL jetables et les échanges réels avec le bucket Supabase de test.
+
+Cette preuve valide le contenu du commit testé par ce run. Elle ne valide pas les données réelles, un disque Render, un poste Windows réel, ni une restauration de production.
+
+## 1. Documents RH — `hr_documents.file_path`
+
+Lecture de `src/hr_v2.js` :
+- La route `POST /hr/v2/documents` accepte `file_path` comme chaîne facultative.
+- Elle insère cette chaîne directement dans `hr_documents.file_path`.
+- Aucun appel à `files.save`, aucune vérification d'existence du fichier et aucune normalisation de chemin n'apparaissent dans cette route.
+- La route de liste renvoie la valeur stockée ; le code examiné ne révèle pas de route dédiée de téléchargement de ce document.
+
+**Décision prudente :** ne pas convertir automatiquement ces valeurs vers Supabase. Il faut d'abord retrouver le formulaire d'envoi RH, le format réel des valeurs déjà enregistrées et le parcours d'affichage/téléchargement. Les anciennes valeurs peuvent être des chemins locaux ou des références historiques ; les rejeter brutalement risquerait une régression.
+
+## 2. Rapports PDF de plateforme — `usage_reports.pdf`
+
+Lecture de `src/usage_report.js` :
+- `generateAndSend()` enregistre les octets PDF directement dans la colonne `usage_reports.pdf` (BYTEA).
+- Le téléchargement relit directement cette colonne.
+- Le dump PostgreSQL global inclut ces octets.
+- La sauvegarde logique plateforme actuelle est explicitement limitée à la configuration globale et n'inclut pas `usage_reports`.
+
+**Conclusion :** ce n'est pas une perte dans le dump PostgreSQL global. C'est une limite de périmètre de l'archive logique plateforme, qui ne doit pas être présentée comme une sauvegarde complète des rapports historiques. Décider séparément si les rapports doivent être inclus dans cette archive ou rester couverts uniquement par le dump global.
+
+## 3. Réglages client `app_settings` et suppression définitive
+
+Lecture de `src/tenant-backups.js` :
+- `scopedRows()` ne sélectionne pas systématiquement les réglages `app_settings` identifiés par clé client.
+- `purgeClientRows()` lit séparément les réglages dont la clé suit le motif client, extrait les références `stored_files:<uuid>`, puis supprime les lignes `stored_files` correspondantes.
+- La suppression des lignes `stored_files` se fait directement dans PostgreSQL ; aucune suppression correspondante via l'adaptateur Storage n'est exécutée dans cette fonction.
+- `createPackage('client')` refuse déjà les objets Supabase trouvés dans les tables du paquet. En revanche, les références provenant uniquement des réglages client lus séparément par `purgeClientRows()` ne sont pas ajoutées au paquet logique par ce chemin.
+
+**Risque précis :** si un réglage client référence un objet Supabase qui n'est pas déjà capturé dans les tables du paquet, la suppression définitive peut supprimer sa ligne de registre sans supprimer l'objet distant, laissant un objet orphelin. Le parcours actuel ne démontre pas une gestion atomique de la suppression des objets Storage.
+
+**Correction recommandée avant toute activation de suppression définitive :**
+1. Inclure explicitement les réglages client et leurs références dans le contrôle préalable de sauvegarde.
+2. Avant de supprimer les lignes du registre, détecter les références Supabase dans ces réglages et refuser la suppression tant qu'un nettoyage distant sûr n'est pas disponible.
+3. Pour une future suppression distante, contrôler les références partagées, enregistrer une intention de suppression, effectuer la suppression Storage et prévoir une reprise/idempotence ; ne pas supprimer l'objet simplement parce qu'un seul client le référence.
+4. Ajouter des tests isolés couvrant réglage client seul, objet partagé, erreur Storage et reprise.
+
+Aucune suppression n'a été exécutée.
+
+## 4. Archives mensuelles
+
+La lecture de `src/monthly_archive.js` confirme que la branche de travail inclut maintenant :
+- les pièces jointes d'achat de `purchase_attachments`, en lisant `storage_ref` ou les octets BYTEA historiques ;
+- les justificatifs de `expense_receipts`, avec la même compatibilité ;
+- une erreur explicite si un fichier référencé est introuvable.
+
+Le test statique `test/step26-complete-backup-static.js` vérifie ces branchements. Il ne remplace pas un test métier sur une base réelle.
+
+## 5. État de préparation
+
+| Domaine | État |
+|---|---|
+| Dump PostgreSQL + export Storage + remappage des clés | Test d'intégration synthétique réussi |
+| Références `stored_files:` textuelles et JSON | Vérificateur étendu |
+| Sauvegarde logique client et BYTEA | Corrigée pour les références présentes dans le paquet ; objets Supabase distants refusés |
+| Archives mensuelles achats/dépenses | Branchement ajouté et CI réussie |
+| Sauvegarde Windows / détection des objets distants | Garde-fous ajoutés et CI réussie |
+| Documents RH historiques | Contrat et usages à clarifier |
+| Rapports `usage_reports.pdf` | Inclus dans dump global, hors archive logique plateforme |
+| Suppression définitive et objets Storage | Risque d'orphelins à corriger avant usage |
+| Réglages client dans sauvegarde logique | Couverture à compléter |
+| Inventaire réel Render / base réelle | Non exécuté ; autorisation runtime distincte nécessaire |
+
+## Autorisations et limites
+
+- Travail réalisé en lecture seule pour cet audit complémentaire.
+- Aucun code métier, aucune base réelle, aucun bucket de production, aucune variable Render, aucun déploiement et aucune branche `main` modifiés.
+- La PR de travail reste distincte de `main`. Aucune fusion supplémentaire n'est faite par ce complément.
+- Ne pas déclarer la sauvegarde/restauration opérationnelle complète tant que les points « suppression définitive », « réglages client », « documents RH » et l'inventaire runtime autorisé ne sont pas traités ou explicitement exclus du périmètre.
