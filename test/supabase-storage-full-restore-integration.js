@@ -43,9 +43,6 @@ const runId = crypto.randomUUID();
 const sourcePrefix = 'ci-full-restore-source-' + runId;
 const targetPrefix = 'ci-full-restore-target-' + runId;
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'manager-pro-full-restore-'));
-const dumpDir = path.join(tempRoot, 'database');
-const exportDir = path.join(tempRoot, 'storage');
-fs.mkdirSync(dumpDir);
 const fixtures = [
   { id: crypto.randomUUID(), key: 'logo.png', mime: 'image/png', bytes: Buffer.from([137,80,78,71,13,10,26,10,1,2,3]) },
   { id: crypto.randomUUID(), key: 'purchases/receipt.pdf', mime: 'application/pdf', bytes: Buffer.from('%PDF-1.7\nsynthetic purchase receipt') },
@@ -175,6 +172,15 @@ async function cleanup(prefix) {
     assert.strictEqual(archiveManifest.file_count, archiveManifest.files.length, 'Nombre de fichiers du manifeste incorrect.');
     assert.ok(!archiveManifestText.includes(serviceKey), 'Une clé Service Role ne doit jamais être archivée.');
     assert.ok(!archiveManifest.files.some(item => /(^|\/)\.env$/i.test(String(item.path).replace(/\\/g, '/'))), '.env ne doit jamais être archivé.');
+    const listedPaths = new Set(archiveManifest.files.map(item => String(item.path || '').replace(/\\/g, '/')));
+    const walkFiles = (directory, prefix = '') => fs.readdirSync(directory, { withFileTypes: true }).flatMap(item => {
+      const relative = prefix ? prefix + '/' + item.name : item.name;
+      const full = path.join(directory, item.name);
+      return item.isDirectory() ? walkFiles(full, relative) : [relative];
+    });
+    const extractedPaths = walkFiles(extractDir).filter(name => name !== 'MANIFEST.json');
+    assert.deepStrictEqual(extractedPaths.sort(), [...listedPaths].sort(), 'Le contenu extrait doit correspondre exactement au manifeste.');
+    assert.ok(path.basename(archiveManifest.database_dump) === archiveManifest.database_dump, 'Nom du dump invalide dans le manifeste.');
     for (const entry of archiveManifest.files) {
       const relative = String(entry.path || '').replace(/\\/g, '/');
       assert.ok(relative && !relative.startsWith('/') && !relative.split('/').includes('..'), 'Chemin dangereux dans le manifeste : ' + relative);
