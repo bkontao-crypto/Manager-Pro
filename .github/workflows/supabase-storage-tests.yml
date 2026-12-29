@@ -252,3 +252,56 @@ jobs:
             throw 'Le script de sauvegarde Windows contient une erreur de syntaxe PowerShell.'
           }
           Write-Host 'Syntaxe PowerShell valide : scripts/windows/backup-complete.ps1'
+
+  windows-backup-zip-restore:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Récupérer la branche de test
+        uses: actions/checkout@v4
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Démarrer PostgreSQL 17 préinstallé sur le runner Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $service = Get-Service -Name 'postgresql-x64-17' -ErrorAction Stop
+          Set-Service -Name $service.Name -StartupType Manual
+          Start-Service -Name $service.Name
+          $pgBin = if ($env:PGBIN) { $env:PGBIN } else { 'C:\Program Files\PostgreSQL\17\bin' }
+          if (-not (Test-Path -LiteralPath (Join-Path $pgBin 'pg_dump.exe'))) {
+            throw ("Binaire PostgreSQL 17 introuvable dans " + $pgBin)
+          }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $pgBin
+          $env:PGPASSWORD = 'root'
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname postgres --command "ALTER USER postgres WITH PASSWORD 'managerpro_test_only';"
+          if ($LASTEXITCODE -ne 0) { throw 'Impossible de sécuriser le compte PostgreSQL jetable.' }
+          $env:PGPASSWORD = 'managerpro_test_only'
+          & (Join-Path $pgBin 'createdb.exe') --host 127.0.0.1 --username postgres managerpro_storage_source_test
+          if ($LASTEXITCODE -ne 0) { throw 'Création de la base source jetable impossible.' }
+          & (Join-Path $pgBin 'createdb.exe') --host 127.0.0.1 --username postgres managerpro_storage_restore_test
+          if ($LASTEXITCODE -ne 0) { throw 'Création de la base de restauration jetable impossible.' }
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname managerpro_storage_source_test --command 'SELECT version();'
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname managerpro_storage_restore_test --command 'SELECT version();'
+      - name: Installer les dépendances verrouillées
+        run: npm ci --no-audit --no-fund
+      - name: Exécuter le cycle ZIP complet sur Windows natif et cibles jetables
+        shell: pwsh
+        env:
+          SUPABASE_STORAGE_TESTS: '1'
+          SUPABASE_STORAGE_TEST_URL: https://txherrsevhplpveskyhp.supabase.co
+          SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY }}
+          SUPABASE_STORAGE_TEST_BUCKET: manager-pro-storage-test
+          SUPABASE_STORAGE_TEST_SOURCE_DATABASE_URL: postgres://postgres:managerpro_test_only@127.0.0.1:5432/managerpro_storage_source_test
+          SUPABASE_STORAGE_TEST_RESTORE_DATABASE_URL: postgres://postgres:managerpro_test_only@127.0.0.1:5432/managerpro_storage_restore_test
+          PG_DUMP: pg_dump
+          PSQL: psql
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY) {
+            throw 'Secret SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY absent : le test natif Windows ne peut pas être ignoré.'
+          }
+          node test/supabase-storage-full-restore-integration.js

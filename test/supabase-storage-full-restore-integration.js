@@ -163,8 +163,23 @@ async function cleanup(prefix) {
     const archivePath = path.join(archiveDir, archives[0]);
     assert.ok(fs.statSync(archivePath).size > 0, 'Archive ZIP non vide obligatoire.');
 
-    const extractRun = spawnSync('unzip', ['-q', archivePath, '-d', extractDir], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
-    assert.strictEqual(extractRun.status, 0, 'Extraction indépendante du ZIP échouée : ' + (extractRun.stderr || ''));
+    let extractRun;
+    if (process.platform === 'win32') {
+      // Utiliser le moteur ZIP natif Windows (Expand-Archive), sans dépendre de unzip.exe.
+      const extractorScript = path.join(tempRoot, 'extract-archive.ps1');
+      fs.writeFileSync(extractorScript,
+        'param([string]$Archive, [string]$Destination)\n' +
+        '$ErrorActionPreference = "Stop"\n' +
+        'Expand-Archive -LiteralPath $Archive -DestinationPath $Destination -Force\n',
+        'utf8');
+      extractRun = spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-File', extractorScript, archivePath, extractDir],
+        { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, windowsHide: true });
+    } else {
+      extractRun = spawnSync('unzip', ['-q', archivePath, '-d', extractDir],
+        { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
+    }
+    assert.strictEqual(extractRun.status, 0,
+      'Extraction indépendante du ZIP échouée : ' + (extractRun.stderr || extractRun.stdout || extractRun.error?.message || 'code inconnu'));
     const archiveManifestPath = path.join(extractDir, 'MANIFEST.json');
     assert.ok(fs.existsSync(archiveManifestPath), 'MANIFEST.json absent du ZIP.');
     const archiveManifestText = fs.readFileSync(archiveManifestPath, 'utf8');
