@@ -32,5 +32,6 @@ checks.push(
   ['restauration plateforme autorise usage_reports', src.includes("const allowed=new Set(['users','roles','permissions','role_permissions','app_settings','settings','usage_reports'])")],
   ['restauration plateforme réhydrate les BYTEA PDF depuis le JSON Buffer', src.includes('restoreColumnValue(row[c], t.types.get(c))') && src.includes('restoreColumnValue(row[x], t.types.get(x))')]
 );
+checks.push(['restauration JSON/JSONB conserve les scalaires null via JSON.stringify', src.includes("return dataType === 'json' || dataType === 'jsonb'") && src.includes('JSON.stringify(restored)')]);
 let failures=0; for(const [label,ok] of checks){console.log(`${ok?'PASS':'FAIL'} ${label}`);if(!ok)failures++;}
 console.log(`${checks.length-failures}/${checks.length} contrôles statiques réussis`); if(failures)process.exit(1);
