@@ -125,7 +125,7 @@ jobs:
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Vérifier la syntaxe JavaScript des modules modifiés
-        run: node --check src/files.js && node --check src/storage-reference-audit.js && node --check src/storage-deletion-queue.js && node --check src/tenant-backups.js && node --check src/monthly_archive.js && node --check scripts/check-supabase-storage-backup-required.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check src/supabase_storage_restore.js && node --check scripts/restore-full-supabase-backup.js && node --check test/supabase-storage-full-restore-cli.js && node --check scripts/export-supabase-storage.js && node --check scripts/restore-supabase-storage.js && node --check test/supabase-storage-backup-integration.js && node --check test/supabase-storage-full-restore-integration.js && node --check test/client-permanent-delete.js
+        run: node --check src/files.js && node --check src/storage-reference-audit.js && node --check src/storage-deletion-queue.js && node --check src/tenant-backups.js && node --check src/monthly_archive.js && node --check scripts/check-supabase-storage-backup-required.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check src/supabase_storage_restore.js && node --check scripts/restore-full-supabase-backup.js && node --check test/supabase-storage-full-restore-cli.js && node --check scripts/export-supabase-storage.js && node --check scripts/restore-supabase-storage.js && node --check test/supabase-storage-backup-integration.js && node --check test/supabase-storage-full-restore-integration.js && node --check test/client-permanent-delete.js && node --check test/storage-deletion-queue-postgres.js
       - name: Exécuter les tests hors ligne Supabase
         run: node test/supabase-storage-full-restore-cli.js && node test/storage-deletion-queue-unit.js && node test/storage-reference-audit-unit.js && node test/client-permanent-delete-static.js && node test/step23-isolated-backups-static.js && node test/step26-complete-backup-static.js && npm run test:supabase-storage-backup && npm run test:supabase-storage-complete-backup && npm run test:supabase-storage-restore && npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
       - name: Préparer le schéma historique minimal isolé
@@ -159,6 +159,7 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/141_storage_deletion_outbox.sql -f test/storage-deletion-outbox-migration.sql
           DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_test node test/storage-reference-audit-postgres.js
+          DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_test node test/storage-deletion-queue-postgres.js
       - name: Préparer deux bases PostgreSQL jetables pour la restauration complète
         env:
           PGPASSWORD: managerpro_test_only
