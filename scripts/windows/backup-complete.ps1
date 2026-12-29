@@ -21,7 +21,9 @@ function Read-EnvValue([string]$Name, [string]$Default = '') {
             if ($line -match '^\s*#') { continue }
             if ($line -match ('^\s*' + [regex]::Escape($Name) + '\s*=\s*(.*)$')) {
                 $v = $Matches[1].Trim()
-                if ($v.Length -ge 2 -and (($v.StartsWith('"') -and $v.EndsWith('"')) -or ($v.StartsWith("'") -and $v.EndsWith("'")))) {
+                $doubleQuote = [string][char]34
+                $singleQuote = [string][char]39
+                if ($v.Length -ge 2 -and (($v.StartsWith($doubleQuote) -and $v.EndsWith($doubleQuote)) -or ($v.StartsWith($singleQuote) -and $v.EndsWith($singleQuote)))) {
                     $v = $v.Substring(1, $v.Length - 2)
                 }
                 return $v
@@ -36,8 +38,9 @@ function Resolve-Dir([string]$Path) {
     return [System.IO.Path]::GetFullPath((Join-Path $root $Path))
 }
 
-$rootFull = [System.IO.Path]::GetFullPath($root).TrimEnd('\') + '\'
-$destFull = [System.IO.Path]::GetFullPath($DestinationRoot).TrimEnd('\') + '\'
+$separator = [string][char]92
+$rootFull = [System.IO.Path]::GetFullPath($root).TrimEnd([char]92) + $separator
+$destFull = [System.IO.Path]::GetFullPath($DestinationRoot).TrimEnd([char]92) + $separator
 if ($destFull.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw 'La destination doit être hors du dossier du projet.'
 }
