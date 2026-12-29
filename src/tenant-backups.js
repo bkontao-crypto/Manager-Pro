@@ -59,10 +59,15 @@ async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
       if (EXCLUDE.has(t.name) || keep?.has(t.name) || ['clients','users','stations'].includes(t.name)) continue;
       if ((t.cols.includes('client_id') || t.cols.includes('station_id')) && !t.pk.length) throw new HttpError(409, `Sauvegarde isolée refusée : la table ${t.name} n'a pas de clé primaire exploitable.`);
       if (!t.pk.length) continue;
-      const cond=[]; const vals=[];
-      if(t.cols.includes('client_id')) { vals.push(clientId); cond.push(`${ident('client_id')}=$${vals.length}`); }
-      if(t.cols.includes('station_id')) { vals.push(clientId); cond.push(`${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$${vals.length})`); }
-      if(cond.length) add(t.name,(await client.query(`SELECT * FROM public.${ident(t.name)} WHERE ${cond.join(' OR ')}`,vals)).rows);
+      const cond=[]; const vals=[clientId];
+      if(t.cols.includes('client_id') && t.cols.includes('station_id')) {
+        cond.push(\`((\${ident('client_id')}=$1 AND (\${ident('station_id')} IS NULL OR \${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$1))) OR (\${ident('client_id')} IS NULL AND \${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$1)))\`);
+      } else if(t.cols.includes('client_id')) {
+        cond.push(\`\${ident('client_id')}=$1\`);
+      } else if(t.cols.includes('station_id')) {
+        cond.push(\`\${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$1)\`);
+      }
+      if(cond.length) add(t.name,(await client.query(\`SELECT * FROM public.\${ident(t.name)} WHERE \${cond.join(' AND ')}\`,vals)).rows);
     }
     const settingsTable = tables.get('app_settings');
     if (settingsTable?.pk.length && settingsTable.cols.includes('key')) {
@@ -84,7 +89,18 @@ async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
           for(const fk of child.fks.filter(f=>f.parent===parent&&f.parent_col===pt.pk[0])){
             // Les sessions et tables globales sont volontairement exclues. La sélection par FK
             // ne peut s'étendre qu'à partir d'une ligne déjà appartenant au client.
-            const rows=(await client.query(`SELECT * FROM public.${ident(child.name)} WHERE ${ident(fk.child_col)} = ANY($1)`,[ids])).rows;
+            const childFilter = [], childValues = [ids];
+            if(child.cols.includes('client_id') && child.cols.includes('station_id')) {
+              childValues.push(clientId);
+              childFilter.push(\`((\${ident('client_id')}=$2 AND (\${ident('station_id')} IS NULL OR \${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$2))) OR (\${ident('client_id')} IS NULL AND \${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$2)))\`);
+            } else if(child.cols.includes('client_id')) {
+              childValues.push(clientId);
+              childFilter.push(\`\${ident('client_id')}=$2\`);
+            } else if(child.cols.includes('station_id')) {
+              childValues.push(clientId);
+              childFilter.push(\`\${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$2)\`);
+            }
+            const rows=(await client.query(\`SELECT * FROM public.\${ident(child.name)} WHERE \${ident(fk.child_col)} = ANY($1)\${childFilter.length ? ' AND ' + childFilter.join(' AND ') : ''}\`,childValues)).rows;
             if(add(child.name,rows)) changed=true;
           }
         }
