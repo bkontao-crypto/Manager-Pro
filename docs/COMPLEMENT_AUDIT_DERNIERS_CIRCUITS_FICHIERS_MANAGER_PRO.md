@@ -91,6 +91,6 @@ Le complément de développement est porté par la PR brouillon [#106](https://g
 - Les objets distants exclusifs passent dans `storage_deletion_outbox`, avec le bucket et l'URL du projet épinglés. Un échec laisse la ligne du registre et l'entrée de file ; une route Super Admin relance le traitement. Le DELETE Storage est idempotent si l'objet a déjà disparu.
 - Tests ajoutés : fichier exclusivement référencé par `app_settings` et fichier partagé sur PostgreSQL jetable, échec puis reprise de la file sur PostgreSQL réel jetable, DELETE HTTP 404 idempotent, contrainte unique de migration et enrichissement du test d'intégration de suppression client.
 
-**État CI :** une première exécution a révélé une erreur dans le compteur de tentatives du mock (initialisation absente), corrigée. Une nouvelle exécution est en cours ; ne pas considérer la tranche validée avant son succès complet.
+**État CI :** run GitHub Actions #194 réussi sur le commit de validation : tests hors ligne, PostgreSQL jetable, migration 141, outbox et échanges avec le bucket Supabase de test tous réussis. Le scénario d'intégration client complet est enrichi mais reste à exécuter sur un serveur local et une base complète jetable.
 
 **Important :** la migration 141 n'a été testée que dans PostgreSQL jetable. Elle n'a été appliquée à aucune base réelle. Aucun objet réel, Render, `main` ou déploiement n'a été touché.
