@@ -17,7 +17,8 @@ function readManifest(sourceDir) {
   catch (_) { throw new Error('Manifeste Storage absent ou JSON invalide.'); }
   if (!manifest || manifest.format !== 'manager-pro-supabase-storage-backup' || manifest.version !== 1 ||
       !Array.isArray(manifest.objects) || !Number.isInteger(manifest.object_count) ||
-      manifest.object_count !== manifest.objects.length || typeof manifest.prefix !== 'string') {
+      manifest.object_count !== manifest.objects.length || typeof manifest.prefix !== 'string' ||
+      (manifest.prefix && (manifest.prefix.startsWith('/') || manifest.prefix.endsWith('/') || manifest.prefix.includes('//')))) {
     throw new Error('Format de manifeste Storage non pris en charge.');
   }
   return { root, manifest };
@@ -64,7 +65,8 @@ function validateManifest(manifest) {
     safeRelativeKey(item.key, '');
     if (seen.has(item.key)) throw new Error('Doublon dans le manifeste Storage.');
     seen.add(item.key);
-    if (!Number.isInteger(item.size) || item.size < 0 || !/^[a-f0-9]{64}$/.test(item.sha256)) {
+    if (!Number.isInteger(item.size) || item.size < 0 || !/^[a-f0-9]{64}$/.test(item.sha256) ||
+        (item.content_type != null && typeof item.content_type !== 'string')) {
       throw new Error('Métadonnées de manifeste Storage invalides.');
     }
     total += item.size;
@@ -77,6 +79,9 @@ async function restoreObjects(sourceDir, options = {}) {
   const { root, manifest } = readManifest(sourceDir);
   const targetPrefix = String(options.targetPrefix || '');
   if (!targetPrefix) throw new Error('Un préfixe de destination explicite est obligatoire.');
+  if (targetPrefix.startsWith('/') || targetPrefix.endsWith('/') || targetPrefix.includes('//')) {
+    throw new Error('Préfixe de restauration invalide.');
+  }
   storage.cleanObjectPath(targetPrefix);
   if (manifest.prefix && (targetPrefix === manifest.prefix || targetPrefix.startsWith(manifest.prefix + '/') || manifest.prefix.startsWith(targetPrefix + '/'))) {
     throw new Error('Le préfixe de restauration doit être distinct et non imbriqué avec la source.');
@@ -117,7 +122,7 @@ async function restoreObjects(sourceDir, options = {}) {
       skipped += 1;
       continue;
     }
-    const result = await upload(targetKey, bytes, 'application/octet-stream');
+    const result = await upload(targetKey, bytes, item.content_type || 'application/octet-stream');
     if (!result || result.size !== item.size || result.sha256 !== item.sha256) {
       throw new Error('Résultat d’upload non conforme pour ' + item.key + '.');
     }
