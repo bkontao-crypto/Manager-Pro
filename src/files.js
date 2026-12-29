@@ -66,6 +66,49 @@ async function save(dir, dataUrl, allowPdf = false) {
   return 'stored_files:' + id + '.' + ext;
 }
 
+const MESSAGING_MAX = 10 * 1024 * 1024;
+const MESSAGING_TYPES = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'text/plain': 'txt',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx'
+};
+
+async function saveBuffer(dir, buffer, mimeType, maxSize = MESSAGING_MAX) {
+  if (!Buffer.isBuffer(buffer) || !buffer.length || buffer.length > maxSize) {
+    throw new HttpError(413, 'Fichier vide ou trop volumineux (10 Mo maximum).');
+  }
+  const ext = MESSAGING_TYPES[String(mimeType || '').toLowerCase()];
+  if (!ext) throw new HttpError(415, 'Format de pièce jointe non autorisé.');
+  const id = crypto.randomUUID();
+  const folder = String(dir).replace(/[^a-zA-Z0-9/_-]/g, '').split('/').filter(Boolean).join('/').slice(0, 180);
+  const key = (folder ? folder + '/' : '') + id + '.' + ext;
+  if (storage.isEnabled()) {
+    const uploaded = await storage.upload(key, buffer, mimeType);
+    try {
+      await pool.query(
+        'INSERT INTO stored_files(id,storage_key,mime_type,file_size,content,storage_provider,sha256) VALUES($1,$2,$3,$4,$5,$6,$7)',
+        [id, key, mimeType, buffer.length, null, 'supabase', uploaded.sha256]
+      );
+    } catch (error) {
+      await storage.remove(key).catch(cleanupError => console.error('Supabase Storage upload cleanup failed:', cleanupError.message));
+      throw error;
+    }
+  } else {
+    await pool.query(
+      'INSERT INTO stored_files(id,storage_key,mime_type,file_size,content) VALUES($1,$2,$3,$4,$5)',
+      [id, key, mimeType, buffer.length, buffer]
+    );
+  }
+  return 'stored_files:' + id + '.' + ext;
+}
+
 async function read(rel) {
   const id = idOf(rel);
   if (id) {
@@ -125,4 +168,4 @@ async function typeOf(rel) {
   return TYPES[path.extname(String(rel || '')).slice(1).toLowerCase()] || 'application/octet-stream';
 }
 
-module.exports = { save, read, remove, typeOf };
+module.exports = { save, saveBuffer, read, remove, typeOf };

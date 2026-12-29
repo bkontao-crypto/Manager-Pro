@@ -663,76 +663,77 @@ r.post('/messaging/broadcast', body(z.object({
 r.post('/messaging/conversations/:id/attachments', wrap(async (req, res) => {
   await requireAttachments(req);
   const convId = parseInt(req.params.id, 10);
-  // Superadmin (sans client lié) : le client est celui de la conversation dont il est membre.
   const clientId = await clientIdForMessaging(req, convId);
   if (!(await isMember(convId, req.user.id))) throw new HttpError(403, 'Conversation inaccessible.');
-
-  // Réutilise le helper fichiers existant si disponible, sinon multipart simple via files module
-  // Attendu : req.body déjà parsé ou middleware multer côté server — ici on accepte un upload via files.save
   if (!req.file && !req.body?.file_path && !req.body?.data_url) {
     throw new HttpError(400, 'Aucun fichier fourni.');
   }
 
   const bodyText = (req.body?.message || req.body?.body || 'Pièce jointe').toString().slice(0, 10000);
-  let uploadBuffer = null;
   let fileMeta;
+  let uploadBuffer;
   if (req.body?.data_url) {
     const match = /^data:([a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body.data_url));
     if (!match) throw new HttpError(400, 'Contenu de fichier invalide.');
-    const allowedMime = new Set(['application/pdf','image/jpeg','image/png','image/gif','image/webp','text/plain','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
-    if (!allowedMime.has(match[1].toLowerCase())) throw new HttpError(415, 'Type de fichier refusé. Utilisez PDF, image, texte, Word ou Excel.');
-    uploadBuffer = Buffer.from(match[2], 'base64');
-    if (!uploadBuffer.length || uploadBuffer.length > 10 * 1024 * 1024) throw new HttpError(413, 'La taille maximale est de 10 Mo par fichier.');
-    fileMeta = { originalname: String(req.body.file_name || 'piece-jointe').slice(0, 240), mimetype: match[1].toLowerCase(), size: uploadBuffer.length };
-  } else {
-    fileMeta = req.file || {
-      path: req.body.file_path,
-      originalname: req.body.file_name || path.basename(req.body.file_path),
-      mimetype: req.body.mime_type || 'application/octet-stream',
-      size: req.body.size_bytes || 0
+    fileMeta = {
+      originalname: String(req.body.file_name || 'piece-jointe').slice(0, 240),
+      mimetype: match[1].toLowerCase()
     };
-    if (Number(fileMeta.size || 0) > 10 * 1024 * 1024) throw new HttpError(413, 'La taille maximale est de 10 Mo par fichier.');
-  }
-
-  // Déplace / enregistre sous messaging/{client_id}/
-  const uploadDir = path.join(process.env.UPLOAD_DIR || './uploads', 'messaging', String(clientId));
-  fs.mkdirSync(uploadDir, { recursive: true });
-  const safeName = safeStoredName(fileMeta.originalname || 'file');
-  const dest = path.join(uploadDir, safeName);
-
-  if (uploadBuffer) {
-    fs.writeFileSync(dest, uploadBuffer, { flag: 'wx' });
-  } else if (req.file?.path && req.file.path !== dest) {
-    // Le chemin temporaire de req.file est fourni par le middleware d'upload serveur.
-    if (!fs.existsSync(req.file.path) || !fs.statSync(req.file.path).isFile()) throw new HttpError(400, 'Fichier source introuvable.');
-    fs.renameSync(req.file.path, dest);
-  } else if (req.body?.file_path) {
-    // Les chemins reçus du client ne peuvent référencer que des fichiers sous UPLOAD_DIR.
+    uploadBuffer = Buffer.from(match[2], 'base64');
+  } else if (req.file) {
+    if (!req.file.path || !fs.existsSync(req.file.path) || !fs.statSync(req.file.path).isFile()) {
+      throw new HttpError(400, 'Fichier source introuvable.');
+    }
+    fileMeta = { originalname: req.file.originalname || 'piece-jointe', mimetype: String(req.file.mimetype || '').toLowerCase() };
+    uploadBuffer = fs.readFileSync(req.file.path);
+  } else {
     const source = resolveUploadSource(req.body.file_path);
-    fs.copyFileSync(source.path, dest);
-  } else if (!req.file) {
-    throw new HttpError(400, 'Fichier source introuvable.');
+    fileMeta = {
+      originalname: String(req.body.file_name || path.basename(source.path)).slice(0, 240),
+      mimetype: String(req.body.mime_type || 'application/octet-stream').toLowerCase()
+    };
+    uploadBuffer = fs.readFileSync(source.path);
   }
 
-  const msg = await tx(async c => {
-    const { rows: [m] } = await c.query(
-      `INSERT INTO messages(client_id, conversation_id, sender_id, body)
-       VALUES ($1,$2,$3,$4) RETURNING id, created_at`,
-      [clientId, convId, req.user.id, bodyText]
-    );
-    const { rows: [att] } = await c.query(
-      `INSERT INTO message_attachments(message_id, client_id, file_path, file_name, mime_type, size_bytes, uploaded_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, file_name, mime_type, size_bytes`,
-      [m.id, clientId, dest, fileMeta.originalname || safeName, fileMeta.mimetype, fileMeta.size || 0, req.user.id]
-    );
-    await c.query(
-      `INSERT INTO message_states(message_id, user_id)
-       SELECT $1, user_id FROM conversation_members
-        WHERE conversation_id = $2 AND user_id <> $3`,
-      [m.id, convId, req.user.id]
-    );
-    return { message_id: m.id, attachment: att, created_at: m.created_at };
-  });
+  if (!uploadBuffer.length || uploadBuffer.length > 10 * 1024 * 1024) {
+    throw new HttpError(413, 'La taille maximale est de 10 Mo par fichier.');
+  }
+  const allowedMime = new Set([
+    'application/pdf','image/jpeg','image/png','image/gif','image/webp','text/plain',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  ]);
+  if (!allowedMime.has(fileMeta.mimetype)) throw new HttpError(415, 'Type de fichier refusé. Utilisez PDF, image, texte, Word ou Excel.');
+  fileMeta.size = uploadBuffer.length;
+
+  const storageRef = await files.saveBuffer('messaging/' + clientId, uploadBuffer, fileMeta.mimetype);
+  let msg;
+  try {
+    msg = await tx(async c => {
+      const { rows: [m] } = await c.query(
+        `INSERT INTO messages(client_id, conversation_id, sender_id, body)
+         VALUES ($1,$2,$3,$4) RETURNING id, created_at`,
+        [clientId, convId, req.user.id, bodyText]
+      );
+      const { rows: [att] } = await c.query(
+        `INSERT INTO message_attachments(message_id, client_id, file_path, storage_ref, file_name, mime_type, size_bytes, uploaded_by)
+         VALUES ($1,$2,NULL,$3,$4,$5,$6,$7) RETURNING id, file_name, mime_type, size_bytes`,
+        [m.id, clientId, storageRef, fileMeta.originalname, fileMeta.mimetype, fileMeta.size, req.user.id]
+      );
+      await c.query(
+        `INSERT INTO message_states(message_id, user_id)
+         SELECT $1, user_id FROM conversation_members
+          WHERE conversation_id = $2 AND user_id <> $3`,
+        [m.id, convId, req.user.id]
+      );
+      return { message_id: m.id, attachment: att, created_at: m.created_at };
+    });
+  } catch (error) {
+    await files.remove(storageRef).catch(() => {});
+    throw error;
+  }
 
   realtime.notifyConversation(convId, { message_id: msg.message_id, sender_id: req.user.id });
   res.status(201).json(msg);
@@ -742,8 +743,6 @@ r.post('/messaging/conversations/:id/attachments', wrap(async (req, res) => {
 r.get('/messaging/attachments/:id/download', wrap(async (req, res) => {
   await requireMessaging(req);
   const attId = parseInt(req.params.id, 10);
-
-  // Superadmin : pas de client lié ; l'accès est contrôlé par l'appartenance à la conversation ci-dessous.
   let att;
   if (req.user.is_global) {
     ({ rows: [att] } = await pool.query(
@@ -767,8 +766,16 @@ r.get('/messaging/attachments/:id/download', wrap(async (req, res) => {
   if (!(await isMember(att.conversation_id, req.user.id))) {
     throw new HttpError(403, 'Accès refusé à cette pièce jointe.');
   }
-  if (!fs.existsSync(att.file_path)) throw new HttpError(404, 'Fichier absent du serveur.');
 
+  if (att.storage_ref) {
+    const content = await files.read(att.storage_ref);
+    if (!content) throw new HttpError(404, 'Fichier absent du stockage.');
+    return res.set('Content-Type', att.mime_type || 'application/octet-stream')
+      .set('Content-Disposition', `attachment; filename="${String(att.file_name || 'fichier').replace(/["\\\\\r\n]/g, '_')}"`)
+      .set('X-Content-Type-Options', 'nosniff')
+      .send(content);
+  }
+  if (!att.file_path || !fs.existsSync(att.file_path)) throw new HttpError(404, 'Fichier absent du serveur.');
   res.download(att.file_path, att.file_name);
 }));
 
@@ -786,59 +793,63 @@ r.post('/messaging/send-document', body(z.object({
   await requireAttachments(req);
   const clientId = await clientIdOf(req.user.id);
   await assertSameClient(req.body.user_id, clientId);
-
   const sourceFile = resolveUploadSource(req.body.file_path);
+  if (sourceFile.stat.size <= 0 || sourceFile.stat.size > 10 * 1024 * 1024) {
+    throw new HttpError(413, 'La taille maximale est de 10 Mo par fichier.');
+  }
+  const extensionMime = {
+    pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+    gif: 'image/gif', webp: 'image/webp', txt: 'text/plain', doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  };
+  const mimeType = String(req.body.mime_type || extensionMime[path.extname(req.body.file_name).slice(1).toLowerCase()] || '').toLowerCase();
+  const content = fs.readFileSync(sourceFile.path);
+  const storageRef = await files.saveBuffer('messaging/' + clientId, content, mimeType);
 
-  // Ouvre / crée conversation directe
-  const { rows: existing } = await pool.query(
-    `SELECT c.id FROM conversations c
-       JOIN conversation_members a ON a.conversation_id = c.id AND a.user_id = $2
-       JOIN conversation_members b ON b.conversation_id = c.id AND b.user_id = $3
-      WHERE c.client_id = $1 AND c.is_group = FALSE AND c.deleted_at IS NULL
-        AND (SELECT COUNT(*) FROM conversation_members cm WHERE cm.conversation_id = c.id) = 2
-      LIMIT 1`,
-    [clientId, req.user.id, req.body.user_id]
-  );
-
-  const result = await tx(async c => {
-    let convId = existing[0]?.id;
-    if (!convId) {
-      const { rows: [cv] } = await c.query(
-        `INSERT INTO conversations(client_id, is_group, created_by) VALUES ($1,FALSE,$2) RETURNING id`,
-        [clientId, req.user.id]
+  let result;
+  try {
+    result = await tx(async c => {
+      const { rows: existing } = await c.query(
+        `SELECT c.id FROM conversations c
+           JOIN conversation_members a ON a.conversation_id = c.id AND a.user_id = $2
+           JOIN conversation_members b ON b.conversation_id = c.id AND b.user_id = $3
+          WHERE c.client_id = $1 AND c.is_group = FALSE AND c.deleted_at IS NULL
+            AND (SELECT COUNT(*) FROM conversation_members cm WHERE cm.conversation_id = c.id) = 2
+          LIMIT 1`,
+        [clientId, req.user.id, req.body.user_id]
       );
-      convId = cv.id;
-      await c.query(
-        `INSERT INTO conversation_members(conversation_id, user_id) VALUES ($1,$2),($1,$3)`,
-        [convId, req.user.id, req.body.user_id]
+      let convId = existing[0]?.id;
+      if (!convId) {
+        const { rows: [cv] } = await c.query(
+          `INSERT INTO conversations(client_id, is_group, created_by) VALUES ($1,FALSE,$2) RETURNING id`,
+          [clientId, req.user.id]
+        );
+        convId = cv.id;
+        await c.query(
+          `INSERT INTO conversation_members(conversation_id, user_id) VALUES ($1,$2),($1,$3)`,
+          [convId, req.user.id, req.body.user_id]
+        );
+      }
+      const bodyText = req.body.message || ('Document : ' + req.body.file_name);
+      const { rows: [m] } = await c.query(
+        `INSERT INTO messages(client_id, conversation_id, sender_id, body)
+         VALUES ($1,$2,$3,$4) RETURNING id, created_at`,
+        [clientId, convId, req.user.id, bodyText]
       );
-    }
-
-    const uploadDir = path.join(process.env.UPLOAD_DIR || './uploads', 'messaging', String(clientId));
-    fs.mkdirSync(uploadDir, { recursive: true });
-    const safeName = safeStoredName(req.body.file_name);
-    const dest = path.join(uploadDir, safeName);
-    fs.copyFileSync(sourceFile.path, dest);
-    const stat = fs.statSync(dest);
-
-    const bodyText = req.body.message || ('Document : ' + req.body.file_name);
-    const { rows: [m] } = await c.query(
-      `INSERT INTO messages(client_id, conversation_id, sender_id, body)
-       VALUES ($1,$2,$3,$4) RETURNING id, created_at`,
-      [clientId, convId, req.user.id, bodyText]
-    );
-    const { rows: [att] } = await c.query(
-      `INSERT INTO message_attachments(message_id, client_id, file_path, file_name, mime_type, size_bytes, uploaded_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, file_name`,
-      [m.id, clientId, dest, req.body.file_name, req.body.mime_type || 'application/octet-stream', stat.size, req.user.id]
-    );
-    await c.query(
-      `INSERT INTO message_states(message_id, user_id) VALUES ($1,$2)`,
-      [m.id, req.body.user_id]
-    );
-    return { conversation_id: convId, message_id: m.id, attachment_id: att.id };
-  });
-
+      const { rows: [att] } = await c.query(
+        `INSERT INTO message_attachments(message_id, client_id, file_path, storage_ref, file_name, mime_type, size_bytes, uploaded_by)
+         VALUES ($1,$2,NULL,$3,$4,$5,$6,$7) RETURNING id, file_name`,
+        [m.id, clientId, storageRef, req.body.file_name, mimeType, content.length, req.user.id]
+      );
+      await c.query(`INSERT INTO message_states(message_id, user_id) VALUES ($1,$2)`, [m.id, req.body.user_id]);
+      return { conversation_id: convId, message_id: m.id, attachment_id: att.id };
+    });
+  } catch (error) {
+    await files.remove(storageRef).catch(() => {});
+    throw error;
+  }
   realtime.notifyConversation(result.conversation_id, { message_id: result.message_id, sender_id: req.user.id });
   res.status(201).json(result);
 }));

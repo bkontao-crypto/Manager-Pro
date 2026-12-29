@@ -33,6 +33,11 @@ const attachmentsSql = fs.readFileSync(path.join(dir, '139_storage_attachments.s
 for (const token of ['purchase_attachments_storage_location_check', 'expense_receipts_storage_location_check', 'ALTER COLUMN data DROP NOT NULL']) {
   assert.ok(attachmentsSql.includes(token), 'Élément de migration 139 manquant : ' + token);
 }
-assert.ok(!names.some(n => Number(n.slice(0, 3)) > 139), 'Un numéro supérieur à 139 est présent : réconcilier avant de continuer');
-console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 137 (Storage), 138 (RLS) et 139 (pièces jointes) présentes.');
+assert.ok(fs.existsSync(path.join(dir, '140_messaging_storage.sql')), 'Migration 140 de la messagerie absente');
+const messagingSql = fs.readFileSync(path.join(dir, '140_messaging_storage.sql'), 'utf8');
+for (const token of ['message_attachments_storage_location_check', '10485760', 'ALTER COLUMN file_path DROP NOT NULL']) {
+  assert.ok(messagingSql.includes(token), 'Élément de migration 140 manquant : ' + token);
+}
+assert.ok(!names.some(n => Number(n.slice(0, 3)) > 140), 'Un numéro supérieur à 140 est présent : réconcilier avant de continuer');
+console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 137 à 140 présentes.');
 console.log('Aucune migration exécutée sur une base.');
