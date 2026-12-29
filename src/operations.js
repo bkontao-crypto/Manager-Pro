@@ -681,7 +681,8 @@ r.post('/customers/:id/payments', need('cash.manage', 'sale.create'), body(z.obj
     const pm = await settle(c, { station: req.sid, method: b.method, amount: b.amount, label: 'Paiement client ' + cu.name, ref: ['customers', cu.id], shift: sh?.id, by: req.user.id, event_type: 'PAIEMENT_CLIENT', customer_id: cu.id });
     if (pm.kind === 'credit') throw new HttpError(400, 'Le crédit ne peut pas servir à régler une dette');
     await ledger(c, { customer: cu.id, station: req.sid, kind: 'paiement', amount: -b.amount, ref: ['customers', cu.id], by: req.user.id });
-    await audit(c, req, 'clients', `Paiement de ${cu.name} : ${b.amount}`, 'customers', cu.id, { solde: cu.balance }, { solde: n.balance });
+    const invoices = await require('./invoice_settle').settleInvoices(c, { station: req.sid, customerId: cu.id, amount: b.amount, saleId: b.sale_id || null });
+    await audit(c, req, 'clients', `Paiement de ${cu.name} : ${b.amount}`, 'customers', cu.id, { solde: cu.balance }, { solde: n.balance, factures: invoices });
     return n.balance;
   });
   res.status(201).json({ balance: bal });
