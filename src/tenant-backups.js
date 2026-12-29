@@ -90,8 +90,37 @@ async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
   return {tables:out, schemaVersion:1};
 }
 function fileName(scope,id){ return `smp-${scope==='platform'?'platform':`client-${id}`}-${new Date().toISOString().replace(/[:.]/g,'-')}.json.gz`; }
+async function includeReferencedStoredFiles(client, data) {
+  const ids = storedFileIds(data.tables);
+  if (!ids.length) return;
+  const result = await client.query('SELECT * FROM public.stored_files WHERE id = ANY($1::uuid[]) ORDER BY id', [ids]);
+  if (result.rows.length !== ids.length) {
+    throw new HttpError(409, 'Sauvegarde refusée : une référence de fichier ne possède pas de ligne stored_files.');
+  }
+  // Le format logique v1 ne transporte pas encore les octets des objets distants.
+  // Refuser explicitement plutôt que créer une archive client incomplète.
+  if (result.rows.some(row => row.storage_provider === 'supabase')) {
+    throw new HttpError(409, 'Sauvegarde logique refusée : ce client référence des fichiers Supabase Storage. Utilisez une archive complète PostgreSQL + Supabase Storage.');
+  }
+  const columns = Object.keys(result.rows[0] || {});
+  data.tables.stored_files = { columns, pk: ['id'], rows: result.rows };
+}
+function reviveJsonBuffer(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value) &&
+      value.type === 'Buffer' && Array.isArray(value.data) &&
+      value.data.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
+    return Buffer.from(value.data);
+  }
+  if (Array.isArray(value)) return value.map(reviveJsonBuffer);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) out[key] = reviveJsonBuffer(item);
+    return out;
+  }
+  return value;
+}
 async function createPackage(scope,id) {
-  const c=await pool.connect(); try { const data=await scopedRows(c,id,{platform:scope==='platform'}); const client=scope==='platform'?null:(await c.query('SELECT id,name,code FROM clients WHERE id=$1',[id])).rows[0];
+  const c=await pool.connect(); try { const data=await scopedRows(c,id,{platform:scope==='platform'}); await includeReferencedStoredFiles(c,data); const client=scope==='platform'?null:(await c.query('SELECT id,name,code FROM clients WHERE id=$1',[id])).rows[0];
     const payload={format:'station-manager-pro-logical-backup',version:1,scope,client:client?{id:Number(client.id),name:client.name,code:client.code}:null,created_at:new Date().toISOString(),tables:data.tables};
     const buf=zlib.gzipSync(Buffer.from(JSON.stringify(payload)),{level:9}); if(buf.length<50) throw new Error('Archive de sauvegarde vide.');
     const dir=scope==='platform'?PLATFORM_DIR():CLIENT_DIR(id); fs.mkdirSync(dir,{recursive:true,mode:0o700}); const name=fileName(scope,id), file=path.join(dir,name); fs.writeFileSync(file,buf,{flag:'wx',mode:0o600}); return {name,size:buf.length,created_at:new Date().toISOString(),table_count:Object.keys(data.tables).length,scope,client_id:id||null};
@@ -152,7 +181,7 @@ async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
     const placeholders = cols.map((_, i) => `$${i + 1}`).join(',');
     const conflict = t.pk.length ? `ON CONFLICT (${t.pk.map(ident).join(',')}) ${updates.length ? 'DO UPDATE SET ' + updates.join(',') : 'DO NOTHING'}` : '';
     for (const row of pkgTable.rows) {
-      const vals = cols.map(c => (def.has(c) || row[c] === undefined ? null : row[c]));
+      const vals = cols.map(c => (def.has(c) || row[c] === undefined ? null : (c === 'content' ? reviveJsonBuffer(row[c]) : row[c])));
       await client.query(`INSERT INTO public.${ident(name)} (${cols.map(ident).join(',')}) VALUES (${placeholders}) ${conflict}`, vals);
       for (const c of def) if (cols.includes(c) && row[c] != null && !t.pk.includes(c)) later.push({ name, t, col: c, val: row[c], pk: t.pk.map(k => row[k]) });
     }
