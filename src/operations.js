@@ -198,12 +198,19 @@ r.post('/sales', need('sale.create'), body(saleSchema), wrap(async (req, res) =>
   res.status(replay ? 200 : 201).json(out);
 }));
 
+// Journal financier d'une vente annulée : la ligne reste, à zéro, pour ne plus compter dans les totaux.
+async function voidSaleEvents(c, station, saleId) {
+  await c.query(`UPDATE financial_events SET amount = 0, label = label || ' (vente annulée)'
+                  WHERE station_id = $1 AND ref_table = 'sales' AND ref_id = $2 AND event_type = 'VENTE' AND amount <> 0`, [station, saleId]);
+}
+
 // Annulation d'une vente d'un quart ouvert (utilisée ici et par l'annulation d'un quart).
 /** s : ligne de sales verrouillée, avec cash_register_id (celui du quart). */
 async function cancelSale(c, req, s, reason) {
   await c.query("UPDATE sales SET status = 'annule', cancelled_by = $2, cancel_reason = $3 WHERE id = $1 AND station_id = $4", [s.id, req.user.id, reason, req.sid]);
   const { rows: det } = await c.query('SELECT product_id, quantity FROM sale_details WHERE sale_id = $1', [s.id]);
   if (s.kind === 'produits') for (const d of det) await stockMove(c, { station: req.sid, product: d.product_id, kind: 'retour', qty: d.quantity, shift: s.shift_id, ref: ['sales', s.id], comment: 'Annulation', by: req.user.id });
+  await voidSaleEvents(c, req.sid, s.id);
   const { rows: pays } = await c.query('SELECT method, amount FROM payments WHERE sale_id = $1', [s.id]);
   for (const p of pays) {
     const { rows: [pm] } = await c.query('SELECT kind FROM payment_methods WHERE station_id = $1 AND code = $2', [req.sid, p.method]);
@@ -682,3 +689,4 @@ r.post('/customers/:id/payments', need('cash.manage', 'sale.create'), body(z.obj
 
 module.exports = r;
 module.exports.cancelSale = cancelSale;
+module.exports.voidSaleEvents = voidSaleEvents;

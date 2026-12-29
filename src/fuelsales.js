@@ -213,6 +213,7 @@ r.post('/sales/fuel', need('sale.create'), body(schema), wrap(async (req, res) =
         if (!b.customer_id) throw new HttpError(400, 'Client requis pour une vente à crédit');
         const { rows: [cu] } = await c.query('SELECT * FROM customers WHERE id = $1 AND station_id = $2 FOR UPDATE', [b.customer_id, req.sid]);
         if (!cu) throw new HttpError(400, 'Client inconnu');
+        if (cu.active === false) throw new HttpError(409, 'Client inactif (archivé) : réactivez ' + cu.name + ' avant une vente à crédit.');
         if (cu.credit_blocked) throw new HttpError(409, 'Crédit bloqué pour ' + cu.name);
         if (cu.credit_limit > 0 && Number(cu.balance) + p.amount > Number(cu.credit_limit)) throw new HttpError(409, 'Limite de crédit dépassée pour ' + cu.name);
         await c.query('UPDATE customers SET balance = balance + $2 WHERE id = $1 AND station_id = $3', [cu.id, p.amount, req.sid]);

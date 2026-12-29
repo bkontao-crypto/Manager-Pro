@@ -20,7 +20,15 @@ async function cancelShift(c, req, shiftId, reason) {
   const why = `Quart N° ${sh.number} annulé : ${reason}`;
 
   // 1. Dépenses (en premier : l'argent revient dans la caisse avant de retirer les ventes).
-  const { rows: exp } = await c.query('UPDATE expenses SET deleted_at = now() WHERE shift_id = $1 AND station_id = $2 AND deleted_at IS NULL RETURNING id, amount', [sh.id, req.sid]);
+  // Le salaire d'un bulletin payé reste une dépense : le paiement n'est pas annulé avec le quart. On le reconnaît à son
+  // libellé « Bulletin N° » et à l'absence de mouvement d'argent rattaché à la dépense (il est rattaché au bulletin).
+  const { rows: exp } = await c.query(
+    `UPDATE expenses e SET deleted_at = now() WHERE e.shift_id = $1 AND e.station_id = $2 AND e.deleted_at IS NULL
+        AND NOT (e.category = 'Salaires'
+          AND EXISTS (SELECT 1 FROM payslips p WHERE p.station_id = e.station_id AND p.status = 'paye' AND e.comment = 'Bulletin ' || p.number)
+          AND NOT EXISTS (SELECT 1 FROM cash_movements m WHERE m.ref_table = 'expenses' AND m.ref_id = e.id)
+          AND NOT EXISTS (SELECT 1 FROM money_movements m WHERE m.ref_table = 'expenses' AND m.ref_id = e.id))
+      RETURNING e.id, e.amount`, [sh.id, req.sid]);
   const expIds = exp.map(e => e.id);
   if (expIds.length) {
     const { rows: cash } = await c.query(

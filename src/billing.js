@@ -496,6 +496,7 @@ r.post('/invoices/:id/cancel', need(...EDIT), body(z.object({
         if (sa && sa.status === 'valide') {
           if (sa.shift_status !== 'ouvert') throw new HttpError(409, 'Quart clôturé : la vente liée à cette facture est verrouillée, l’annulation est impossible.');
           await c.query("UPDATE sales SET status = 'annule', cancelled_by = $2, cancel_reason = $3 WHERE id = $1 AND station_id = $4", [sa.id, req.user.id, 'Annulation facture ' + cur.invoice_no, req.sid]);
+          await require('./operations').voidSaleEvents(c, req.sid, sa.id);
           if (sa.kind === 'produits') {
             const { rows: det } = await c.query('SELECT product_id, quantity FROM sale_details WHERE sale_id = $1', [sa.id]);
             for (const d of det) await stockMove(c, { station: req.sid, product: d.product_id, kind: 'retour', qty: d.quantity, shift: sa.shift_id, ref: ['sales', sa.id], comment: 'Annulation facture ' + cur.invoice_no, by: req.user.id });
