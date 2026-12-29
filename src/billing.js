@@ -455,12 +455,17 @@ r.post('/invoices/:id/pay', need(...EDIT), body(z.object({
         throw new HttpError(409, `Montant supérieur à la dette actuelle du client (${customer.balance}) : la créance est peut-être déjà réglée.`);
       }
     }
+    // Relecture après le verrou du client : un règlement depuis la fiche client a pu solder la facture entre-temps.
+    const { rows: [fresh] } = await c.query('SELECT amount_paid, status FROM invoices WHERE id=$1 AND station_id=$2 FOR UPDATE', [id, req.sid]);
+    if (!['emise', 'partielle'].includes(fresh.status) || req.body.amount > Number(cur.total_ttc) - Number(fresh.amount_paid) + 0.009) {
+      throw new HttpError(409, 'La facture vient d’être réglée : rechargez-la.');
+    }
     await c.query(
       `INSERT INTO invoice_payments(invoice_id, station_id, amount, method, reference, created_by, account_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [id, req.sid, req.body.amount, req.body.method, req.body.reference || null, req.user.id, pm.account_id || null]
     );
-    const paid = Number(cur.amount_paid) + req.body.amount;
+    const paid = Number(fresh.amount_paid) + req.body.amount;
     const status = paid >= Number(cur.total_ttc) - 0.009 ? 'payee' : 'partielle';
     await c.query(
       `UPDATE invoices SET amount_paid=$2, status=$3, updated_at=now() WHERE id=$1 AND station_id=$4`,

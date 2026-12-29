@@ -12,7 +12,9 @@ Voir `Dossier CHANGELOG/CORRECTIONS_COHERENCE_2026-12-28.md`. Branche `fix/audit
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-29 (argent) : salaire conservé à l'annulation d'un quart, ventes annulées retirées du journal financier, crédit carburant refusé aux clients archivés ou bloqués (`Dossier CHANGELOG/CORRECTIONS_ARGENT_2026-12-29.md`). Branche `correctif/argent`, **mise en ligne en attente d'accord**. Restant : ventes annulées avant correction, trop-payé de paie non retenu.
+> Ajout 2026-12-29 (factures) : un règlement depuis la fiche client solde les factures du client (`Dossier CHANGELOG/FACTURES_REGLEMENT_FICHE_CLIENT_2026-12-29.md`). Branche `correctif/factures`, **mise en ligne en attente d'accord**.
+
+> Ajout 2026-12-29 (argent) : salaire conservé à l'annulation d'un quart, ventes annulées retirées du journal financier, crédit carburant refusé aux clients archivés ou bloqués (`Dossier CHANGELOG/CORRECTIONS_ARGENT_2026-12-29.md`). Fusionné (PR #108), en ligne le 2026-12-29. Restant : ventes annulées avant correction, trop-payé de paie non retenu.
 
 > Ajout 2026-12-29 (messagerie, retour) : messagerie plein écran et bouton retour du téléphone (`Dossier CHANGELOG/MESSAGERIE_PLEIN_ECRAN_RETOUR_2026-12-29.md`). Poussé sur `main` à la demande du propriétaire.
 

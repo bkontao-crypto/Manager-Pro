@@ -61,5 +61,23 @@ const ok = (c, m, r) => { if (!c) throw new Error(m + (r ? ' → ' + r.s + ' ' +
   ok(await salaries(shift.id) === 100000, 'le salaire payé reste dans les dépenses');
   ok(await events() === 0, 'journal financier : ventes du quart annulé à zéro');
   ok(await cash() === 400000, 'caisse : avance et salaire restent sortis (400000)', { s: 0, j: await cash() });
+  // Règlement depuis la fiche client : les factures sont soldées, de la plus ancienne à la plus récente
+  const cu = await mkCu('Facture');
+  const mkInv = async q => {
+    const i = await call('POST', '/invoices', { customer_id: cu.id, lines: [{ product_id: eau.id, description: 'Eau', quantity: q, unit_price: 500 }] }); ok(i.s === 201, 'facture ' + q * 500, i);
+    r = await call('POST', `/invoices/${i.j.id}/issue`, { no_shift_ack: true }); ok(r.s === 200, 'facture validée', r); return i.j.id;
+  };
+  const a = await mkInv(10), bb = await mkInv(8);
+  const inv = async id => (await call('GET', `/invoices/${id}`)).j;
+  r = await call('POST', `/invoices/${a}/pay`, { amount: 2000, method: 'especes' }); ok(r.s === 200, 'paiement partiel sur la facture', r);
+  const c0 = await cash();
+  r = await call('POST', `/customers/${cu.id}/payments`, { amount: 4000, method: 'especes' }); ok(r.s === 201 && Number(r.j.balance) === 3000, 'règlement 4000 depuis la fiche', r);
+  let A = await inv(a), B = await inv(bb);
+  ok(A.status === 'payee' && Number(A.amount_paid) === 5000, 'ancienne facture soldée', { s: 0, j: A });
+  ok(B.status === 'partielle' && Number(B.amount_paid) === 1000, 'suivante réglée de 1000', { s: 0, j: B });
+  ok(await cash() === c0 + 4000, 'encaissement compté une seule fois');
+  ok((await call('POST', `/invoices/${a}/pay`, { amount: 1, method: 'especes' })).s === 409, 'facture soldée : plus d’encaissement');
+  r = await call('POST', `/customers/${cu.id}/payments`, { amount: 3000, method: 'especes' }); ok(r.s === 201, 'solde réglé', r);
+  B = await inv(bb); ok(B.status === 'payee' && Number(B.amount_paid) === 4000, 'toutes les factures soldées', { s: 0, j: B });
   console.log('✔ Corrections argent OK');
 })().catch(e => { console.error('✖ ' + e.message); process.exit(1); });
