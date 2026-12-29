@@ -83,3 +83,12 @@ Terminer le workflow CI avec migration 138 ; configurer le secret GitHub `SUPABA
 - Les tests CI vérifient les chemins de lecture/écriture et appliquent la migration 139 à des tables jetables contenant des lignes historiques.
 - Périmètre non couvert dans cette tranche : messagerie (formats jusqu'à 10 Mio et formats Office), fichiers RH/fiscal spécifiques, sauvegardes/restaurations et migration des anciennes données.
 - Aucune donnée historique n'est transférée ; aucune migration 139 n'est appliquée à une base réelle ; aucun déploiement ni bascule Render.
+
+
+## État de validation — 2026-12-29
+
+- Implémentation de la deuxième tranche poussée sur `feat/supabase-storage-attachments` ; PR de revue isolée #99 vers `feat/supabase-storage-test`.
+- Vérification de cohérence via GitHub : `package.json` est un JSON valide ; les deux modules appellent `files.save` / `files.read`, conservent la lecture des anciens BYTEA et nettoient les références créées si la transaction échoue.
+- Migration 139 et fixtures PostgreSQL jetables ajoutées au workflow.
+- Validation automatisée en attente du run GitHub Actions associé à la PR #99. Aucun résultat de test ne doit être déclaré avant son achèvement.
+- Aucun merge de la PR #99, aucune migration réelle, aucun changement Render et aucun déploiement.
