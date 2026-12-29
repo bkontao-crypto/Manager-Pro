@@ -9,7 +9,7 @@ check('la route existe, réservée au Super Admin', () => assert.ok(/permanent-d
 check('désactivée tant que CLIENT_DELETE_ENABLED≠1, contrôle avant toute opération', () => { const a = route.indexOf("CLIENT_DELETE_ENABLED !== '1'"), b = route.indexOf('verifyPassword'); assert.ok(a > 0 && a < b); });
 check('mot de passe, phrase exacte et nom du client exigés', () => { assert.ok(route.includes('verifyPassword(req')); assert.ok(route.includes('DELETE_PHRASE')); assert.ok(route.includes('client_name')); });
 check('refus si le compte contient un Super Admin', () => assert.ok(/is_global=true/.test(route)));
-check('archive finale créée AVANT la transaction destructive', () => assert.ok(route.indexOf("createPackage('client', id)") < route.indexOf("c.query('BEGIN')")));
+check('archive finale créée dans la transaction sérialisable avant la purge', () => assert.ok(route.includes('BEGIN ISOLATION LEVEL SERIALIZABLE') && route.indexOf("createPackage('client', id, c)") < route.indexOf('purgeClientRows(c, id)')));
 check('transaction : BEGIN, drapeaux audités, ROLLBACK en cas d\'erreur, audit avant COMMIT', () => { assert.ok(route.includes("audited_client_delete")); assert.ok(route.includes("ROLLBACK")); assert.ok(route.indexOf('await audit(') < route.indexOf("COMMIT")); });
 check('factures de la plateforme conservées', () => assert.ok(/KEEP_ON_DELETE = new Set\(\['platform_invoices'\]\)/.test(src)));
 check('les références partagées sont détectées avant suppression', () => assert.ok(src.includes('findSharedStoredFileIds(c, fileIds, data.tables') && src.includes('preserved_shared_files')));
