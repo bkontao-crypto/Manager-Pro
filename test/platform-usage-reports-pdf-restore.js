@@ -11,12 +11,12 @@ if (!login || !password || !process.env.DATABASE_URL) {
   console.error('Usage: DATABASE_URL=... node test/platform-usage-reports-pdf-restore.js <login> <mot_de_passe>');
   process.exit(2);
 }
-if (!/^https?:\\/\\/(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?\\//.test(BASE)) {
+if (!/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//.test(BASE)) {
   console.error('REFUS DE SÉCURITÉ : API locale uniquement.'); process.exit(2);
 }
 const db = new URL(process.env.DATABASE_URL);
-const dbName = decodeURIComponent(db.pathname.replace(/^\\//, ''));
-if (!['localhost','127.0.0.1','::1'].includes(db.hostname.replace(/^\\[|\\]$/g,'')) ||
+const dbName = decodeURIComponent(db.pathname.replace(/^\//, ''));
+if (!['localhost','127.0.0.1','::1'].includes(db.hostname.replace(/^\[|\]$/g,'')) ||
     !/(^|[_-])(test|ci)([_-]|$)/i.test(dbName)) {
   console.error('REFUS DE SÉCURITÉ : base PostgreSQL locale dédiée test/ci requise.'); process.exit(2);
 }
