@@ -35,7 +35,7 @@ async function main() {
     const args = {dump,storageExport:storageDir,targetPrefix:'ci-target-456'};
     assert.strictEqual(full.validateInputs(args,env).database,'managerpro_restore_test');
     assert.throws(() => full.validateInputs({...args,targetPrefix:'ci-source-123/sub'},env), /distinct et non imbriqué/);
-    assert.throws(() => full.validateInputs(args,{...env,SUPABASE_STORAGE_BUCKET:'manager-pro-files'}), /bucket cible/);
+    assert.throws(() => full.validateInputs(args,{...env,SUPABASE_STORAGE_BUCKET:'manager-pro-files'}), /bucket privé de test/);
     assert.throws(() => full.validateInputs(args,{...env,SUPABASE_URL:'https://other-project.supabase.co'}), /instance Supabase de test/);
     assert.throws(() => full.validateInputs(args,{...env,DATABASE_URL:'postgres://u:p@db.example.com/managerpro_restore_test'}), /local de test/);
 
