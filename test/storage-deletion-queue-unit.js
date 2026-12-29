@@ -12,6 +12,7 @@ function fakeDb(initial) {
           state.sql.push(sql);
           if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [], rowCount: 0 };
           if (sql.includes('FROM storage_deletion_outbox') && sql.includes('FOR UPDATE')) return { rows: state.queue.slice(0, args[0]), rowCount: state.queue.length };
+          if (sql.startsWith('SELECT storage_key, storage_provider FROM stored_files')) return { rows: [{ storage_key: args[0] === entry.file_id ? entry.storage_key : null, storage_provider: 'supabase' }], rowCount: 1 };
           if (sql.includes('count(*)::int AS count FROM storage_deletion_outbox')) return { rows: [{ count: state.queue.length }], rowCount: 1 };
           if (sql.startsWith('DELETE FROM stored_files')) { state.files.delete(args[0]); return { rows: [], rowCount: 1 }; }
           if (sql.startsWith('DELETE FROM storage_deletion_outbox')) { state.queue = state.queue.filter(row => row.id !== args[0]); return { rows: [], rowCount: 1 }; }
@@ -30,7 +31,7 @@ function fakeDb(initial) {
 
 (async () => {
   process.env.SUPABASE_STORAGE_BUCKET = 'manager-pro-storage-test';
-  const entry = { id: 1, file_id: '00000000-0000-4000-8000-000000000001', storage_key: 'ci-delete/a.png', bucket_name: 'manager-pro-storage-test', attempts: 0 };
+  const entry = { id: 1, file_id: '00000000-0000-4000-8000-000000000001', storage_key: 'ci-delete/a.png', storage_provider: 'supabase', bucket_name: 'manager-pro-storage-test', attempts: 0 };
   const db = fakeDb([entry]);
   let fail = true, calls = 0;
   const adapter = {
