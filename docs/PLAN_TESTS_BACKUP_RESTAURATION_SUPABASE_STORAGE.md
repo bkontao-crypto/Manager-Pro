@@ -178,3 +178,21 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 - Test hors ligne de la commande : `supabase-storage-full-restore-cli : arguments + destination guards + empty DB + atomic key remap OK`.
 - CI a validé syntaxe, tests hors ligne Storage, migrations sur PostgreSQL jetable, dump PostgreSQL réel, restauration dans la seconde base locale vide, export/restauration des objets du bucket privé de test, remappage DB et vérifications négatives.
 - Le périmètre réel demeure un jeu synthétique de trois fichiers et trois familles de pièces jointes. Le programme est délibérément verrouillé sur le projet `txherrsevhplpveskyhp` et le bucket `manager-pro-storage-test`, ainsi que sur PostgreSQL local dont le nom contient `test` ; il ne peut pas cibler Render, Neon ou une base distante.
+
+
+## Audit élargi des emplacements et références (2026-12-29)
+
+Rapport détaillé : [AUDIT_EMPLACEMENTS_REFERENCES_FICHIERS_MANAGER_PRO.md](./AUDIT_EMPLACEMENTS_REFERENCES_FICHIERS_MANAGER_PRO.md).
+
+Constats bloquants avant procédure opérationnelle :
+
+1. Le vérificateur de restauration complète inspecte les colonnes `storage_ref`, mais pas encore toutes les références textuelles `stored_files:<uuid>` dans `photo_path`, `file_path`, `attachment_path`, signatures, `receipt_url` et JSON `app_settings`.
+2. Les sauvegardes logiques client de `src/tenant-backups.js` ne sélectionnent pas automatiquement `stored_files` : table sans `client_id`/`station_id`, références par texte sans FK. Les restaurations client peuvent donc rétablir des références sans registre ni objet.
+3. La suppression définitive client supprime les lignes `stored_files` mais ne nettoie pas les objets distants Supabase ; risque d'objets orphelins.
+4. `hr_documents.file_path` reste une chaîne libre, sans passage par le moteur central dans la route consultée.
+5. `usage_reports.pdf` reste un BYTEA indépendant et n'est pas dans l'allowlist des sauvegardes logiques plateforme.
+6. L'archive mensuelle ne joint pas les lignes de `purchase_attachments` et `expense_receipts`, seulement les références de justificatifs `expenses.receipt_url` qu'elle sait lire.
+7. Le script Windows vérifie le commutateur `FILE_STORAGE_BACKEND`, mais pas la présence effective de lignes `stored_files.storage_provider='supabase'` lorsque le backend d'écriture est revenu à `postgres`.
+8. Le test des sauvegardes logiques doit valider la sérialisation/réhydratation des Buffer BYTEA historiques.
+
+Inventaire statique des sources et migrations réalisé en lecture seule. Aucun inventaire de lignes réelles ni du disque Render n'a été effectué. L'accès runtime/base réelle reste une étape distincte nécessitant autorisation explicite. Ne pas activer le backend Supabase en production ni préparer une bascule tant que les points bloquants ne sont pas corrigés et testés.
