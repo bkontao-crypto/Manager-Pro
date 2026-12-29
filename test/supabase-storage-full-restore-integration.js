@@ -8,9 +8,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { Client } = require('pg');
-const backup = require('../src/backup');
 const storage = require('../src/supabase_storage');
-const { exportObjects } = require('../src/supabase_storage_backup');
 const { restoreObjects } = require('../src/supabase_storage_restore');
 
 if (process.env.SUPABASE_STORAGE_TESTS !== '1') {
@@ -136,14 +134,64 @@ async function cleanup(prefix) {
     await applySourceSchema(sourceClient);
     await insertFixtures(sourceClient);
 
-    process.env.DATABASE_URL = sourceUrl;
-    process.env.BACKUP_DIR = dumpDir;
-    const dump = await backup.dump();
-    const dumpPath = path.join(dumpDir,dump.name);
-    assert.ok(fs.existsSync(dumpPath) && fs.statSync(dumpPath).size > 0, 'Dump PostgreSQL vérifié obligatoire.');
-    const exported = await exportObjects(exportDir,{ prefix:sourcePrefix });
-    assert.strictEqual(exported.object_count,fixtures.length,'Export Storage incomplet.');
+    // Exécuter le vrai script PowerShell de sauvegarde complète, puis restaurer
+    // exclusivement les composants extraits de son ZIP dans les cibles jetables.
+    const backupDir = path.join(tempRoot, 'backup-output');
+    const uploadDir = path.join(tempRoot, 'uploads-source');
+    const archiveDir = path.join(tempRoot, 'archives');
+    const extractDir = path.join(tempRoot, 'archive-extracted');
+    fs.mkdirSync(backupDir);
+    fs.mkdirSync(uploadDir);
+    fs.mkdirSync(archiveDir);
+    const localUpload = Buffer.from('Manager PRO synthetic local upload — ZIP round trip');
+    fs.mkdirSync(path.join(uploadDir, 'receipts'), { recursive: true });
+    fs.writeFileSync(path.join(uploadDir, 'receipts', 'local-receipt.txt'), localUpload);
 
+    process.env.DATABASE_URL = sourceUrl;
+    process.env.BACKUP_DIR = backupDir;
+    process.env.UPLOAD_DIR = uploadDir;
+    process.env.BACKUP_INCLUDE_SUPABASE_STORAGE = '1';
+    process.env.SUPABASE_STORAGE_BACKUP_PREFIX = sourcePrefix;
+    const backupScript = path.join(__dirname, '..', 'scripts', 'windows', 'backup-complete.ps1');
+    const backupRun = spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-File', backupScript, '-DestinationRoot', archiveDir], {
+      cwd: path.join(__dirname, '..'),
+      env: process.env,
+      encoding: 'utf8',
+      maxBuffer: 8 * 1024 * 1024
+    });
+    assert.strictEqual(backupRun.status, 0,
+      'Le script PowerShell doit créer le ZIP complet. stdout=' + (backupRun.stdout || '') + ' stderr=' + (backupRun.stderr || ''));
+    const archives = fs.readdirSync(archiveDir).filter(name => /^smp-complete-.*\.zip$/i.test(name));
+    assert.strictEqual(archives.length, 1, 'Une seule archive ZIP complète doit être produite.');
+    const archivePath = path.join(archiveDir, archives[0]);
+    assert.ok(fs.statSync(archivePath).size > 0, 'Archive ZIP non vide obligatoire.');
+
+    const extractRun = spawnSync('unzip', ['-q', archivePath, '-d', extractDir], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
+    assert.strictEqual(extractRun.status, 0, 'Extraction indépendante du ZIP échouée : ' + (extractRun.stderr || ''));
+    const archiveManifestPath = path.join(extractDir, 'MANIFEST.json');
+    assert.ok(fs.existsSync(archiveManifestPath), 'MANIFEST.json absent du ZIP.');
+    const archiveManifestText = fs.readFileSync(archiveManifestPath, 'utf8');
+    const archiveManifest = JSON.parse(archiveManifestText);
+    assert.strictEqual(archiveManifest.file_count, archiveManifest.files.length, 'Nombre de fichiers du manifeste incorrect.');
+    assert.ok(!archiveManifestText.includes(serviceKey), 'Une clé Service Role ne doit jamais être archivée.');
+    assert.ok(!archiveManifest.files.some(item => /(^|\/)\.env$/i.test(String(item.path).replace(/\\/g, '/'))), '.env ne doit jamais être archivé.');
+    for (const entry of archiveManifest.files) {
+      const relative = String(entry.path || '').replace(/\\/g, '/');
+      assert.ok(relative && !relative.startsWith('/') && !relative.split('/').includes('..'), 'Chemin dangereux dans le manifeste : ' + relative);
+      const filePath = path.join(extractDir, ...relative.split('/'));
+      assert.ok(fs.existsSync(filePath), 'Fichier absent après extraction : ' + relative);
+      assert.strictEqual(fs.statSync(filePath).size, Number(entry.size), 'Taille incorrecte après extraction : ' + relative);
+      const digest = crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex').toUpperCase();
+      assert.strictEqual(digest, String(entry.sha256).toUpperCase(), 'SHA-256 incorrect après extraction : ' + relative);
+      assert.ok(!fs.readFileSync(filePath).includes(Buffer.from(serviceKey)), 'Secret trouvé dans l’archive : ' + relative);
+    }
+    const extractedUpload = path.join(extractDir, 'uploads', 'receipts', 'local-receipt.txt');
+    assert.deepStrictEqual(fs.readFileSync(extractedUpload), localUpload, 'Le fichier local UPLOAD_DIR doit être conservé octet pour octet.');
+
+    const dumpPath = path.join(extractDir, 'database', archiveManifest.database_dump);
+    const exportDir = path.join(extractDir, 'supabase-storage');
+    assert.ok(fs.existsSync(dumpPath), 'Dump PostgreSQL absent de l’archive.');
+    assert.ok(fs.existsSync(path.join(exportDir, 'MANIFEST.storage.json')), 'Manifeste Storage absent de l’archive.');
     const completeRestore = await require('../scripts/restore-full-supabase-backup').restoreFullBackup(
       { dump:dumpPath, storageExport:exportDir, targetPrefix },
       { ...process.env, DATABASE_URL:restoreUrl }
