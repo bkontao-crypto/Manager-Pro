@@ -314,7 +314,9 @@ async function managerCash(q, station, shiftId) {
 }
 r.post('/expenses', need('expense.create'), body(z.object({
   category: z.string().min(1), amount: z.number().positive(), method: z.string().min(1),
-  beneficiary: z.string().optional(), receipt_url: z.string().optional(), comment: z.string().optional(),
+  beneficiary: z.string().optional(),
+  // Les références internes « stored_files: » sont créées par le serveur seul (sinon : fichier d'un autre client joint à l'archive).
+  receipt_url: z.string().refine(v => !/stored_files:/i.test(v), 'Référence interne non autorisée').optional(), comment: z.string().optional(),
   employee_id: z.number().int().optional(),
   responsible_user_id: z.number().int().positive().optional(),   // compte du client
   responsible_employee_id: z.number().int().positive().optional(), // employé de la station, avec ou sans compte
