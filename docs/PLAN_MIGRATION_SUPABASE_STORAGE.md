@@ -187,3 +187,14 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - CI push `52428392176` et CI PR `52428396296` : **success** sur le commit `d32a6648e8784977041c03003db0ff0f851f6ef5`.
 - PR #102 fusionnée dans `feat/supabase-storage-test` uniquement, merge commit `2081aef9928ec0f0a7082c8bfcc2e38386fc6aa9`.
 - Cette preuve couvre les objets synthétiques du bucket de test, pas la restauration combinée du dump PostgreSQL et de toutes les références métier. Aucune action production, Render ou `main`.
+
+
+## Test de restauration complète — préparation CI (2026-12-29)
+
+- Nouvelle branche dédiée `feat/supabase-storage-full-restore-test`, sans modification de `main`.
+- Le scénario ajoute une restauration PostgreSQL réelle par `pg_dump` / `psql`, puis la restauration Storage sous un préfixe isolé.
+- Il contrôle les références `stored_files` des trois circuits : achats, justificatifs et messagerie, y compris l'égalité des octets, taille et SHA-256.
+- Le test doit également détecter les fichiers manquants et les objets Storage orphelins, puis vérifier la reprise idempotente.
+- Le workflow prépare deux bases jetables locales PostgreSQL 17 et refuse toute URL de base qui ne cible pas explicitement localhost et un nom contenant `test`.
+- Résultat CI en attente ; ne pas considérer la restauration complète comme validée avant la preuve HTTP réelle.
+- Aucun accès Render, aucune base Supabase réelle, aucune migration réelle, aucun déploiement ni activation de `FILE_STORAGE_BACKEND=supabase`.

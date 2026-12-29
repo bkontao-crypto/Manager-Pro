@@ -133,3 +133,16 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 - Log : `Supabase Storage backup integration : export/restore/hash/resume/cleanup OK`.
 - PR #102 fusionnée dans cette branche de test uniquement, merge commit `2081aef9928ec0f0a7082c8bfcc2e38386fc6aa9`.
 - Limite restante : le cycle combiné dump PostgreSQL + objets Storage et la vérification exhaustive des références métier ne sont pas encore validés. Aucune restauration de production n'a été tentée.
+
+
+## Huitième tranche — test complet dump PostgreSQL + Supabase Storage (2026-12-29)
+
+- Branche de travail dédiée : `feat/supabase-storage-full-restore-test`, issue de `feat/supabase-storage-test`.
+- Nouveau scénario d'intégration : `test/supabase-storage-full-restore-integration.js`.
+- Deux bases PostgreSQL locales jetables sont exigées : noms contenant `test`, hôtes strictement `localhost` ou `127.0.0.1), et bases source/destination distinctes.
+- Le test construit un schéma synthétique via migrations 060, 137, 139 et 140, avec trois fichiers référencés par `stored_files`, achats, justificatifs et messagerie.
+- Il produit un vrai dump avec `src/backup.js` / `pg_dump`, restaure ce dump dans la base vide via `src/restore.js`, exporte et restaure les objets Storage sous un préfixe différent.
+- Les clés `stored_files.storage_key` doivent être remappées du préfixe source vers le préfixe de destination après la restauration Storage ; les références d'attachement continuent de pointer vers les mêmes UUID.
+- Le contrôle compare toutes les références, les objets présents, les objets orphelins, les tailles et les SHA-256 ; il vérifie aussi la reprise idempotente et simule un objet manquant puis un objet sans référence.
+- Le workflow installe le client PostgreSQL 17 et crée deux bases jetables. L'exécution HTTP réelle attend le résultat CI ; aucune validation n'est déclarée à ce stade.
+- Périmètre strict : bucket Supabase test et bases PostgreSQL GitHub Actions jetables uniquement. Aucun accès Render, aucune base réelle, aucune migration réelle, aucune activation ni fusion vers `main`.
