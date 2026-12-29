@@ -252,3 +252,54 @@ jobs:
             throw 'Le script de sauvegarde Windows contient une erreur de syntaxe PowerShell.'
           }
           Write-Host 'Syntaxe PowerShell valide : scripts/windows/backup-complete.ps1'
+
+  windows-backup-zip-restore:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Récupérer la branche de test
+        uses: actions/checkout@v4
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Démarrer PostgreSQL 17 natif Windows
+        uses: ikalnytskyi/action-setup-postgres@v9
+        with:
+          postgres-version: "17"
+          username: managerpro
+          password: managerpro_test_only
+          database: managerpro_storage_source_test
+      - name: Préparer la seconde base jetable et vérifier les binaires natifs
+        shell: pwsh
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($tool in @('pg_dump', 'psql', 'createdb')) {
+            $command = Get-Command $tool -ErrorAction Stop
+            Write-Host ("{0}: {1}" -f $tool, $command.Source)
+          }
+          & createdb --host 127.0.0.1 --username managerpro managerpro_storage_restore_test
+          & psql --host 127.0.0.1 --username managerpro --dbname managerpro_storage_source_test --command 'SELECT version();'
+          & psql --host 127.0.0.1 --username managerpro --dbname managerpro_storage_restore_test --command 'SELECT version();'
+      - name: Installer les dépendances verrouillées
+        run: npm ci --no-audit --no-fund
+      - name: Exécuter le cycle ZIP complet sur Windows natif et cibles jetables
+        shell: pwsh
+        env:
+          SUPABASE_STORAGE_TESTS: '1'
+          SUPABASE_STORAGE_TEST_URL: https://txherrsevhplpveskyhp.supabase.co
+          SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY }}
+          SUPABASE_STORAGE_TEST_BUCKET: manager-pro-storage-test
+          SUPABASE_STORAGE_TEST_SOURCE_DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_source_test
+          SUPABASE_STORAGE_TEST_RESTORE_DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_restore_test
+          PG_DUMP: pg_dump
+          PSQL: psql
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY) {
+            throw 'Secret SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY absent : le test natif Windows ne peut pas être ignoré.'
+          }
+          node test/supabase-storage-full-restore-integration.js
