@@ -13,7 +13,7 @@ const { findSharedStoredFileIds } = require('../src/storage-reference-audit');
         { table_name: 'app_settings', column_name: 'value' },
         { table_name: 'customers', column_name: 'photo_path' }
       ] };
-      if (sql.includes('FROM public."app_settings"')) return { rows: [{ count: args[0].includes(sharedId) ? 2 : 1 }] };
+      if (sql.includes('FROM public."app_settings"')) return { rows: [{ count: args[0].includes(sharedId) ? 2 : 0 }] };
       if (sql.includes('FROM public."customers"')) return { rows: [{ count: 1 }] };
       throw new Error('SQL inattendu : ' + sql);
     }
