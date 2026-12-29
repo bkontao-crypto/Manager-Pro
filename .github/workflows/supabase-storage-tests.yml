@@ -54,7 +54,7 @@ jobs:
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Exécuter les tests hors ligne Supabase
-        run: npm run test:supabase-storage && npm run test:supabase-storage-attachments
+        run: npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging
       - name: Préparer le schéma historique minimal isolé
         env:
           PGPASSWORD: managerpro_test_only
@@ -77,7 +77,7 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-attachments-setup.sql -f migrations/139_storage_attachments.sql -f test/supabase-storage-attachments-migration.sql
 
-      - name: Tester les échanges réels avec le bucket Supabase de test
+      - name: Tester la migration 140 de la messagerie sur PostgreSQL jetable\n        env:\n          PGPASSWORD: managerpro_test_only\n        run: |\n          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-messaging-setup.sql -f migrations/140_messaging_storage.sql -f test/supabase-storage-messaging-migration.sql\n\n      - name: Tester les échanges réels avec le bucket Supabase de test
         env:
           SUPABASE_STORAGE_TESTS: '1'
           SUPABASE_STORAGE_TEST_URL: https://txherrsevhplpveskyhp.supabase.co
