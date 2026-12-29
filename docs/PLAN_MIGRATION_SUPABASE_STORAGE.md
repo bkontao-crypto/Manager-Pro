@@ -168,3 +168,13 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - Une commande npm dédiée et des tests unitaires sont ajoutés ; validation CI en attente.
 - Étape non terminée : intégrer cet export au script d'archive complète Windows et vérifier l'extraction/recalcul des empreintes.
 - Aucune connexion au bucket de production, aucune restauration, aucune migration réelle, aucun changement Render et aucune modification de `main`.
+
+
+## Sixième tranche — restauration locale contrôlée (2026-12-29)
+
+- Ajout de la restauration depuis manifeste avec validation locale SHA-256, taille, chemins, types MIME et inventaire exact.
+- Destination explicite par préfixe, distinct de la source ; aucun écrasement d'un objet différent.
+- Reprise idempotente des transferts partiels : les objets déjà présents ne sont ignorés que si leur empreinte est identique.
+- CI push `52428122582` et PR `52428126444` : **success** sur le commit `83c764f07842b2065929d054cf220f0e5000fac0`.
+- La restauration réelle dans le bucket de test reste à valider avec des objets synthétiques ; aucune restauration de production n'a été tentée.
+- PR #102 reste en brouillon vers `feat/supabase-storage-test`. Aucun merge vers `main`, aucune migration réelle, aucun déploiement et aucune activation du stockage.
