@@ -10,11 +10,12 @@ function readArg(name) {
 
 (async () => {
   const prefix = readArg('--prefix');
+  const includeAll = process.argv.includes('--all');
   const destination = readArg('--destination');
-  if (!prefix || !destination) {
-    throw new Error('Usage : node scripts/export-supabase-storage.js --prefix <prefix-non-vide> --destination <nouveau-dossier>');
+  if ((!prefix && !includeAll) || (prefix && includeAll) || !destination) {
+    throw new Error('Usage : node scripts/export-supabase-storage.js (--prefix <préfixe> | --all) --destination <nouveau-dossier>');
   }
-  const result = await exportObjects(path.resolve(destination), { prefix });
+  const result = await exportObjects(path.resolve(destination), { prefix: prefix || '' });
   console.log('Export Supabase Storage vérifié localement : ' + result.object_count + ' objet(s), ' + result.total_bytes + ' octet(s).');
   console.log('Manifeste : ' + path.join(result.destination, 'MANIFEST.storage.json'));
 })().catch(error => {
