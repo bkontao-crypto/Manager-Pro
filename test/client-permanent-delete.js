@@ -5,6 +5,7 @@
 require('dotenv').config();
 const crypto = require('crypto');
 const zlib = require('zlib');
+const zlib = require('zlib');
 const { Pool } = require('pg');
 const BASE = process.env.API || 'http://localhost:3000/api';
 const [login, password] = process.argv.slice(2);
@@ -50,6 +51,11 @@ async function seed(c) {
   c.files = files;
   if (n === 'A') {
     c.sharedFile = crypto.randomUUID();
+    await q(`INSERT INTO stored_files(id,storage_key,mime_type,file_size,content) VALUES ($1,$2,'image/png',4,decode('89504e47','hex'))`, [c.sharedFile, `test/shared-${c.sharedFile}.png`]);
+    await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${c.id}`, JSON.stringify({ image: `stored_files:${c.sharedFile}.png` })]);
+  }
+  if (n === 'A') {
+    c.sharedFile = crypto.randomUUID();
     await q(`INSERT INTO stored_files(id,storage_key,mime_type,file_size,content) VALUES ($1,$2,'image/png',4,'\\\\x89504e47')`, [c.sharedFile, `test/shared-${c.sharedFile}.png`]);
     await q('UPDATE app_settings SET value=$1::jsonb WHERE key=$2', [JSON.stringify({ image: `stored_files:${c.sharedFile}.png` }), `client_shared_banner_${c.id}`]).catch(async () => {
       await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${c.id}`, JSON.stringify({ image: `stored_files:${c.sharedFile}.png` })]);
@@ -77,6 +83,7 @@ const total = f => Object.values(f).reduce((a, b) => a + b, 0);
   let r = await call('POST', '/auth/login', { login, password }); ok(r.s === 200, 'connexion Super Admin'); token = r.j.token;
   const A = await makeClient('A'), B = await makeClient('B');
   await seed(A); await seed(B);
+  await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${B.id}`, JSON.stringify({ image: `stored_files:${A.sharedFile}.png` })]);
   await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${B.id}`, JSON.stringify({ image: `stored_files:${A.sharedFile}.png` })]);
   const fa = await footprint(A), fb = await footprint(B);
   ok(total(fa) > 15 && fa.audit_logs > 0 && fa.user_activity_log > 0 && fa.qr_events > 0, `client A peuplé (${total(fa)} lignes liées dont ${fa.audit_logs} journaux d'audit)`);
