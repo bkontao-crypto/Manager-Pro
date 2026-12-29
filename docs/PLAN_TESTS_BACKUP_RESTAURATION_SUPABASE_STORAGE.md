@@ -313,3 +313,21 @@ Le run GitHub Actions #204 (`52454923004`), déclenché après la fusion de la P
 - Le contrôle statique `test:step23-isolated-backups-static` vérifie l'inclusion et la réhydratation BYTEA.
 - À valider en CI sur base PostgreSQL jetable : sauvegarde plateforme, restauration d'un PDF synthétique, comparaison longueur/SHA-256 et absence d'altération des données client.
 - Aucun rapport réel, aucune base distante, aucun Render, aucune migration, aucun déploiement et aucune branche `main` n'ont été touchés.
+
+
+## Treizième tranche — cohérence manifeste PostgreSQL + Storage (2026-12-29)
+
+Branche : `feat/supabase-storage-test`.
+
+- `src/supabase_storage_backup.js` expose `verifyDatabaseInventory()` : compare exactement les clés du manifeste avec les lignes `stored_files` du fournisseur Supabase, contrôle le nombre, la taille et le SHA-256 ; refuse les objets orphelins dans le périmètre exporté, les références absentes, les doublons et les métadonnées incohérentes.
+- `scripts/export-supabase-storage.js --verify-database` effectue la comparaison après export. En cas d'écart, le dossier exporté est supprimé et la commande échoue.
+- `scripts/check-supabase-storage-backup-required.js` exige `BACKUP_INCLUDE_SUPABASE_STORAGE=1` dès que Supabase est configuré, même si le registre DB ne contient aucune ligne distante ; il refuse aussi une configuration partielle.
+- `scripts/windows/backup-complete.ps1` active la vérification DB/manifeste et applique la même priorité des variables que `dotenv` : variables du processus avant `.env`.
+- Tests unitaires ajoutés pour objet manquant, objet orphelin, clé hors préfixe, taille divergente et SHA-256 divergent ; assertions statiques sur le script Windows et le contrôle de configuration.
+- CI #240 déclenchée sur le commit `ae4dfa310ccc1bce1cf4cbc0a5d3332558205279` ; résultat final à confirmer. Le script Windows n'a pas été exécuté sur un poste Windows réel.
+
+### Limites conservées
+
+- Une comparaison manifeste/registre ne démontre pas que le dump SQL contenu dans la même archive correspond exactement au même instantané DB. Seule une restauration du dump exact suivie de la vérification des objets le démontre.
+- L'inventaire de chemins locaux et `UPLOAD_DIR` sur Render reste non effectué. `hr_documents.file_path` demeure non normalisé, sans flux d'upload/download confirmé.
+- Aucune base réelle, aucun bucket de production, aucun Render et aucune branche `main` ne sont concernés.
