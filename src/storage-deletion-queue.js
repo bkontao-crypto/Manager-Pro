@@ -17,8 +17,8 @@ async function processPendingStorageDeletes(db, storage = defaultStorage, { limi
       `SELECT id, file_id, storage_key, bucket_name
          FROM storage_deletion_outbox
         ORDER BY id
-        FOR UPDATE SKIP LOCKED
-        LIMIT $1`,
+        LIMIT $1
+        FOR UPDATE SKIP LOCKED`,
       [Math.max(1, Math.min(100, Number(limit) || 25))]
     );
     for (const row of rows) {
