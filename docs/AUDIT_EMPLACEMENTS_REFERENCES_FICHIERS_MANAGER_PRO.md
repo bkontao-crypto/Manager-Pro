@@ -168,3 +168,17 @@ Le script Windows signale l'absence de `UPLOAD_DIR`, crée un dossier vide dans 
 Cet audit est exhaustif au niveau des emplacements et flux visibles dans les sources/migrations consultés sur la branche de test. Il ne constitue pas encore un inventaire des données effectivement présentes dans une base ou sur un serveur. Les volumes, chemins historiques, références orphelines et paramètres Render ne peuvent être confirmés sans accès runtime/base en lecture seule, qui n'a pas été utilisé ici.
 
 Aucune donnée, migration, configuration Render, base réelle ou branche `main` n'a été modifiée.
+
+
+## Mise à jour — clôture partielle des rapports PDF plateforme (2026-12-29)
+
+Le constat historique de la section 4.2 est désormais partiellement traité sur la branche `feat/platform-usage-reports-backup` :
+
+- `usage_reports` est ajouté au périmètre de sauvegarde logique plateforme.
+- Les octets `usage_reports.pdf` sont transportés dans le paquet JSON gzip ; la restauration réhydrate explicitement les Buffer avant écriture BYTEA.
+- La liste d'autorisation de restauration plateforme inclut cette table. Le mécanisme reste additif/upsert et ne purge pas les rapports absents de l'archive.
+- Un contrôle statique couvre le branchement. La preuve de restauration BYTEA sur PostgreSQL jetable reste attendue avant clôture de cette tranche.
+
+Les documents RH `hr_documents.file_path` restent non normalisés : l'interface consultée affiche uniquement les métadonnées et ne propose pas d'envoi/téléchargement du fichier. Aucune conversion automatique de chemins historiques n'est donc engagée ; il faut préserver les valeurs existantes jusqu'à clarification de leur contrat et des usages externes.
+
+Cette mise à jour ne modifie pas les constats sur les anciens chemins `UPLOAD_DIR`, les fichiers réels Render, ni la nécessité d'un inventaire runtime autorisé.
