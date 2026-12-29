@@ -1,5 +1,5 @@
 # État actuel et suivi — Station Manager Pro
-> Suivi 2026-12-28 — branche isolée `feat/supabase-storage-test`. Supabase Storage réel vérifié sur le projet Free de test : GitHub Actions run `52197657419`, tentative 2, succès ; log explicite `upload/read/hash/delete/private-bucket OK`. Tests SQL/RLS et CI PostgreSQL 17 réussis. Audit sauvegarde/restauration : `pg_dump` sauvegarde les métadonnées SQL, mais pas les octets des objets Storage ; `scripts/windows/backup-complete.ps1` copie `UPLOAD_DIR` uniquement ; les restaurations SQL ne recréent pas les objets distants. Plan de validation isolée : `docs/PLAN_TESTS_BACKUP_RESTAURATION_SUPABASE_STORAGE.md`. Inventaire runtime du disque Render encore inaccessible depuis les outils GitHub/Supabase. Aucun changement de `main`, aucune migration sur la base principale, aucune bascule de stockage ni déploiement Render.
+> Suivi 2026-12-29 — branche isolée `feat/supabase-storage-test`. PR #110 fusionnée dans cette branche ; run post-fusion #232 réussi (PostgreSQL 17 jetable, bucket Supabase privé de test, restauration et contrôle SHA-256). Une tranche complémentaire renforce actuellement la sauvegarde Windows : comparaison stricte du manifeste Storage avec `stored_files`, export obligatoire si Supabase est configuré, cohérence des priorités `.env`/environnement. CI #240 en cours au moment de cette mise à jour. `main`, bases réelles, bucket de production et Render restent hors périmètre ; inventaire runtime des fichiers locaux non effectué.
 
 
 Mis à jour le 2026-11-24. Fusionne l'ancien état actuel et le suivi d'exécution. Référence technique : `docs/REFERENCE.md`.
@@ -239,3 +239,12 @@ repo-hygiene 7/7 ; sw-coherence 8/8 ; banner-static 15 contrôles OK ; migration
 - Écarts volontaires avec la maquette (données ou droits absents) : « Écart caisse » affiche « — » (calculé seulement à la clôture) ; index = ancien index + ventes carburant du même produit sur la pompe, car l'index final n'est relevé qu'à la clôture (pas affiché si deux compteurs d'une pompe vendent le même produit) ; « Clôturer le quart » seulement avec `shift.close` ; « Cuves / Stock » seulement avec accès aux cuves ; modification d'index depuis l'accueil, mode nuit, pastille de synchronisation et onglet Rapports non repris (règles métier et menu existants conservés).
 - Vérifié en simulation (Chromium 390 px, base PostgreSQL 16 locale jetable, 2 pompes, quart ouvert, 3 ventes carburant réelles par l'API) ; tests statiques réussis ; non testé sur téléphone réel.
 - Prochaine tâche : test sur téléphone réel (cache vidé), avec un compte pompiste et un quart ouvert.
+
+
+## Sauvegarde PostgreSQL + Supabase Storage — suivi du 2026-12-29
+
+- PR #110 fusionnée dans `feat/supabase-storage-test` ; restauration du PDF `usage_reports` validée sur PostgreSQL 17 jetable, empreinte SHA-256 identique avant/après, run post-fusion #232 réussi.
+- Le script Windows `backup-complete.ps1` exporte désormais les objets Storage lorsque `BACKUP_INCLUDE_SUPABASE_STORAGE=1`. Un contrôle complémentaire compare le manifeste exporté aux lignes `stored_files` (clés, nombre, tailles et SHA-256) et refuse les objets orphelins ou références manquantes dans le périmètre exporté.
+- Lorsque la configuration Supabase est présente, l'inclusion Storage est obligatoire même si le registre DB est vide, afin d'inventorier aussi les objets non référencés. Les variables d'environnement du processus ont priorité sur `.env`, comme avec `dotenv`.
+- Validation CI de cette dernière tranche : run #240 en cours à la date de rédaction ; ne pas la considérer validée avant le résultat final.
+- Limites : test Windows réel non exécuté ; sauvegarde/restauration d'un serveur Render réel non vérifiée ; fichiers historiques hors `stored_files` et `UPLOAD_DIR` non inventoriés ; `hr_documents.file_path` reste un chemin non normalisé, sans contrat de transfert établi.
