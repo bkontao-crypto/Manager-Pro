@@ -97,7 +97,7 @@ try {
         & node @storageArgs
         if ($LASTEXITCODE -ne 0) { throw ("Supabase Storage export failed (code " + $LASTEXITCODE + ").") }
     } else {
-        Write-Host 'Supabase Storage non inclus : BACKUP_INCLUDE_SUPABASE_STORAGE=1 est requis pour l’export.' -ForegroundColor Yellow
+        Write-Host 'Supabase Storage non inclus : BACKUP_INCLUDE_SUPABASE_STORAGE=1 est requis pour activer son export.' -ForegroundColor Yellow
     }
 
     Write-Host '4/6 Manifeste et empreintes SHA-256...' -ForegroundColor Cyan
