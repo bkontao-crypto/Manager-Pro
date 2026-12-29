@@ -63,13 +63,13 @@ Le test statique `test/step26-complete-backup-static.js` vérifie ces branchemen
 |---|---|
 | Dump PostgreSQL + export Storage + remappage des clés | Test d'intégration synthétique réussi |
 | Références `stored_files:` textuelles et JSON | Vérificateur étendu |
-| Sauvegarde logique client et BYTEA | Corrigée pour les références présentes dans le paquet ; objets Supabase distants refusés |
+| Sauvegarde logique client et BYTEA | PR #106 : inclut app_settings et objets Supabase vérifiés/embarqués jusqu'à 70 Mio ; CI en cours |
 | Archives mensuelles achats/dépenses | Branchement ajouté et CI réussie |
 | Sauvegarde Windows / détection des objets distants | Garde-fous ajoutés et CI réussie |
 | Documents RH historiques | Contrat et usages à clarifier |
 | Rapports `usage_reports.pdf` | Inclus dans dump global, hors archive logique plateforme |
-| Suppression définitive et objets Storage | Risque d'orphelins à corriger avant usage |
-| Réglages client dans sauvegarde logique | Couverture à compléter |
+| Suppression définitive et objets Storage | PR #106 : partage détecté, outbox transactionnelle et reprise ; validation CI en cours |
+| Réglages client dans sauvegarde logique | PR #106 : inclusion et restauration app_settings ajoutées ; validation CI en cours |
 | Inventaire réel Render / base réelle | Non exécuté ; autorisation runtime distincte nécessaire |
 
 ## Autorisations et limites
@@ -78,3 +78,19 @@ Le test statique `test/step26-complete-backup-static.js` vérifie ces branchemen
 - Aucun code métier, aucune base réelle, aucun bucket de production, aucune variable Render, aucun déploiement et aucune branche `main` modifiés.
 - La PR de travail reste distincte de `main`. Aucune fusion supplémentaire n'est faite par ce complément.
 - Ne pas déclarer la sauvegarde/restauration opérationnelle complète tant que les points « suppression définitive », « réglages client », « documents RH » et l'inventaire runtime autorisé ne sont pas traités ou explicitement exclus du périmètre.
+
+
+## Mise à jour — sécurisation client / Storage (2026-12-29)
+
+Le complément de développement est porté par la PR brouillon [#106](https://github.com/bkontao-crypto/Manager-Pro/pull/106), base `feat/supabase-storage-test`, branche `feat/client-storage-delete-safety`.
+
+- Les réglages client `app_settings` sont capturés dans le paquet logique et restaurés avec le client.
+- Les fichiers Supabase référencés sont lus et vérifiés avant l'archive ; les octets sont inclus sous forme base64 compacte (70 Mio maximum cumulés) puis réhydratés en BYTEA.
+- La suppression finale est effectuée dans une transaction sérialisable qui englobe la création de l'archive et la purge.
+- Les références restantes dans les autres lignes/clients sont recherchées dans les colonnes texte et JSON. Les objets partagés sont conservés.
+- Les objets distants exclusifs passent dans `storage_deletion_outbox`. Un échec laisse la ligne du registre et l'entrée de file ; une route Super Admin relance le traitement. Le DELETE Storage est idempotent si l'objet a déjà disparu.
+- Tests ajoutés : partage dans `app_settings` sur PostgreSQL jetable, échec puis reprise de la file, contrainte unique de migration et enrichissement du test d'intégration de suppression client.
+
+**État CI :** une première exécution a révélé une erreur dans le compteur de tentatives du mock (initialisation absente), corrigée. Une nouvelle exécution est en cours ; ne pas considérer la tranche validée avant son succès complet.
+
+**Important :** la migration 141 n'a été testée que dans PostgreSQL jetable. Elle n'a été appliquée à aucune base réelle. Aucun objet réel, Render, `main` ou déploiement n'a été touché.
