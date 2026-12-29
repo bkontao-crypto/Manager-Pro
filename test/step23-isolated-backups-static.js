@@ -28,7 +28,8 @@ checks.push(
   ['archive logique embarque les objets Supabase vérifiés par taille et SHA-256', src.includes('storage.download(row.storage_key)') && src.includes('storage.sha256(bytes)') && src.includes('BufferBase64') && src.includes('MAX_LOGICAL_STORAGE_BYTES') && src.includes('70 Mio')],
   ['sélection client évite de capturer une ligne portant le client_id d’un autre tenant', src.includes("ident('client_id')} IS NULL AND") && src.includes("ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$1)")],
   ['restauration client rétablit les réglages et réhydrate les Buffer BYTEA', src.includes('function reviveJsonBuffer') && src.includes("c === 'content' ? reviveJsonBuffer(row[c]) : row[c]") && !src.includes("const protectedTables = new Set(['clients','client_contracts','stations','users','roles','permissions','role_permissions','licenses','client_licenses','schema_migrations','migrations','app_migrations','app_settings'") ],
-  ['sauvegarde plateforme inclut les PDF historiques usage_reports', src.includes("'settings','usage_reports'") && src.includes("const allowed=new Set(['users','roles','permissions','role_permissions','app_settings','settings','usage_reports'])")],
+  ['sauvegarde plateforme sélectionne réellement tous les rapports PDF', src.includes("'settings','usage_reports'") && src.includes("name==='usage_reports') rows=(await client.query('SELECT * FROM public.usage_reports ORDER BY id')).rows")],
+  ['restauration plateforme autorise usage_reports', src.includes("const allowed=new Set(['users','roles','permissions','role_permissions','app_settings','settings','usage_reports'])")],
   ['restauration plateforme réhydrate les BYTEA PDF depuis le JSON Buffer', src.includes('reviveJsonBuffer(row[x])')]
 );
 let failures=0; for(const [label,ok] of checks){console.log(`${ok?'PASS':'FAIL'} ${label}`);if(!ok)failures++;}
