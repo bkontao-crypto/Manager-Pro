@@ -36,7 +36,7 @@ const pool = new Pool({ connectionString: raw });
     );
     await pool.query(
       'INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name,project_url) VALUES ($1,$2,$3,$4)',
-      [id, key, bucket]
+      [id, key, bucket, projectUrl]
     );
 
     const first = await processPendingStorageDeletes(pool, adapter);
