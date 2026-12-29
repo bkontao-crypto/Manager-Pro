@@ -12,7 +12,10 @@ check('refus si le compte contient un Super Admin', () => assert.ok(/is_global=t
 check('archive finale créée AVANT la transaction destructive', () => assert.ok(route.indexOf("createPackage('client', id)") < route.indexOf("c.query('BEGIN')")));
 check('transaction : BEGIN, drapeaux audités, ROLLBACK en cas d\'erreur, audit avant COMMIT', () => { assert.ok(route.includes("audited_client_delete")); assert.ok(route.includes("ROLLBACK")); assert.ok(route.indexOf('await audit(') < route.indexOf("COMMIT")); });
 check('factures de la plateforme conservées', () => assert.ok(/KEEP_ON_DELETE = new Set\(\['platform_invoices'\]\)/.test(src)));
-check('fichiers stockés du client supprimés dans la même transaction', () => assert.ok(/DELETE FROM public\.stored_files WHERE id = ANY\(\$1::uuid\[\]\)/.test(src)));
+check('les références partagées sont détectées avant suppression', () => assert.ok(src.includes('findSharedStoredFileIds(c, fileIds, data.tables') && src.includes('preserved_shared_files')));
+check('les objets Supabase exclusifs sont placés dans une file transactionnelle', () => assert.ok(src.includes('storage_deletion_outbox') && src.includes('storage_cleanup_queued')));
+check('les fichiers BYTEA exclusifs sont supprimés, les références partagées conservées', () => assert.ok(src.includes('localRows') && src.includes('sharedSet.has')));
+check('le nettoyage distant peut être repris par une route Super Admin', () => assert.ok(src.includes('/admin/maintenance/storage-deletions/retry') && src.includes('processPendingStorageDeletes')));
 check('migration 128 : suppression seule autorisée sur les journaux en ajout seul', () => { for (const f of ['audit_append_only', 'user_activity_append_only', 'qr_events_append_only']) assert.ok(mig.includes(f)); assert.ok((mig.match(/TG_OP = 'DELETE' AND current_setting\('station_manager\.audited_client_delete', true\) = 'on'/g) || []).length === 3); assert.ok(!/UPDATE' AND/.test(mig)); });
 check('migration 128 : type client-delete accepté par backup_logs', () => assert.ok(mig.includes("'client-delete'")));
 check('désactivée par défaut dans .env.example', () => assert.ok(/^CLIENT_DELETE_ENABLED=0$/m.test(rd('.env.example'))));
