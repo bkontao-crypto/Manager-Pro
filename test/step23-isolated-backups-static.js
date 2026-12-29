@@ -16,7 +16,7 @@ const checks = [
   ['refus de restauration d’une archive d’un autre client', src.includes('Cette sauvegarde n’appartient pas au client sélectionné')],
   ['réinitialisation client avec sauvegarde préalable', src.includes("createPackage('client',id)") && src.includes('isolated-reset')],
   ['archive distincte pour la plateforme', src.includes("createPackage('platform')") && src.includes('platform-backups')],
-  ['restauration plateforme sans données client', src.includes('sans données clients') && src.includes("const allowed=new Set(['users','roles','permissions','role_permissions','app_settings','settings'])")],
+  ['restauration plateforme limitée aux tables globales et rapports, sans données métier client', src.includes('sans données clients') && src.includes("const allowed=new Set(['users','roles','permissions','role_permissions','app_settings','settings','usage_reports'])") && src.includes("if(n==='users'&&!row.is_global)continue") && src.includes("if((n==='app_settings'||n==='settings')&&((t.cols.includes('client_id')&&row.client_id!=null)||(t.cols.includes('station_id')&&row.station_id!=null)))continue")],
   ['routage ajouté au serveur', server.includes("require('./tenant-backups')")],
   ['interface maintenance client', clientUI.includes('createClientBackup') && clientUI.includes('restoreClientBackup') && clientUI.includes('resetClientData')],
   ['interface sauvegarde Super Admin dans Paramètres', platformUI.includes('createPlatformBackup') && platformUI.includes('restorePlatformBackup')],
