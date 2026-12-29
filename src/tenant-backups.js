@@ -131,8 +131,8 @@ async function includeReferencedStoredFiles(client, data) {
     if (!Buffer.isBuffer(bytes) || !bytes.length || bytes.length !== Number(row.file_size)) {
       throw new HttpError(409, 'Sauvegarde refusée : taille du fichier Storage incohérente (' + row.id + ').');
     }
-    if (row.sha256 && storage.sha256(bytes) !== row.sha256) {
-      throw new HttpError(409, 'Sauvegarde refusée : empreinte SHA-256 incorrecte (' + row.id + ').');
+    if (!/^[0-9a-f]{64}$/.test(String(row.sha256 || '')) || storage.sha256(bytes) !== row.sha256) {
+      throw new HttpError(409, 'Sauvegarde refusée : empreinte SHA-256 absente ou incorrecte (' + row.id + ').');
     }
     totalBytes += bytes.length;
     if (totalBytes > MAX_LOGICAL_STORAGE_BYTES) {
