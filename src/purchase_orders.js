@@ -160,10 +160,7 @@ r.post('/purchase-orders', need('purchase.manage'), body(z.object({
     await c.query('UPDATE purchases SET order_no = $2 WHERE id = $1', [p.id, orderNo]);
     await audit(c, req, 'achats', `Bon de commande ${orderNo} (${status === 'commande' ? 'validé' : 'brouillon'})`, 'purchases', p.id, null, { total, fournisseur: sup.name });
     return loadDetail(c, req.sid, p.id);
-  }); } catch (error) {
-    if (storageRef) await files.remove(storageRef).catch(() => {});
-    throw error;
-  }
+  });
   res.status(201).json(out);
 }));
 
