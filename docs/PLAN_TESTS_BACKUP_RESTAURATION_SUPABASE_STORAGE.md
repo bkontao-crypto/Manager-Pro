@@ -122,3 +122,14 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 3. Tester les reprises après transfert partiel et les orphelins sur le bucket de test réel.
 4. Préparer une procédure d'archive complète et de restauration de bout en bout, avec preuves.
 5. Aucun accès Render, aucune migration réelle, aucune activation du backend ou fusion vers `main` sans autorisation distincte.
+
+
+## Septième tranche — test HTTP réel export → restauration (2026-12-29)
+
+- Test réel exécuté via GitHub Actions : deux objets synthétiques du bucket de test sont exportés, restaurés sous un second préfixe CI unique, puis relus et comparés par octets et SHA-256.
+- La seconde restauration confirme l'idempotence : 0 nouvel objet restauré, 2 objets identiques ignorés.
+- Nettoyage des deux préfixes temporaires confirmé.
+- CI push run `52428392176` et PR run `52428396296` : **success**, commit testé `d32a6648e8784977041c03003db0ff0f851f6ef5`.
+- Log : `Supabase Storage backup integration : export/restore/hash/resume/cleanup OK`.
+- PR #102 fusionnée dans cette branche de test uniquement, merge commit `2081aef9928ec0f0a7082c8bfcc2e38386fc6aa9`.
+- Limite restante : le cycle combiné dump PostgreSQL + objets Storage et la vérification exhaustive des références métier ne sont pas encore validés. Aucune restauration de production n'a été tentée.
