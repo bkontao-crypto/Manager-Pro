@@ -88,8 +88,8 @@ Le complément de développement est porté par la PR brouillon [#106](https://g
 - Les fichiers Supabase référencés sont lus et vérifiés avant l'archive ; les octets sont inclus sous forme base64 compacte (70 Mio maximum cumulés) puis réhydratés en BYTEA.
 - La suppression finale est effectuée dans une transaction sérialisable qui englobe la création de l'archive et la purge.
 - Les références restantes dans les autres lignes/clients sont recherchées dans les colonnes texte et JSON. Les objets partagés sont conservés.
-- Les objets distants exclusifs passent dans `storage_deletion_outbox`. Un échec laisse la ligne du registre et l'entrée de file ; une route Super Admin relance le traitement. Le DELETE Storage est idempotent si l'objet a déjà disparu.
-- Tests ajoutés : partage dans `app_settings` sur PostgreSQL jetable, échec puis reprise de la file, contrainte unique de migration et enrichissement du test d'intégration de suppression client.
+- Les objets distants exclusifs passent dans `storage_deletion_outbox`, avec le bucket et l'URL du projet épinglés. Un échec laisse la ligne du registre et l'entrée de file ; une route Super Admin relance le traitement. Le DELETE Storage est idempotent si l'objet a déjà disparu.
+- Tests ajoutés : fichier exclusivement référencé par `app_settings` et fichier partagé sur PostgreSQL jetable, échec puis reprise de la file sur PostgreSQL réel jetable, DELETE HTTP 404 idempotent, contrainte unique de migration et enrichissement du test d'intégration de suppression client.
 
 **État CI :** une première exécution a révélé une erreur dans le compteur de tentatives du mock (initialisation absente), corrigée. Une nouvelle exécution est en cours ; ne pas considérer la tranche validée avant son succès complet.
 
