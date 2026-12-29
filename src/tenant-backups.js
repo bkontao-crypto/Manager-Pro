@@ -50,6 +50,7 @@ async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
       else if(name==='roles') rows=(await client.query('SELECT r.* FROM public.roles r JOIN public.users u ON u.role_id=r.id WHERE u.is_global=true')).rows;
       else if(name==='permissions') rows=(await client.query('SELECT * FROM public.permissions')).rows;
       else if(name==='role_permissions') rows=(await client.query('SELECT rp.* FROM public.role_permissions rp JOIN public.roles r ON r.id=rp.role_id JOIN public.users u ON u.role_id=r.id WHERE u.is_global=true')).rows;
+      else if(name==='usage_reports') rows=(await client.query('SELECT * FROM public.usage_reports ORDER BY id')).rows;
       add(name,rows);
     }
   } else {
