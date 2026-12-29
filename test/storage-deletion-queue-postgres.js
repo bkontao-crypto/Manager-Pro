@@ -12,7 +12,9 @@ if (!['localhost','127.0.0.1','::1'].includes(url.hostname.replace(/^\[|\]$/g,''
   throw new Error('Refus de sécurité : ce test exige une base locale nommée test/ci.');
 }
 const bucket = 'manager-pro-storage-test';
+const projectUrl = 'https://test-project.supabase.co';
 process.env.SUPABASE_STORAGE_BUCKET = bucket;
+process.env.SUPABASE_URL = projectUrl;
 const pool = new Pool({ connectionString: raw });
 (async () => {
   const id = crypto.randomUUID();
@@ -33,7 +35,7 @@ const pool = new Pool({ connectionString: raw });
       [id, key, 'a'.repeat(64)]
     );
     await pool.query(
-      'INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name) VALUES ($1,$2,$3)',
+      'INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name,project_url) VALUES ($1,$2,$3,$4)',
       [id, key, bucket]
     );
 
