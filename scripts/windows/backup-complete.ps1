@@ -84,7 +84,7 @@ try {
         Write-Host '3/6 Export des objets Supabase Storage...' -ForegroundColor Cyan
         $storageDestination = Join-Path $stage 'supabase-storage'
         $storagePrefix = Read-EnvValue 'SUPABASE_STORAGE_BACKUP_PREFIX' ''
-        $storageArgs = @('scripts/export-supabase-storage.js', '--destination', $storageDestination)
+        $storageArgs = @('scripts/export-supabase-storage.js', '--destination', $storageDestination, '--verify-database')
         if ($storagePrefix) {
             $storageArgs += @('--prefix', $storagePrefix)
         } else {
