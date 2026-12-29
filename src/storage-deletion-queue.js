@@ -27,11 +27,20 @@ async function processPendingStorageDeletes(db, storage = defaultStorage, { limi
         if (String(row.bucket_name) !== String(process.env.SUPABASE_STORAGE_BUCKET || '')) {
           throw new Error('Le bucket configuré ne correspond pas au bucket enregistré dans la file.');
         }
-        await storage.remove(row.storage_key);
-        await client.query(
-          "DELETE FROM stored_files WHERE id=$1 AND storage_provider='supabase' AND storage_key=$2",
-          [row.file_id, row.storage_key]
+        const current = await client.query(
+          "SELECT storage_key, storage_provider FROM stored_files WHERE id=$1 FOR UPDATE",
+          [row.file_id]
         );
+        if (current.rows[0] && (current.rows[0].storage_provider !== 'supabase' || current.rows[0].storage_key !== row.storage_key)) {
+          throw new Error('La clé du fichier a changé depuis sa mise en file ; suppression distante bloquée.');
+        }
+        await storage.remove(row.storage_key);
+        if (current.rows[0]) {
+          await client.query(
+            "DELETE FROM stored_files WHERE id=$1 AND storage_provider='supabase' AND storage_key=$2",
+            [row.file_id, row.storage_key]
+          );
+        }
         await client.query('DELETE FROM storage_deletion_outbox WHERE id=$1', [row.id]);
         result.deleted++;
       } catch (error) {
