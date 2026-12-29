@@ -120,16 +120,19 @@ async function includeReferencedStoredFiles(client, data) {
     }
     totalBytes += bytes.length;
     if (totalBytes > MAX_LOGICAL_STORAGE_BYTES) {
-      throw new HttpError(413, 'Sauvegarde logique refusée : les fichiers dépassent la limite de 80 Mio. Utilisez la sauvegarde complète PostgreSQL + Storage.');
+      throw new HttpError(413, 'Sauvegarde logique refusée : les fichiers dépassent la limite de 70 Mio. Utilisez la sauvegarde complète PostgreSQL + Storage.');
     }
     // L'archive logique transporte les octets vérifiés et restaure ce fichier en BYTEA.
-    row.content = bytes;
+    row.content = { type: 'BufferBase64', data: bytes.toString('base64') };
     row.storage_provider = 'postgres';
   }
   const columns = Object.keys(result.rows[0] || {});
   data.tables.stored_files = { columns, pk: ['id'], rows: result.rows };
 }
 function reviveJsonBuffer(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value) && value.type === 'BufferBase64' && typeof value.data === 'string') {
+    return Buffer.from(value.data, 'base64');
+  }
   if (value && typeof value === 'object' && !Array.isArray(value) &&
       value.type === 'Buffer' && Array.isArray(value.data) &&
       value.data.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
@@ -177,7 +180,7 @@ function parsePackageBuffer(buf, expectedScope='client') {
   return pkg;
 }
 const { planOrder } = require('./fk_order');
-const MAX_LOGICAL_STORAGE_BYTES = 80 * 1024 * 1024;
+const MAX_LOGICAL_STORAGE_BYTES = 70 * 1024 * 1024;
 const pkWhere = (t, startAt = 1) => t.pk.map((k, i) => `${ident(k)}=$${i + startAt}`).join(' AND ');
 async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
   if (pkg.scope !== 'client' || Number(pkg.client?.id)!==Number(targetId)) throw new HttpError(400, 'Cette sauvegarde n’appartient pas au client sélectionné.');
