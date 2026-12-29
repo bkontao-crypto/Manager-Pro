@@ -48,7 +48,7 @@ async function seed(c) {
   await q(`INSERT INTO qr_events(station_id,user_id,event,result) VALUES ($1,$2,'scan_ok','ok')`, [c.station, c.owner]);
   await q(`INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)`, [`client_default_banner_${c.id}`, JSON.stringify({ image: `stored_files:${files[0]}.png` })]);
   c.files = files;
-  if (n === 'A') {
+  if (String(c.name).startsWith('Suppr A ')) {
     c.settingsOnlyFile = crypto.randomUUID();
     await q(`INSERT INTO stored_files(id,storage_key,mime_type,file_size,content) VALUES ($1,$2,'image/png',4,decode('89504e47','hex'))`, [c.settingsOnlyFile, `test/settings-only-${c.settingsOnlyFile}.png`]);
     await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_only_logo_${c.id}`, JSON.stringify({ image: `stored_files:${c.settingsOnlyFile}.png` })]);
