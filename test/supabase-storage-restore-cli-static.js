@@ -1,0 +1,11 @@
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const script = fs.readFileSync(path.join(__dirname, '../scripts/restore-supabase-storage.js'), 'utf8');
+assert.match(script, /--source/);
+assert.match(script, /--target-prefix/);
+assert.match(script, /restoreObjects/);
+assert.match(script, /Restauration Storage vérifiée/);
+assert.match(script, /Restauration Supabase Storage échouée/);
+console.log('Restauration Storage : commande explicite et sortie contrôlée présentes');

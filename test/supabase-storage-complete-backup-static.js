@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const script = fs.readFileSync(path.join(__dirname, '../scripts/windows/backup-complete.ps1'), 'utf8');
+assert.match(script, /BACKUP_INCLUDE_SUPABASE_STORAGE/);
+assert.match(script, /FILE_STORAGE_BACKEND/);
+assert.match(script, /scripts\/export-supabase-storage\.js/);
+assert.match(script, /SUPABASE_STORAGE_BACKUP_PREFIX/);
+assert.match(script, /--all/);
+assert.match(script, /L'export Supabase Storage a échoué/);
+assert.match(script, /Get-FileHash[^\n]*SHA256/);
+console.log('Sauvegarde complète : intégration Storage et vérification SHA-256 présentes');

@@ -1,4 +1,4 @@
-﻿# Station Manager Pro — sauvegarde complète : dump PostgreSQL + fichiers téléversés
+﻿# Station Manager Pro — sauvegarde complète : dump PostgreSQL + fichiers locaux + Supabase Storage
 # Crée une archive .zip vérifiée (manifeste SHA-256) sur un disque externe ou un dossier hors du projet.
 # Usage : powershell -ExecutionPolicy Bypass -File .\scripts\windows\backup-complete.ps1 -DestinationRoot E:\StationManagerBackups
 # Remarque : Compress-Archive (Windows PowerShell 5.1) est limité à environ 2 Go par archive.
@@ -77,7 +77,29 @@ try {
         New-Item -ItemType Directory -Path (Join-Path $stage 'uploads') -Force | Out-Null
     }
 
-    Write-Host '3/5 Manifeste et empreintes SHA-256...' -ForegroundColor Cyan
+    # Si le backend actif utilise Supabase, refuser une archive qui omettrait silencieusement les objets distants.
+    $storageBackend = (Read-EnvValue 'FILE_STORAGE_BACKEND' '').ToLowerInvariant()
+    $includeStorage = Read-EnvValue 'BACKUP_INCLUDE_SUPABASE_STORAGE' '0'
+    if ($storageBackend -eq 'supabase' -and $includeStorage -ne '1') {
+        throw 'FILE_STORAGE_BACKEND=supabase : définissez BACKUP_INCLUDE_SUPABASE_STORAGE=1 pour inclure les objets distants.'
+    }
+    if ($includeStorage -eq '1') {
+        Write-Host '3/6 Export des objets Supabase Storage...' -ForegroundColor Cyan
+        $storageDestination = Join-Path $stage 'supabase-storage'
+        $storagePrefix = Read-EnvValue 'SUPABASE_STORAGE_BACKUP_PREFIX' ''
+        $storageArgs = @('scripts/export-supabase-storage.js', '--destination', $storageDestination)
+        if ($storagePrefix) {
+            $storageArgs += @('--prefix', $storagePrefix)
+        } else {
+            $storageArgs += '--all'
+        }
+        & node @storageArgs
+        if ($LASTEXITCODE -ne 0) { throw "L'export Supabase Storage a échoué (code $LASTEXITCODE)." }
+    } else {
+        Write-Host 'Supabase Storage non inclus : BACKUP_INCLUDE_SUPABASE_STORAGE=1 est requis pour l’export.' -ForegroundColor Yellow
+    }
+
+    Write-Host '4/6 Manifeste et empreintes SHA-256...' -ForegroundColor Cyan
     $entries = @(Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
         [pscustomobject]@{
             path   = $_.FullName.Substring($stage.Length).TrimStart('\')
@@ -88,17 +110,17 @@ try {
     $manifest = [ordered]@{
         created_at    = (Get-Date).ToString('s')
         machine       = $env:COMPUTERNAME
-        note          = 'Archive de données (base + fichiers téléversés), sans .env ni code secret.'
+        note          = 'Archive de données (base + fichiers locaux + objets Supabase Storage), sans .env ni code secret.'
         database_dump = $dump.Name
         file_count    = $entries.Count
         files         = $entries
     }
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $stage 'MANIFEST.json') -Encoding UTF8
 
-    Write-Host '4/5 Création de l''archive...' -ForegroundColor Cyan
+    Write-Host '5/6 Création de l''archive...' -ForegroundColor Cyan
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $archive -CompressionLevel Optimal
 
-    Write-Host '5/5 Vérification de l''archive (extraction temporaire)...' -ForegroundColor Cyan
+    Write-Host '6/6 Vérification de l''archive (extraction temporaire)...' -ForegroundColor Cyan
     Expand-Archive -LiteralPath $archive -DestinationPath $verify -Force
     $check = Get-Content -LiteralPath (Join-Path $verify 'MANIFEST.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($f in @($check.files)) {

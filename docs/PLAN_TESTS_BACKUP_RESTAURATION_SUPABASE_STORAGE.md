@@ -85,3 +85,40 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 4. Construire la restauration vers une base et un bucket de test distincts ; contrôler toutes les références et empreintes.
 5. Tester la reprise idempotente, les transferts partiels et la réconciliation des orphelins.
 6. L'inventaire réel Render reste une opération distincte : aucun accès runtime ni commande de diagnostic sur Render n'est autorisé par cette tâche.
+
+
+## Cinquième tranche — export Storage local avec manifeste (2026-12-29)
+
+- Branche de travail : `feat/supabase-storage-backup-export`, basée sur `feat/supabase-storage-test` après fusion de la PR #101.
+- `src/supabase_storage_backup.js` exporte les objets d'un préfixe vers un dossier local neuf, sans écraser une sauvegarde existante.
+- Chaque fichier exporté est contrôlé par rapport à la taille annoncée ; le manifeste `MANIFEST.storage.json` contient la clé relative, la taille, l'empreinte SHA-256 et la date de mise à jour.
+- Limites de sécurité : 100 000 objets maximum et 10 Gio maximum par export ; chemins absolus, traversées (`..`), doublons, objets hors préfixe et tailles incohérentes rejetés.
+- Les fichiers sont créés avec des permissions restrictives sur les systèmes compatibles ; aucun secret, jeton ou clé Service Role n'est écrit dans le manifeste.
+- Commande explicite : `npm run storage:export -- --prefix <préfixe> --destination <nouveau-dossier>` ; l'option `--all` permet l'export global uniquement lorsqu'elle est explicitement choisie.
+- Le script Windows `backup-complete.ps1` peut intégrer les objets Storage à l'archive complète avec `BACKUP_INCLUDE_SUPABASE_STORAGE=1` ; un préfixe facultatif peut être fourni via `SUPABASE_STORAGE_BACKUP_PREFIX`.
+- Si `FILE_STORAGE_BACKEND=supabase` mais que l'option d'inclusion n'est pas activée, le script Windows arrête la sauvegarde au lieu de produire silencieusement une archive incomplète.
+- Tests unitaires ajoutés pour export nominal, empreintes, collision de destination, traversée de chemin, doublons, tailles et plafond total.
+- La commande n'a pas été exécutée contre le bucket réel ; la CI doit valider le code avant toute utilisation.
+
+- Test statique ajouté pour vérifier le branchement du script Windows et la vérification SHA-256 de l'archive.
+
+
+## Sixième tranche — restauration contrôlée par manifeste (2026-12-29)
+
+- Ajout de `src/supabase_storage_restore.js` et de la commande `npm run storage:restore -- --source <dossier> --target-prefix <préfixe>`.
+- Avant transfert, le programme vérifie le format du manifeste, l'ensemble exact des fichiers, l'absence de liens symboliques, les chemins, les tailles et les SHA-256.
+- La destination doit être un préfixe explicite distinct et non imbriqué avec le préfixe source.
+- Aucun écrasement : un objet déjà présent est ignoré uniquement si son contenu et son SHA-256 correspondent ; tout conflit ou objet supplémentaire bloque la restauration.
+- Après chaque transfert, relecture et vérification SHA-256 ; contrôle final du nombre d'objets et des tailles.
+- Reprise partielle idempotente implémentée : une seconde exécution reconnaît les objets déjà restaurés et les saute s'ils sont identiques.
+- Les types MIME sont conservés dans le manifeste et réutilisés lors de la restauration.
+- Tests unitaires hors ligne de restauration et de reprise ajoutés ; CI push run `52428122582` et CI PR run `52428126444` : **success** sur le commit code `83c764f07842b2065929d054cf220f0e5000fac0`.
+- Important : ces tests de restauration utilisent des adaptateurs simulés. Aucun objet n'a encore été restauré dans le bucket Supabase de test ; l'intégration réelle export → restauration sous préfixes synthétiques isolés reste à faire.
+
+### Étapes restantes
+
+1. Ajouter un test HTTP réel export → restauration dans le bucket de test, sous préfixes CI uniques ; vérifier les SHA-256 et nettoyer uniquement ces préfixes synthétiques.
+2. Restaurer le dump PostgreSQL associé dans une base jetable et contrôler les références `stored_files` / pièces jointes.
+3. Tester les reprises après transfert partiel et les orphelins sur le bucket de test réel.
+4. Préparer une procédure d'archive complète et de restauration de bout en bout, avec preuves.
+5. Aucun accès Render, aucune migration réelle, aucune activation du backend ou fusion vers `main` sans autorisation distincte.

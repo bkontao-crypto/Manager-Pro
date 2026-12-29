@@ -158,3 +158,23 @@ L'audit a confirmé que le dump PostgreSQL ne contient pas les octets des objets
 - La sauvegarde complète doit inclure dump PostgreSQL + `UPLOAD_DIR` + objets Storage, manifeste et SHA-256 ; la restauration doit être testée vers une destination distincte.
 - Aucun transfert d'objets, aucune restauration et aucune suppression de source ne sont autorisés hors environnement synthétique de test.
 - CI de cette tranche en cours ; ne pas la déclarer validée avant le résultat.
+
+
+## Cinquième tranche — export local des objets Storage (2026-12-29)
+
+- PR #101 fusionnée dans la branche de test `feat/supabase-storage-test` ; commit de fusion `1579e3a541ddbee3016970e185945a403f46de90`, CI push réussie (run `52427203117`).
+- Branche de travail actuelle : `feat/supabase-storage-backup-export`.
+- Ajout d'un export local par préfixe, avec manifeste SHA-256, contrôle de taille, refus des chemins dangereux, doublons et destination préexistante.
+- Une commande npm dédiée et des tests unitaires sont ajoutés ; validation CI en attente.
+- Étape non terminée : intégrer cet export au script d'archive complète Windows et vérifier l'extraction/recalcul des empreintes.
+- Aucune connexion au bucket de production, aucune restauration, aucune migration réelle, aucun changement Render et aucune modification de `main`.
+
+
+## Sixième tranche — restauration locale contrôlée (2026-12-29)
+
+- Ajout de la restauration depuis manifeste avec validation locale SHA-256, taille, chemins, types MIME et inventaire exact.
+- Destination explicite par préfixe, distinct de la source ; aucun écrasement d'un objet différent.
+- Reprise idempotente des transferts partiels : les objets déjà présents ne sont ignorés que si leur empreinte est identique.
+- CI push `52428122582` et PR `52428126444` : **success** sur le commit `83c764f07842b2065929d054cf220f0e5000fac0`.
+- La restauration réelle dans le bucket de test reste à valider avec des objets synthétiques ; aucune restauration de production n'a été tentée.
+- PR #102 reste en brouillon vers `feat/supabase-storage-test`. Aucun merge vers `main`, aucune migration réelle, aucun déploiement et aucune activation du stockage.

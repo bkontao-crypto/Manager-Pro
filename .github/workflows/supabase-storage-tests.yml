@@ -7,6 +7,16 @@ on:
     paths:
       - 'src/purchase_orders.js'
       - 'src/supabase_storage.js'
+      - 'src/supabase_storage_backup.js'
+      - 'src/supabase_storage_restore.js'
+      - 'test/supabase-storage-backup-unit.js'
+      - 'test/supabase-storage-complete-backup-static.js'
+      - 'test/supabase-storage-restore-unit.js'
+      - 'test/supabase-storage-restore-cli-static.js'
+      - 'test/supabase-storage-backup-integration.js'
+      - 'scripts/export-supabase-storage.js'
+      - 'scripts/restore-supabase-storage.js'
+      - 'scripts/windows/backup-complete.ps1'
       - 'src/manager_extras.js'
       - 'migrations/139_storage_attachments.sql'
       - 'test/supabase-storage-adapter-unit.js'
@@ -22,10 +32,12 @@ on:
       - feat/supabase-storage-attachments
       - feat/supabase-storage-messaging
       - feat/supabase-storage-backup
+      - feat/supabase-storage-backup-export
     paths:
       - 'src/files.js'
       - 'src/messaging.js'
       - 'src/supabase_storage.js'
+      - 'src/supabase_storage_backup.js'
       - 'src/purchase_orders.js'
       - 'src/manager_extras.js'
       - 'migrations/137_supabase_storage.sql'
@@ -33,6 +45,10 @@ on:
       - 'migrations/139_storage_attachments.sql'
       - 'migrations/140_messaging_storage.sql'
       - 'test/supabase-storage-*.js'
+      - 'test/supabase-storage-backup-unit.js'
+      - 'test/supabase-storage-complete-backup-static.js'
+      - 'scripts/export-supabase-storage.js'
+      - 'scripts/windows/backup-complete.ps1'
       - 'test/supabase-storage-*.sql'
       - 'test/messaging-attachment-security-static.js'
       - 'test/b1-messaging-attachments-direct-static.js'
@@ -72,9 +88,9 @@ jobs:
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
       - name: Vérifier la syntaxe JavaScript des modules modifiés
-        run: node --check src/files.js && node --check src/messaging.js && node --check src/supabase_storage.js
+        run: node --check src/files.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check src/supabase_storage_restore.js && node --check scripts/export-supabase-storage.js && node --check scripts/restore-supabase-storage.js && node --check test/supabase-storage-backup-integration.js
       - name: Exécuter les tests hors ligne Supabase
-        run: npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
+        run: npm run test:supabase-storage-backup && npm run test:supabase-storage-complete-backup && npm run test:supabase-storage-restore && npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
       - name: Préparer le schéma historique minimal isolé
         env:
           PGPASSWORD: managerpro_test_only
@@ -110,5 +126,5 @@ jobs:
           if [ -z "$SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY" ]; then
             echo "::notice::Test HTTP Storage ignoré : le secret SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY n'est pas configuré."
           else
-            npm run test:supabase-storage-integration
+            npm run test:supabase-storage-integration && npm run test:supabase-storage-backup-integration
           fi
