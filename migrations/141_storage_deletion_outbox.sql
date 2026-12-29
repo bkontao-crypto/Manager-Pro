@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS storage_deletion_outbox (
   file_id UUID NOT NULL,
   storage_key TEXT NOT NULL,
   bucket_name TEXT NOT NULL,
+  project_url TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   last_error TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
