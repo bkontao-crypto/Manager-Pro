@@ -24,9 +24,9 @@ const checks = [
   ['migration conserve et étend les types d’opération', migration.includes('client-backup') && migration.includes('platform-restore')]
 ];
 checks.push(
-  ['archive logique inclut les lignes stored_files effectivement référencées', src.includes('includeReferencedStoredFiles') && src.includes("SELECT * FROM public.stored_files WHERE id = ANY($1::uuid[])")],
-  ['archive logique refuse les objets Supabase distants non embarqués', src.includes("row.storage_provider === 'supabase'") && src.includes('archive complète PostgreSQL + Supabase Storage')],
-  ['restauration réhydrate les Buffer BYTEA sérialisés en JSON', src.includes('function reviveJsonBuffer') && src.includes("c === 'content' ? reviveJsonBuffer(row[c]) : row[c]")]
+  ['archive client inclut les réglages app_settings propres au client', src.includes("key LIKE 'client\\\\_%\\\\_' || $1::text") && src.includes("add('app_settings', settings)")],
+  ['archive logique embarque les objets Supabase vérifiés par taille et SHA-256', src.includes('storage.download(row.storage_key)') && src.includes('storage.sha256(bytes)') && src.includes('MAX_LOGICAL_STORAGE_BYTES')],
+  ['restauration client rétablit les réglages et réhydrate les Buffer BYTEA', src.includes('function reviveJsonBuffer') && src.includes("c === 'content' ? reviveJsonBuffer(row[c]) : row[c]") && !src.includes("'app_settings','settings']);") ]
 );
 let failures=0; for(const [label,ok] of checks){console.log(`${ok?'PASS':'FAIL'} ${label}`);if(!ok)failures++;}
 console.log(`${checks.length-failures}/${checks.length} contrôles statiques réussis`); if(failures)process.exit(1);
