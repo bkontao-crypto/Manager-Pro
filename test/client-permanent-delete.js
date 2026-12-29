@@ -49,16 +49,12 @@ async function seed(c) {
   await q(`INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)`, [`client_default_banner_${c.id}`, JSON.stringify({ image: `stored_files:${files[0]}.png` })]);
   c.files = files;
   if (n === 'A') {
+    c.settingsOnlyFile = crypto.randomUUID();
+    await q(`INSERT INTO stored_files(id,storage_key,mime_type,file_size,content) VALUES ($1,$2,'image/png',4,decode('89504e47','hex'))`, [c.settingsOnlyFile, `test/settings-only-${c.settingsOnlyFile}.png`]);
+    await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_only_logo_${c.id}`, JSON.stringify({ image: `stored_files:${c.settingsOnlyFile}.png` })]);
     c.sharedFile = crypto.randomUUID();
     await q(`INSERT INTO stored_files(id,storage_key,mime_type,file_size,content) VALUES ($1,$2,'image/png',4,decode('89504e47','hex'))`, [c.sharedFile, `test/shared-${c.sharedFile}.png`]);
     await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${c.id}`, JSON.stringify({ image: `stored_files:${c.sharedFile}.png` })]);
-  }
-  if (n === 'A') {
-    c.sharedFile = crypto.randomUUID();
-    await q(`INSERT INTO stored_files(id,storage_key,mime_type,file_size,content) VALUES ($1,$2,'image/png',4,'\\\\x89504e47')`, [c.sharedFile, `test/shared-${c.sharedFile}.png`]);
-    await q('UPDATE app_settings SET value=$1::jsonb WHERE key=$2', [JSON.stringify({ image: `stored_files:${c.sharedFile}.png` }), `client_shared_banner_${c.id}`]).catch(async () => {
-      await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${c.id}`, JSON.stringify({ image: `stored_files:${c.sharedFile}.png` })]);
-    });
   }
 }
 /** Empreinte du périmètre d'un client : nombre de lignes par table portant client_id / station_id. */
@@ -82,7 +78,6 @@ const total = f => Object.values(f).reduce((a, b) => a + b, 0);
   let r = await call('POST', '/auth/login', { login, password }); ok(r.s === 200, 'connexion Super Admin'); token = r.j.token;
   const A = await makeClient('A'), B = await makeClient('B');
   await seed(A); await seed(B);
-  await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${B.id}`, JSON.stringify({ image: `stored_files:${A.sharedFile}.png` })]);
   await q('INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb)', [`client_shared_banner_${B.id}`, JSON.stringify({ image: `stored_files:${A.sharedFile}.png` })]);
   const fa = await footprint(A), fb = await footprint(B);
   ok(total(fa) > 15 && fa.audit_logs > 0 && fa.user_activity_log > 0 && fa.qr_events > 0, `client A peuplé (${total(fa)} lignes liées dont ${fa.audit_logs} journaux d'audit)`);
@@ -116,7 +111,7 @@ const total = f => Object.values(f).reduce((a, b) => a + b, 0);
   ok(r.s === 200 && r.j.ok, 'suppression acceptée (HTTP ' + r.s + ')' + (r.s !== 200 ? ' : ' + JSON.stringify(r.j) : ''));
   if (r.s === 200) {
     ok(r.j.deleted_rows >= total(fa) - (fa.client_contracts || 0) - (fa.license_history || 0), `${r.j.deleted_rows} lignes supprimées dans ${r.j.deleted_tables} tables`);
-    ok(r.j.deleted_files === 3, `fichiers stockés supprimés : ${r.j.deleted_files} (${r.j.freed_file_bytes} octets)`);
+    ok(r.j.deleted_files === 4, `fichiers stockés exclusifs supprimés : ${r.j.deleted_files} (${r.j.freed_file_bytes} octets)`);
     const dl = await fetch(`${BASE}/admin/deleted-clients/${A.id}/archives/${encodeURIComponent(r.j.archive)}`, { headers: { Authorization: 'Bearer ' + token } });
     const archiveBytes = Buffer.from(await dl.arrayBuffer());
     ok(dl.status === 200 && archiveBytes.length > 100, 'archive finale téléchargeable après suppression');
@@ -124,13 +119,15 @@ const total = f => Object.values(f).reduce((a, b) => a + b, 0);
       const pkg = JSON.parse(zlib.gunzipSync(archiveBytes).toString('utf8'));
       const settingRows = pkg.tables.app_settings?.rows || [];
       const archivedFiles = pkg.tables.stored_files?.rows || [];
-      ok(settingRows.some(row => row.key === `client_default_banner_${A.id}`), 'archive finale contient le réglage app_settings propre au client');
-      ok(archivedFiles.some(row => String(row.id) === A.sharedFile && row.content?.type === 'Buffer'), 'archive finale embarque les octets du fichier référencé uniquement par app_settings');
+      ok(settingRows.some(row => row.key === `client_only_logo_${A.id}`), 'archive finale contient le réglage app_settings avec référence fichier exclusive');
+      ok(archivedFiles.some(row => String(row.id) === A.settingsOnlyFile && row.content?.type === 'Buffer'), 'archive finale embarque le fichier référencé uniquement par app_settings');
+      ok(archivedFiles.some(row => String(row.id) === A.sharedFile && row.content?.type === 'Buffer'), 'archive finale embarque aussi le fichier app_settings partagé');
     }
   }
   ok(!(await one('SELECT 1 x FROM clients WHERE id=$1', [A.id])), 'fiche client A supprimée');
   const fa2 = await footprint(A); ok(total(fa2) === 0, 'plus aucune ligne de A (' + JSON.stringify(Object.entries(fa2).filter(([, v]) => v)) + ')');
   ok((await one('SELECT count(*)::int n FROM stored_files WHERE id = ANY($1::uuid[])', [A.files])).n === 0, 'fichiers stockés exclusifs de A supprimés (stored_files)');
+  ok(!(await one('SELECT 1 x FROM stored_files WHERE id=$1', [A.settingsOnlyFile])), 'fichier référencé uniquement par app_settings supprimé');
   ok(!!(await one('SELECT 1 x FROM stored_files WHERE id=$1', [A.sharedFile])), 'fichier partagé conservé dans stored_files');
   ok(!!(await one('SELECT 1 x FROM app_settings WHERE key=$1', [`client_shared_banner_${B.id}`])), 'référence app_settings du client B toujours présente');
   ok(!(await one(`SELECT 1 x FROM app_settings WHERE key=$1`, [`client_default_banner_${A.id}`])), 'réglage propre de A supprimé');
