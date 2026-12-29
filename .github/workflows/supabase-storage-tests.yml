@@ -39,6 +39,7 @@ on:
       - 'test/storage-reference-audit-*.js'
       - 'test/client-permanent-delete-static.js'
       - 'test/client-permanent-delete.js'
+      - 'test/platform-usage-reports-pdf-restore.js'
       - 'package.json'
       - '.github/workflows/supabase-storage-tests.yml'
   workflow_dispatch:
@@ -198,6 +199,7 @@ jobs:
           PORT: '3998'
           JWT_SECRET: ci-only-jwt-secret-not-for-production-2026-12-29
           CLIENT_DELETE_ENABLED: '1'
+          PLATFORM_RESTORE_ENABLED: '1'
           BACKUP_DIR: /tmp/managerpro-client-delete-backups
           MAIL_MODE: json
           FILE_STORAGE_BACKEND: postgres
@@ -224,3 +226,4 @@ jobs:
             exit 1
           fi
           node test/client-permanent-delete.js ci_superadmin 'CiSuperadmin#2026-12-29'
+          node test/platform-usage-reports-pdf-restore.js ci_superadmin 'CiSuperadmin#2026-12-29'
