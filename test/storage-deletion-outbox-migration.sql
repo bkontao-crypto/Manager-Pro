@@ -12,7 +12,7 @@ BEGIN
   END IF;
 END $$;
 
-INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name)
+INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name,project_url)
 VALUES ('00000000-0000-4000-8000-000000000141','ci-migration-test/object.png','manager-pro-storage-test','https://test-project.supabase.co');
 DO $$
 BEGIN
