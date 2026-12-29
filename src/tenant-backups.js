@@ -61,7 +61,7 @@ async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
       if (!t.pk.length) continue;
       const cond=[]; const vals=[clientId];
       if(t.cols.includes('client_id') && t.cols.includes('station_id')) {
-        cond.push(`((${ident('client_id')}=$1 AND (${ident('station_id')} IS NULL OR ${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$1))) OR (${ident('client_id')} IS NULL AND ${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$1)))`);
+        cond.push(`(${ident('client_id')}=$1 OR (${ident('client_id')} IS NULL AND ${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$1)))`);
       } else if(t.cols.includes('client_id')) {
         cond.push(`${ident('client_id')}=$1`);
       } else if(t.cols.includes('station_id')) {
@@ -92,7 +92,7 @@ async function scopedRows(client, clientId, {platform=false, keep=null}={}) {
             const childFilter = [], childValues = [ids];
             if(child.cols.includes('client_id') && child.cols.includes('station_id')) {
               childValues.push(clientId);
-              childFilter.push(`((${ident('client_id')}=$2 AND (${ident('station_id')} IS NULL OR ${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$2))) OR (${ident('client_id')} IS NULL AND ${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$2)))`);
+              childFilter.push(`(${ident('client_id')}=$2 OR (${ident('client_id')} IS NULL AND ${ident('station_id')} IN (SELECT id FROM public.stations WHERE client_id=$2)))`);
             } else if(child.cols.includes('client_id')) {
               childValues.push(clientId);
               childFilter.push(`${ident('client_id')}=$2`);
