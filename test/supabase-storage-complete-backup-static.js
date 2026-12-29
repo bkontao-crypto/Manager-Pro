@@ -12,7 +12,7 @@ const envPriority = script.indexOf('$fromEnv = [Environment]::GetEnvironmentVari
 const dotenvFile = script.indexOf("$envFile = Join-Path $root '.env'");
 assert(envPriority >= 0 && dotenvFile > envPriority, 'PowerShell doit appliquer la même priorité des variables que dotenv.');
 assert(script.includes('--all'));
-assert(script.includes("L'export Supabase Storage a échoué"));
+assert(script.includes("export Supabase Storage a échoué"));
 const exporter = fs.readFileSync(path.join(__dirname, '../scripts/export-supabase-storage.js'), 'utf8');
 assert(exporter.includes('verifyDatabaseInventory'));
 assert(exporter.includes('--verify-database'));
