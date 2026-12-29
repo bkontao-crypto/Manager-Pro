@@ -12,6 +12,7 @@ function fakeDb(initial) {
           state.sql.push(sql);
           if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [], rowCount: 0 };
           if (sql.includes('FROM storage_deletion_outbox') && sql.includes('FOR UPDATE')) return { rows: state.queue.slice(0, args[0]), rowCount: state.queue.length };
+          if (sql.includes('count(*)::int AS count FROM storage_deletion_outbox')) return { rows: [{ count: state.queue.length }], rowCount: 1 };
           if (sql.startsWith('DELETE FROM stored_files')) { state.files.delete(args[0]); return { rows: [], rowCount: 1 }; }
           if (sql.startsWith('DELETE FROM storage_deletion_outbox')) { state.queue = state.queue.filter(row => row.id !== args[0]); return { rows: [], rowCount: 1 }; }
           if (sql.startsWith('UPDATE storage_deletion_outbox')) {
