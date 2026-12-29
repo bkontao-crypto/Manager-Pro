@@ -162,3 +162,15 @@ Une restauration SQL peut rétablir une ligne `stored_files` qui référence un 
 - Log de preuve : `Supabase full backup/restore integration : PostgreSQL dump + Storage + DB references + SHA-256 + resume + orphan checks + cleanup OK`.
 - Limite : schéma et enregistrements synthétiques couvrant les trois familles de pièces jointes migrées, pas un clone complet de toutes les tables de Manager PRO ni un inventaire des fichiers d'un environnement Render. Ce test ne prouve donc pas la restauration complète des données réelles.
 - Aucun accès Render, aucune base réelle, aucune migration réelle, aucun déploiement, aucune activation de `FILE_STORAGE_BACKEND=supabase`, aucune fusion vers `main`.
+
+
+## Neuvième tranche — commande orchestrée de restauration complète (2026-12-29)
+
+- Ajout de `scripts/restore-full-supabase-backup.js` : orchestration dump PostgreSQL + manifeste/export Storage + remappage transactionnel des `stored_files.storage_key` + vérification finale.
+- Garde-fous obligatoires : base cible PostgreSQL locale (`localhost`, `127.0.0.1` ou `::1`), nom contenant `test`, refus des noms évoquant production/Render/Neon, base cible vide, bucket explicitement nommé test/CI/sandbox, préfixe destination `ci-`/`test-`/`sandbox-` distinct du préfixe source.
+- La commande vérifie le dump gzip/SQL, restaure la base vide via le restaurateur PostgreSQL existant, restaure les objets via le moteur Storage existant, puis remappe les clés dans une transaction PostgreSQL.
+- Le contrôle de cohérence balaie toutes les colonnes `public.*.storage_ref`, vérifie les UUID `stored_files`, le nombre d'objets, les tailles et SHA-256, et rejette les objets orphelins.
+- Usage de test uniquement : `node scripts/restore-full-supabase-backup.js --dump <fichier.sql.gz> --storage-export <dossier-export> --target-prefix <ci-restored-...>` avec `DATABASE_URL` pointant sur une base locale vide et les variables Supabase du bucket de test.
+- En cas d'échec, aucune suppression automatique n'est tentée : le dump et l'export source sont conservés, et la destination de test doit être inspectée avant reprise. La commande ne restaure pas une base distante et ne constitue pas une procédure de production.
+- Tests hors ligne ajoutés : arguments, refus de destinations non locales/non test, bucket non test, préfixes imbriqués, base non vide et remappage transactionnel.
+- CI déclenchée par les changements de test ; statut à confirmer avant de considérer cette tranche validée.
