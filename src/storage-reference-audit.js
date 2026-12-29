@@ -19,7 +19,7 @@ async function findSharedStoredFileIds(client, ids, scopedTables = {}) {
          ON t.table_schema=c.table_schema AND t.table_name=c.table_name
       WHERE c.table_schema='public'
         AND t.table_type='BASE TABLE'
-        AND c.data_type IN ('text','character varying','character','json','jsonb')
+        AND (c.data_type IN ('text','character varying','character','json','jsonb') OR c.data_type='ARRAY')
       ORDER BY c.table_name, c.ordinal_position`
   );
   const shared = new Set();
