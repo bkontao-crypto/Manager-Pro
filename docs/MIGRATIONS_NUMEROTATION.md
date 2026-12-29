@@ -28,3 +28,11 @@ L'ordre alphabétique entre fichiers de même numéro est stable (le nom complet
 
 - `102_cost_view_permission.sql` — permission `cost.view` (prix d'achat, marges, valeur du stock à l'achat).
 - `103_login_throttle.sql` — verrouillage de connexion par identifiant et adresse IP.
+
+
+## Mise à jour 2026-12-29 — migration 139 (branche de test uniquement)
+
+- Ajout de `139_storage_attachments.sql` pour permettre aux pièces jointes achats et justificatifs dépenses d'utiliser les références `stored_files`.
+- Migration 139 additive : les anciens octets BYTEA restent intacts ; nouvelles références externes stockées dans `storage_ref`.
+- Le test d'inventaire `test/supabase-storage-migration.js` a été mis à jour pour reconnaître 139 et vérifier ses deux contraintes de cohérence.
+- Cette migration n'a été exécutée que sur des tables synthétiques PostgreSQL jetables via le workflow de test ; aucune base réelle n'a été modifiée.
