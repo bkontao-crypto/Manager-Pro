@@ -271,7 +271,7 @@ Branche dédiée : `feat/client-storage-delete-safety` — PR brouillon #106 ver
 - Test PostgreSQL jetable : une référence JSON dans `app_settings` partagée entre deux clients conserve le fichier ; un fichier référencé uniquement par le client reste exclusif.
 - Test de migration : table, colonne d'erreur et unicité de `file_id`.
 - Le test d'intégration existant de suppression client est enrichi pour vérifier un fichier référencé uniquement par `app_settings`, un fichier partagé, l'archive et la conservation de la référence de l'autre client. Il est syntaxiquement vérifié en CI ; son exécution exige un serveur local et une base complète jetable.
-- CI GitHub Actions en cours de validation ; aucune migration réelle n'a été appliquée.
+- CI GitHub Actions run #194 réussie sur le code de cette tranche : tests hors ligne, migrations 137–141 sur PostgreSQL jetable, audit de références, file outbox et échanges avec le bucket Supabase de test. Le scénario HTTP complet de suppression client reste à exécuter sur un serveur local et une base complète jetable ; aucune migration réelle n'a été appliquée.
 
 ### Limites et garde-fous
 - Le nettoyage Storage est différé et reprenable ; tant que la file contient des lignes, les métadonnées restent présentes.
