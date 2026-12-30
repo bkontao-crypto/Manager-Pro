@@ -21,7 +21,7 @@ check('quart sans anomalie : toutes les sections, caisse équilibrée, aucun poi
 });
 check('déficit : rouge et montant ; excédent : orange', () => {
   const d = base(); d.cash = { theoretical: 100000, counted: 97500, gap: -2500 }; d.employees[0].cash_gap = -2500;
-  assert.match(msg(d), /🔴 DÉFICIT de caisse de \*2 500 FCFA\*/);
+  assert.match(msg(d), /🔴 Écart de caisse de \*-2 500 FCFA\*/);
   const e = base(); e.cash = { theoretical: 100000, counted: 101000, gap: 1000 }; e.employees[0].cash_gap = 1000;
   assert.match(msg(e), /🟠 EXCÉDENT de caisse de \*1 000 FCFA\*/);
 });

@@ -129,7 +129,7 @@ function closerMessage({ stationName, currency = 'FCFA', shift, report: c, manag
   L.push(`• Caisse théorique : ${isNum(cash.theoretical) ? money(cash.theoretical) : 'non disponible'}`, `• Caisse comptée : ${isNum(cash.counted) ? money(cash.counted) : 'non disponible'}`, '');
   if (gap == null) L.push('⚪ Écart constaté : non disponible');
   else if (Math.abs(gap) < 0.005) L.push(`🟢 Écart constaté : ${money(0)}`, '✅ Caisse équilibrée.');
-  else if (gap < 0) L.push(`🔴 Écart constaté : ${bold(money(gap))}`, `🔴 DÉFICIT de caisse de ${bold(money(-gap))}.`);
+  else if (gap < 0) L.push(`🔴 Écart constaté : ${bold(money(gap))}`, `🔴 Écart de caisse de ${bold(money(gap))}.`);
   else L.push(`🟠 Écart constaté : ${bold('+' + money(gap))}`, `🟠 EXCÉDENT de caisse de ${bold(money(gap))}.`);
   L.push('');
 
@@ -210,23 +210,23 @@ function individualMessage({ stationName, currency = 'FCFA', shift, mine, sales 
   pay.especes += (Number(mine.undeclared) || 0) - mm - card - cr;
   const paid = r2(Object.values(pay).reduce((a, v) => a + v, 0));
 
-  const L = [`📊 FIN DE QUART – ${stationLabel(stationName)}`,
+  const L = [`📊 *FIN DE QUART – ${stationLabel(stationName)}*`, '',
     `📅 Date : ${dmy(shift.opened_at || shift.closed_at, tz)}`, `🔖 Rapport N° : ${num6}`,
     `🕘 Quart : ${kl || 'n/d'} (${hhmm(shift.opened_at, tz)} – ${hhmm(shift.closed_at, tz)})`, `👤 Employé : ${name}`];
   if (clean(managerName)) L.push(`👤 Responsable : ${clean(managerName)}`);
 
-  L.push(bar, '⛽ VENTES', `• Carburant : ${money(fuel)}`);
+  L.push(bar, '', '⛽ *VENTES*', `• Carburant : ${money(fuel)}`);
   if (sales) L.push(`• Autres produits : ${money(other)}`);
-  L.push(`➡️ Total : ${money(fuel + other)}`);
+  L.push(`➡️ *Total : ${money(fuel + other)}*`);
 
-  L.push('💳 PAIEMENTS', `• Espèces : ${money(pay.especes)}`, `• Mobile Money : ${money(pay.mobile)}`, `• Carte : ${money(pay.carte)}`, `• Crédit : ${money(pay.credit)}`);
+  L.push('', '💳 *PAIEMENTS*', `• Espèces : ${money(pay.especes)}`, `• Mobile Money : ${money(pay.mobile)}`, `• Carte : ${money(pay.carte)}`, `• Crédit : ${money(pay.credit)}`);
   if (pay.autres) L.push(`• Autres moyens : ${money(pay.autres)}`);
-  L.push(`➡️ Total : ${money(paid)}`);
+  L.push(`➡️ *Total : ${money(paid)}*`);
 
   const gap = isNum(mine.cash_gap) ? r2(mine.cash_gap) : null;
-  L.push('💰 CAISSE', `• Théorique : ${isNum(mine.expected_cash) ? money(mine.expected_cash) : 'non disponible'}`,
+  L.push('', '💰 *CAISSE*', ...(Number(mine.opening_float) > 0 ? [`• Fonds de départ : ${money(mine.opening_float)}`] : []), `• Théorique : ${isNum(mine.expected_cash) ? money(mine.expected_cash) : 'non disponible'}`,
     `• Comptée : ${isNum(mine.counted_cash) ? money(mine.counted_cash) : 'non disponible'}`,
-    gap == null ? '⚪ Écart : non disponible' : Math.abs(gap) < 0.005 ? '🟢 Caisse équilibrée' : gap < 0 ? `🔴 Déficit : ${money(-gap)}` : `🟠 Excédent : ${money(gap)}`);
+    gap == null ? '⚪ Écart : non disponible' : Math.abs(gap) < 0.005 ? '🟢 Caisse équilibrée' : gap < 0 ? `🔴 *Écart : ${money(gap)}*` : `🟠 *Écart : +${money(gap)}*`);
 
   const alerts = [];
   if (gap != null && Math.abs(gap) >= 0.005) alerts.push('Écart de caisse à vérifier.');
@@ -242,9 +242,9 @@ function individualMessage({ stationName, currency = 'FCFA', shift, mine, sales 
     if (fx.to === name) alerts.push(`Vente de ${money(fx.total)} saisie au nom de ${fx.from}, réattribuée à vous.`);
     else if (fx.from === name) alerts.push(`Vente de ${money(fx.total)} saisie à votre nom, réattribuée à ${fx.to}.`);
   }
-  L.push('⚠️ ALERTES', ...(alerts.length ? alerts.map(x => '• ' + x) : ['• Aucune alerte.']));
-  if (clean(justification)) L.push('📝 OBSERVATION', `Justification : ${clean(justification)}`);
-  L.push(`✍️ Clôturé par : ${clean(closerName) || 'non disponible'}`, `🕒 Heure : ${shift.closed_at ? hhmm(shift.closed_at, tz) : 'non disponible'}`, bar, 'FIN DU RAPPORT 📄');
+  L.push('', '⚠️ *ALERTES*', ...(alerts.length ? alerts.map(x => '• ' + x) : ['• Aucune alerte.']));
+  if (clean(justification)) L.push('', '📝 *OBSERVATION*', `Justification : ${clean(justification)}`);
+  L.push('', `✍️ Clôturé par : ${clean(closerName) || 'non disponible'}`, `🕒 Heure : ${shift.closed_at ? hhmm(shift.closed_at, tz) : 'non disponible'}`, bar, 'FIN DU RAPPORT 📄');
   return L.join('\n');
 }
 

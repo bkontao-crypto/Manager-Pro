@@ -127,7 +127,7 @@ const dump = o => JSON.stringify(o);
     reset(); DB.closer = { id: 8, name: 'Gérant', email: null, phone: '+22370999999' };
     const { out } = await call('get', '/shifts/:id/report-contacts'); const j = out.json;
     const byId = Object.fromEntries(j.employees.map(e => [e.id, e.message]));
-    assert(/📊 FIN DE QUART/.test(byId[2]) && /Employé : Moussa Keita/.test(byId[2]) && /Déficit : 2[\s\u202f\u00a0]?500/.test(byId[2]) && !/Awa|Fanta|P1|P2/.test(byId[2]), 'Moussa : sa situation seulement');
+    assert(/📊 \*FIN DE QUART/.test(byId[2]) && /Employé : Moussa Keita/.test(byId[2]) && /Écart : -2[\s\u202f\u00a0]?500/.test(byId[2]) && !/Awa|Fanta|P1|P2/.test(byId[2]), 'Moussa : sa situation seulement');
     assert(/Bidon cassé/.test(byId[1]) && !/Moussa|Fanta/.test(byId[1]), "Awa : son anomalie, rien sur les autres");
     assert(/SITUATION PAR EMPLOYÉ/.test(j.message) && /Moussa Keita\*\n   Poste : P3/.test(j.message) && /Awa Traoré/.test(j.message), 'message du clôturant : tous, avec le nom de l\'employé');
     assert(/ANOMALIES DÉTECTÉES/.test(j.message) && /Awa Traoré : Bidon cassé/.test(j.message));

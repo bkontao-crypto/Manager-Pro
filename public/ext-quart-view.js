@@ -149,8 +149,6 @@
           tile('Chef de quart', ICON.person, esc(cu.chief || '—')) +
         '</div>' +
       '</div>' +
-      teamHtml(cu, pumps) +
-      '<div class="qv-pumps' + (pumps.length > 2 ? ' qv-many' : '') + '">' + (pumps.length ? pumps.map((p => x => pumpCard(x, cu.team || [], cu, p))(new Set())).join('') : '<p class="qv-empty">Aucune pompe active sur cette station.</p>') + '</div>' +
       '<div class="qv-actions">' + actions(cu) + '</div>' +
       anomaliesHtml(cu) +
       '<div class="qv-total">' +
@@ -160,6 +158,8 @@
         '<div class="qv-tstat"><span>' + ICON.cart + ' Total Ventes</span><b>' + num(prodN + fuelN, 0) + '</b></div>' +
         '<div class="qv-tstat"><span>' + ICON.gap + ' Écart Caisse</span><b>' + gap + '</b></div>' +
       '</div>' +
+      teamHtml(cu, pumps) +
+      '<div class="qv-pumps' + (pumps.length > 2 ? ' qv-many' : '') + '">' + (pumps.length ? pumps.map((p => x => pumpCard(x, cu.team || [], cu, p))(new Set())).join('') : '<p class="qv-empty">Aucune pompe active sur cette station.</p>') + '</div>' +
     '</section>';
   };
 })();
