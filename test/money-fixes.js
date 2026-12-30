@@ -79,5 +79,32 @@ const ok = (c, m, r) => { if (!c) throw new Error(m + (r ? ' → ' + r.s + ' ' +
   ok((await call('POST', `/invoices/${a}/pay`, { amount: 1, method: 'especes' })).s === 409, 'facture soldée : plus d’encaissement');
   r = await call('POST', `/customers/${cu.id}/payments`, { amount: 3000, method: 'especes' }); ok(r.s === 201, 'solde réglé', r);
   B = await inv(bb); ok(B.status === 'payee' && Number(B.amount_paid) === 4000, 'toutes les factures soldées', { s: 0, j: B });
+
+  // Facture de carburant sans quart : pompe, compteur et personne qui a servi ; l'index avance et se défait à l'annulation
+  r = await call('POST', '/pumps', { number: 2, name: 'P2', counters: [{ counter_number: 1, product_id: fuel.id }, { counter_number: 2, product_id: fuel.id }] }); ok(r.s === 201, 'pompe à 2 compteurs', r);
+  const p2 = (await call('GET', '/pumps')).j.find(p => p.name === 'P2');
+  const [k1, k2] = p2.counters.slice().sort((x, y) => x.counter_number - y.counter_number);
+  const index = async k => Number((await call('GET', '/pumps')).j.flatMap(p => p.counters).find(x => x.id === k.id).current_index);
+  const draft = async q => (await call('POST', '/invoices', { customer_id: cu.id, lines: [{ product_id: fuel.id, description: 'Essence', quantity: q, unit_price: 775 }] })).j.id;
+  const f1 = await draft(30);
+  const cx = (await call('GET', `/invoices/${f1}/issue-context`)).j;
+  ok(cx.pumps.find(p => p.id === p2.id).counters.length === 2 && cx.servers.some(s => s.key === 'e:' + emp.id) && cx.servers.some(s => s.key.startsWith('u:')), 'contexte : compteurs, employés et comptes proposés', { s: 0, j: cx });
+  r = await call('POST', `/invoices/${f1}/issue`, { pump_id: p2.id, no_shift_ack: true }); ok(r.s === 409 && r.j.details?.code === 'COUNTER_REQUIRED', 'compteur à choisir', r);
+  r = await call('POST', `/invoices/${f1}/issue`, { pump_id: p2.id, counter_ids: [k2.id], served_by: 'e:999999', no_shift_ack: true }); ok(r.s === 400, 'personne hors station refusée', r);
+  r = await call('POST', `/invoices/${f1}/issue`, { pump_id: p2.id, counter_ids: [k2.id], served_by: 'e:' + emp.id, no_shift_ack: true }); ok(r.s === 200 && r.j.served_by.employee_id === emp.id, 'facture validée, servie par l’employé', r);
+  ok(await index(k2) === 30 && await index(k1) === 0, 'seul le compteur choisi avance de 30 L');
+  r = await call('POST', `/invoices/${f1}/cancel`, { reason: 'erreur' }); ok(r.s === 200 && await index(k2) === 0, 'annulation : index rétabli', r);
+  const open = async () => { const all = (await call('GET', '/pumps')).j.flatMap(p => p.counters); r = await call('POST', '/shifts/open', { kind: 'Matin', cash_register_id: reg.id, opening_cash: await cash(), employee_ids: [emp.id], counters: all.map(c => ({ counter_id: c.id, index_start: c.current_index })) }); ok(r.s === 201, 'quart ouvert', r); return r.j; };
+  const closeAll = async id => { const all = (await call('GET', '/pumps')).j.flatMap(p => p.counters); r = await call('POST', `/shifts/${id}/close`, { counters: all.map(c => ({ counter_id: c.id, index_end: c.current_index })), counted_cash: await cash(), justification: 'test', employee_closings: [{ employee_id: emp.id, counted_cash: 0 }] }); ok(r.s < 300, 'quart clôturé', r); return r.j.report; };
+  await closeAll((await open()).id);
+  const f2 = await draft(20);
+  const gerant = cx.default_server;
+  r = await call('POST', `/invoices/${f2}/issue`, { pump_id: p2.id, counter_ids: [k1.id], served_by: gerant, no_shift_ack: true }); ok(r.s === 200 && r.j.served_by.name, 'facture servie par le compte du gérant', r);
+  ok(await index(k1) === 20, 'index avancé après une clôture');
+  const s3 = await open();
+  r = await call('POST', `/shifts/${s3.id}/cancel`, { reason: 'ouvert par erreur' }); ok(r.s === 200 && await index(k1) === 20, 'quart annulé : les 20 L facturés restent au compteur', r);
+  const rep = await closeAll((await open()).id);
+  ok(Number(rep.employees[0].cash_gap) === 0, 'quart suivant : aucun faux manquant', { s: 0, j: rep.employees });
+  r = await call('POST', `/invoices/${f2}/cancel`, { reason: 'erreur' }); ok(r.s === 200 && await index(k1) === 20 && /Index non modifié/.test(r.j.notes), 'annulation après relevé : index conservé et signalé', r);
   console.log('✔ Corrections argent OK');
 })().catch(e => { console.error('✖ ' + e.message); process.exit(1); });
