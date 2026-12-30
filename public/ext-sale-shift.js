@@ -18,7 +18,7 @@
       const rows = await G('/payment-methods/linked?all=1');
       if (Array.isArray(rows) && rows.length) {
         // [code, libellé, utilisable] : un moyen non rattaché à un compte actif reste visible (grisé) au lieu de disparaître
-        return rows.map(r => [r.code, r.label || r.code, r.linked !== false]);
+        return rows.map(r => [r.code, r.label || r.code, r.linked !== false, r.kind]);
       }
     } catch (_) { /* repli */ }
     if (typeof pmOpts === 'function') return pmOpts();
@@ -31,6 +31,17 @@
     return opts.map(([c, l, ok], i) => ok === false
       ? `<button type="button" class="pay" disabled data-nl="1" data-c="${escLocal(c)}" aria-pressed="false" title="${escLocal(l)} n’est rattaché à aucun compte actif : rattachez-le dans Finance › Moyens de paiement.">${escLocal(l)} <small>(compte non rattaché)</small></button>`
       : `<button type="button" class="pay${i === first ? ' selected' : ''}" data-c="${escLocal(c)}" aria-pressed="${i === first ? 'true' : 'false'}">${escLocal(l)}</button>`).join('');
+  }
+
+  // Client choisi = dette : le paiement « crédit » est imposé ; « Aucun » rend le choix libre.
+  function lockCredit(cli, pay, sel, opts) {
+    cli.onchange = () => {
+      const credit = opts.find(o => o[2] !== false && (o[3] === 'credit' || o[0] === 'credit'));
+      if (cli.value && !credit) { cli.value = ''; return toast('Aucun moyen de paiement « crédit » disponible', 'error'); }
+      const on = !!cli.value;
+      pay.value = on ? credit[0] : (opts.find(o => o[2] !== false) || [''])[0];
+      document.querySelectorAll(sel).forEach(b => { const s = b.dataset.c === pay.value; b.classList.toggle('selected', s); b.setAttribute('aria-pressed', String(s)); b.disabled = b.dataset.nl === '1' || (on && !s); });
+    };
   }
 
   function isLocalAdmin() {
@@ -127,7 +138,7 @@
             <label class="fl" style="display:none">Quantité (litres)<input id="fq" type="number" step="any"></label>
             <label class="fa" style="display:none">Montant (${cur_})<input id="fa" type="number" step="any"></label>
             <label style="display:none">Mode de paiement<select id="fp">${payOpts.filter(o => o[2] !== false).map(([c, l]) => `<option value="${escLocal(c)}">${escLocal(l)}</option>`).join('')}</select></label>
-            <label>Client (si crédit)<select id="fu"><option value="">Aucun</option>${(cl || []).map(c => `<option value="${c.id}">${escLocal(c.name)}</option>`).join('')}</select></label>
+            <label>Client (vente à crédit)<select id="fu"><option value="">Aucun</option>${(cl || []).map(c => `<option value="${c.id}">${escLocal(c.name)}</option>`).join('')}</select></label>
             <label>Carte flotte (n°, facultatif)<input id="fcard" type="text" autocomplete="off" placeholder="Scanner ou saisir le numéro"></label>
             <label class="fcx" style="display:none">PIN de la carte<input id="fpin" type="password" inputmode="numeric" autocomplete="off" maxlength="6"></label>
             <label class="fcx" style="display:none">Kilométrage du véhicule<input id="fodo" type="number" step="any" min="0"></label>
@@ -154,6 +165,8 @@
     }
     document.querySelectorAll('#fpb .pay').forEach(b => { b.onclick = () => { $('#fp').value = b.dataset.c; syncPay(); }; });
 
+    lockCredit($('#fu'), $('#fp'), '#fpb .pay', payOpts);
+
     window.FM = 'index';
     window.FX = {};
     // Carte flotte : la vente est facturée au titulaire de la carte (crédit) ; paiement et client sont alors imposés par la carte.
@@ -161,6 +174,7 @@
       const on = !!$('#fcard').value.trim();
       document.querySelectorAll('.fcx').forEach(x => { x.style.display = on ? '' : 'none'; });
       $('#fp').disabled = on; $('#fu').disabled = on; syncPay();
+      if (!on && $('#fu').value) $('#fu').onchange();
     };
 
     function fillCounters() {
@@ -343,7 +357,7 @@
             <label>Produit<select id="pp">${ps.map(p => `<option value="${Number(p.id)}" data-price="${Number(p.sell_price) || 0}" data-stock="${Number(p.stock) || 0}">${escLocal(p.name)}</option>`).join('')}</select></label>
             <label>Quantité<input id="pq" type="number" step="any" min="0" value="1"></label>
             <label>${shared ? 'Employé qui a servi (obligatoire)' : 'Employé (participant du quart)'}<select id="pe">${shared ? '<option value="" selected>— Choisir l’employé —</option>' : ''}${emps.map(e => `<option value="${Number(e.id)}"${Number(e.id) === Number(defEmp) ? ' selected' : ''}>${escLocal(e.name)}</option>`).join('')}</select></label>
-            <label>Client (si crédit)<select id="pc"><option value="">Aucun</option>${(cl || []).map(c => `<option value="${c.id}">${escLocal(c.name)}</option>`).join('')}</select></label>
+            <label>Client (vente à crédit)<select id="pc"><option value="">Aucun</option>${(cl || []).map(c => `<option value="${c.id}">${escLocal(c.name)}</option>`).join('')}</select></label>
             <label style="display:none">Paiement<select id="ppay">${payOpts.filter(o => o[2] !== false).map(([c, l]) => `<option value="${escLocal(c)}">${escLocal(l)}</option>`).join('')}</select></label>
           </div>
           <div class="sp-pay"><div class="sp-paytitle">Mode de paiement</div>
@@ -367,6 +381,7 @@
     }
     function syncP() { const v = $$('ppay').value; document.querySelectorAll('#ppb .pay').forEach(b => { const on = b.dataset.c === v; b.classList.toggle('selected', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
     document.querySelectorAll('#ppb .pay').forEach(b => { b.onclick = () => { $$('ppay').value = b.dataset.c; syncP(); }; });
+    lockCredit($$('pc'), $$('ppay'), '#ppb .pay', payOpts);
     $$('pp').onchange = calcP; $$('pq').oninput = calcP; calcP();
     $$('pok').onclick = async () => {
       const { tot, q } = calcP(), btn = $$('pok');
