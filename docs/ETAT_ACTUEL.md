@@ -1,5 +1,10 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2026-12-30 — réinitialisation et restauration client (`fix/reinitialisation-client-journal`)
+- Corrigées et testées sur base jetable (`npm run test:client-reset`) ; non fusionnées, non déployées. Détail : `Dossier CHANGELOG/REINITIALISATION_CLIENT_2026-12-30.md`.
+- À la réconciliation avec la branche Storage (#119) : conflit attendu dans `src/tenant-backups.js`.
+
+
 > Ajout 2026-12-29 (fichiers) : refus des chemins envoyés par le navigateur (`Dossier CHANGELOG/REFUS_CHEMINS_CLIENT_2026-12-29.md`). Branche `fix/refus-chemins-client`, PR vers `main`, non fusionnée. **Prochaine tâche** : accord du propriétaire pour la fusion (elle déclenche le déploiement Render).
 
 Mis à jour le 2026-11-24. Fusionne l'ancien état actuel et le suivi d'exécution. Référence technique : `docs/REFERENCE.md`.
