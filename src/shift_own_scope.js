@@ -33,7 +33,7 @@ async function ownCurrent(pool, req, data) {
   });
   const { opening_cash, cash_gap, ...shift } = data;
   const own = l => (l || []).filter(x => empId != null && Number(x.employee_id) === empId);
-  return { ...shift, own_scope: true, pumps, sold_products: own(data.sold_products), debts: own(data.debts),
+  return { ...shift, own_scope: true, pumps, sold_products: own(data.sold_products), sold_counts: own(data.sold_counts), debts: own(data.debts),
     counters: closer ? data.counters : (data.counters || []).filter(c => myPumps.has(Number(c.pump_id))),
     team: closer ? (data.team || []).map(t => Number(t.id) === empId ? t : (({ opening_float, ...x }) => x)(t)) : me,
     sales: { n: shop.length, total: sum(shop, 'total') },
