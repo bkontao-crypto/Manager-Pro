@@ -150,7 +150,7 @@
             <label style="display:none">Mode de paiement<select id="fp">${payOpts.filter(o => o[2] !== false).map(([c, l]) => `<option value="${escLocal(c)}">${escLocal(l)}</option>`).join('')}</select></label>
             <label>Client (vente à crédit)<select id="fu"><option value="">Aucun</option>${(cl || []).map(c => `<option value="${c.id}">${escLocal(c.name)}</option>`).join('')}</select></label>
             <label>Carte flotte (n°, facultatif)<input id="fcard" type="text" autocomplete="off" placeholder="Scanner ou saisir le numéro"></label>
-            <label class="fcx" style="display:none">PIN de la carte<input id="fpin" type="password" inputmode="numeric" autocomplete="off" maxlength="6"></label>
+            <label class="fcx" style="display:none">PIN de la carte<input id="fpin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6"></label>
             <label class="fcx" style="display:none">Kilométrage du véhicule<input id="fodo" type="number" step="any" min="0"></label>
           </div>
           <div class="sp-pay"><div class="sp-paytitle">Mode de paiement</div>
@@ -182,7 +182,10 @@
     window.FM = 'index';
     window.FX = {};
     // Carte flotte : la vente est facturée au titulaire de la carte (crédit) ; paiement et client sont alors imposés par la carte.
+    const cardOpen = () => $('#fcard').closest('label').style.display !== 'none';   // « ＋ Carte flotte » touché
     $('#fcard').oninput = () => {
+      // Carte non activée : une valeur arrivée seule (remplissage automatique, saisie rétablie) est ignorée.
+      if (!cardOpen()) $('#fcard').value = '';
       const on = !!$('#fcard').value.trim();
       document.querySelectorAll('.fcx').forEach(x => { x.style.display = on ? '' : 'none'; });
       $('#fp').disabled = on; $('#fu').disabled = on; syncPay();
@@ -276,7 +279,7 @@
         customer_id: $('#fu').value ? Number($('#fu').value) : undefined,
         confirm: !!confirm
       };
-      const cardNo = ($('#fcard').value || '').trim();
+      const cardNo = cardOpen() ? ($('#fcard').value || '').trim() : '';
       if (cardNo) {
         body.customer_id = undefined;
         body.fleet_card = { number: cardNo, pin: ($('#fpin').value || '').trim() || undefined, odometer_km: $('#fodo').value ? Number($('#fodo').value) : undefined };

@@ -76,6 +76,8 @@
     const on = (p.employees || []).length > 0;
     const who = on ? p.employees.map(e => e.name).filter(Boolean).join(' · ') : 'Aucun employé affecté';
     const role = on ? (p.employees[0].role || 'Employé') : '—';
+    // Total de l'employé : carburant de la pompe + produits qu'il a vendus (les dettes sont déjà dans ces ventes).
+    const sold = total(ofEmps(cu.sold_products, ids));
     return '<article class="qv-pump">' +
       '<header><span class="qv-pico">' + ICON.pump + '</span><b>Pompe ' + esc(p.number) + '</b>' +
       '<span class="qv-chip ' + (on ? 'ok' : 'off') + '">' + (on ? 'Affectée' : 'Non affectée') + '</span></header>' +
@@ -86,7 +88,7 @@
       '<ul class="qv-pstats">' + productRows(p) +
       '<li><span>' + ICON.receipt + ' Nombre de ventes</span><b>' + num(p.n, 0) + '</b></li>' + extra +
       '</ul></div>' +
-      '<footer><span>Total recette Pompe ' + esc(p.number) + '</span><b>' + money(p.recette) + '</b></footer>' +
+      '<footer><span>Total recette Pompe ' + esc(p.number) + (sold ? ' (carburant + produits)' : '') + '</span><b>' + money(Number(p.recette || 0) + sold) + '</b></footer>' +
       '</article>';
   }
 
