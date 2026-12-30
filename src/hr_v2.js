@@ -166,10 +166,12 @@ r.post('/hr/v2/documents', any('hr.documents.upload', 'hr.employee.documents', '
   file_path: z.string().optional().nullable()
 })), wrap(async (req, res) => {
   const b = req.body;
+  // Aucun chemin fourni par le navigateur : il pourrait désigner le fichier d'un autre client.
+  if (b.file_path) throw new HttpError(400, 'Un chemin de fichier n’est pas accepté.');
   const { rows: [x] } = await pool.query(
     `INSERT INTO hr_documents(station_id, employee_id, category, title, issued_on, expires_on, notes, file_path, uploaded_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-    [req.sid, b.employee_id, b.category, b.title, b.issued_on || null, b.expires_on || null, b.notes || null, b.file_path || null, req.user.id]
+    [req.sid, b.employee_id, b.category, b.title, b.issued_on || null, b.expires_on || null, b.notes || null, null, req.user.id]
   );
   await audit(pool, req, 'rh', `Document RH « ${b.title} »`, 'hr_documents', x.id, null, b);
   if (b.expires_on) {

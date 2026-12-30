@@ -1376,11 +1376,13 @@ r.post('/fiscal/periods/:id/documents', need('settings.edit'), body(z.object({
   );
   if (!period) throw new HttpError(404, 'Période introuvable');
   const b = req.body;
+  // Un chemin fourni par le navigateur permettrait de lire ou supprimer le fichier d'un autre client.
+  if (b.file_path) throw new HttpError(400, 'Utilisez l’envoi de fichier (documents/upload) : un chemin n’est pas accepté.');
   const { rows: [doc] } = await pool.query(
     `INSERT INTO fiscal_documents (client_id, period_id, module_code, doc_type, title, file_path, uploaded_by, notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+     VALUES ($1,$2,$3,$4,$5,NULL,$6,$7) RETURNING *`,
     [period.client_id, period.id, b.module_code || period.module_code, b.doc_type, b.title,
-      b.file_path || null, req.user.id, b.notes || null]
+      req.user.id, b.notes || null]
   );
   await logFiscal(period.client_id, req.user.id, 'add_document', 'fiscal_documents', doc.id, null, doc, req.ip);
   res.status(201).json({ document: doc, disclaimer: DISCLAIMER });

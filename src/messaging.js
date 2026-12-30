@@ -35,6 +35,12 @@ function resolveUploadSource(filePath) {
   return { path: source, stat };
 }
 
+/** Une source locale doit appartenir au dossier de messagerie du client appelant. */
+function assertClientUploadScope(sourcePath, clientId) {
+  const own = path.join(fs.realpathSync(path.resolve(process.env.UPLOAD_DIR || './uploads')), 'messaging', String(Number(clientId))) + path.sep;
+  if (!sourcePath.startsWith(own)) throw new HttpError(403, 'Fichier source hors de votre organisation.');
+}
+
 function safeStoredName(originalName) {
   const ext = path.extname(String(originalName || '')).replace(/[^a-zA-Z0-9.]/g, '').slice(0, 16);
   return crypto.randomBytes(16).toString('hex') + ext;
@@ -709,6 +715,7 @@ r.post('/messaging/conversations/:id/attachments', wrap(async (req, res) => {
   } else if (req.body?.file_path) {
     // Les chemins reçus du client ne peuvent référencer que des fichiers sous UPLOAD_DIR.
     const source = resolveUploadSource(req.body.file_path);
+    assertClientUploadScope(source.path, clientId);
     fs.copyFileSync(source.path, dest);
   } else if (!req.file) {
     throw new HttpError(400, 'Fichier source introuvable.');
@@ -788,6 +795,7 @@ r.post('/messaging/send-document', body(z.object({
   await assertSameClient(req.body.user_id, clientId);
 
   const sourceFile = resolveUploadSource(req.body.file_path);
+  assertClientUploadScope(sourceFile.path, clientId);
 
   // Ouvre / crée conversation directe
   const { rows: existing } = await pool.query(

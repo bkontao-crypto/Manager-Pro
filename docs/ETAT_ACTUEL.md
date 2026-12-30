@@ -1,5 +1,7 @@
 # État actuel et suivi — Station Manager Pro
 
+> Ajout 2026-12-29 (fichiers) : refus des chemins envoyés par le navigateur (`Dossier CHANGELOG/REFUS_CHEMINS_CLIENT_2026-12-29.md`). Branche `fix/refus-chemins-client`, PR vers `main`, non fusionnée. **Prochaine tâche** : accord du propriétaire pour la fusion (elle déclenche le déploiement Render).
+
 Mis à jour le 2026-11-24. Fusionne l'ancien état actuel et le suivi d'exécution. Référence technique : `docs/REFERENCE.md`.
 Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 les complète jusqu'au 2026-11-24.
 
