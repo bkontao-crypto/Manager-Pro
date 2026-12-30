@@ -15,7 +15,7 @@ const checks = [
   ['limite 10 Mo côté interface', /file\.size > 10 \* 1024 \* 1024/.test(ui)],
   ['limite 10 Mo côté serveur', /uploadBuffer\.length > 10 \* 1024 \* 1024/.test(api)],
   ['liste MIME autorisée côté serveur', /const allowedMime = new Set/.test(api)],
-  ['écriture de contenu reçu en base64', /fs\.writeFileSync\(dest, uploadBuffer/.test(api)],
+  ['stockage des pièces jointes via le moteur central', /files\.saveBuffer\('messaging\//.test(api) && /storage_ref/.test(api)],
   ['limite JSON compatible avec un fichier de 10 Mo encodé', /express\.json\(\{ limit: '16mb' \}\)/.test(server)],
   ['contrôle des membres de conversation conservé', /if \(!\(await isMember\(convId, req\.user\.id\)\)\) throw new HttpError\(403/.test(api)]
 ];

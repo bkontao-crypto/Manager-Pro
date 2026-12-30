@@ -9,6 +9,7 @@ const { pool, tx, fl, f3, HttpError, wrap, body, need, audit, stockMove, settle,
 const { resolveTolerancePct, deliveryVariance } = require('./tank_logic');
 const { swallow } = require('./safe');
 const { recordPriceChange } = require('./product_profile');
+const files = require('./files');
 const r = express.Router();
 const VIEW = ['purchase.manage', 'purchase.pay', 'finance.view', 'stock.adjust'];
 const STATUS_LABEL = { brouillon: 'Brouillon', valide: 'Validé', partiel: 'Partiellement réceptionné', recu: 'Réceptionné', annule: 'Annulé' };
@@ -379,7 +380,9 @@ r.post('/purchase-orders/:id/attachments', need('purchase.manage'), body(z.objec
   const okMagic = (b.mime === 'image/jpeg' && magic.startsWith('ffd8ff')) || (b.mime === 'image/png' && magic === '89504e47') ||
     (b.mime === 'image/webp' && bytes.subarray(0, 4).toString() === 'RIFF') || (b.mime === 'application/pdf' && bytes.subarray(0, 4).toString() === '%PDF');
   if (!okMagic) throw new HttpError(400, 'Le contenu du fichier ne correspond pas à son type.');
-  const out = await tx(async c => {
+  let storageRef = null;
+  let out;
+  try { out = await tx(async c => {
     const { rows: [p] } = await c.query("SELECT id, status FROM purchases WHERE id = $1 AND station_id = $2 AND flow = 'bc' FOR UPDATE", [req.params.id, req.sid]);
     if (!p) throw new HttpError(404, 'Bon de commande introuvable');
     if (p.status === 'annule') throw new HttpError(409, 'Bon annulé : pièce jointe impossible.');
@@ -390,19 +393,25 @@ r.post('/purchase-orders/:id/attachments', need('purchase.manage'), body(z.objec
       if (!rc) throw new HttpError(400, 'Réception inconnue pour ce bon.');
     }
     const name = b.filename.replace(/[^\w.\- ]+/g, '_');
-    await c.query('INSERT INTO purchase_attachments(station_id, purchase_id, receipt_id, filename, mime, size, data, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [req.sid, p.id, b.receipt_id || null, name, b.mime, bytes.length, bytes, b.note || null, req.user.id]);
+    storageRef = await files.save('purchase-orders/' + req.sid + '/' + p.id, 'data:' + b.mime + ';base64,' + bytes.toString('base64'), true);
+    await c.query('INSERT INTO purchase_attachments(station_id, purchase_id, receipt_id, filename, mime, size, data, storage_ref, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,NULL,$7,$8,$9)',
+      [req.sid, p.id, b.receipt_id || null, name, b.mime, bytes.length, storageRef, b.note || null, req.user.id]);
     await audit(c, req, 'achats', 'Pièce jointe ajoutée au bon ' + p.id, 'purchases', p.id, null, { fichier: name, taille: bytes.length });
     return loadDetail(c, req.sid, p.id);
-  });
+  }); } catch (error) {
+    if (storageRef) await files.remove(storageRef).catch(() => {});
+    throw error;
+  }
   res.status(201).json(out);
 }));
 r.get('/purchase-orders/:id/attachments/:aid', need(...VIEW), wrap(async (req, res) => {
   const { rows: [a] } = await pool.query(
-    "SELECT a.filename, a.mime, a.data FROM purchase_attachments a JOIN purchases p ON p.id = a.purchase_id WHERE a.id = $1 AND a.purchase_id = $2 AND p.station_id = $3 AND p.flow = 'bc'",
+    "SELECT a.filename, a.mime, a.data, a.storage_ref FROM purchase_attachments a JOIN purchases p ON p.id = a.purchase_id WHERE a.id = $1 AND a.purchase_id = $2 AND p.station_id = $3 AND p.flow = 'bc'",
     [req.params.aid, req.params.id, req.sid]);
   if (!a) throw new HttpError(404, 'Pièce jointe introuvable');
-  res.set('Content-Type', a.mime).set('Content-Disposition', `inline; filename="${a.filename.replace(/[^\w.-]/g, '_')}"`).set('X-Content-Type-Options', 'nosniff').send(a.data);
+  const content = a.storage_ref ? await files.read(a.storage_ref) : a.data;
+  if (!content) throw new HttpError(404, 'Fichier joint introuvable dans le stockage.');
+  res.set('Content-Type', a.mime).set('Content-Disposition', `inline; filename="${a.filename.replace(/[^\w.-]/g, '_')}"`).set('X-Content-Type-Options', 'nosniff').send(content);
 }));
 
 r._internals = { decorate, payStatus };

@@ -1,0 +1,341 @@
+name: Tests Supabase Storage (branche de test)
+
+on:
+  pull_request:
+    branches:
+      - feat/supabase-storage-test
+    paths:
+      - 'src/purchase_orders.js'
+      - 'src/tenant-backups.js'
+      - 'src/monthly_archive.js'
+      - 'scripts/check-supabase-storage-backup-required.js'
+      - 'test/step23-isolated-backups-static.js'
+      - 'test/step26-complete-backup-static.js'
+      - 'src/supabase_storage.js'
+      - 'src/supabase_storage_backup.js'
+      - 'src/supabase_storage_restore.js'
+      - 'scripts/restore-full-supabase-backup.js'
+      - 'test/supabase-storage-full-restore-cli.js'
+      - 'test/supabase-storage-backup-unit.js'
+      - 'test/supabase-storage-complete-backup-static.js'
+      - 'test/supabase-storage-restore-unit.js'
+      - 'test/supabase-storage-restore-cli-static.js'
+      - 'test/supabase-storage-backup-integration.js'
+      - 'test/supabase-storage-full-restore-integration.js'
+      - 'scripts/export-supabase-storage.js'
+      - 'scripts/restore-supabase-storage.js'
+      - 'scripts/windows/backup-complete.ps1'
+      - 'src/manager_extras.js'
+      - 'migrations/142_storage_attachments.sql'
+      - 'test/supabase-storage-adapter-unit.js'
+      - 'test/supabase-storage-integration.js'
+      - 'test/supabase-storage-attachments-*.sql'
+      - 'test/supabase-storage-attachments-*.js'
+      - 'src/storage-reference-audit.js'
+      - 'src/storage-deletion-queue.js'
+      - 'migrations/144_storage_deletion_outbox.sql'
+      - 'test/storage-deletion-*.js'
+      - 'test/storage-deletion-*.sql'
+      - 'test/storage-reference-audit-*.js'
+      - 'test/client-permanent-delete-static.js'
+      - 'test/client-permanent-delete.js'
+      - 'test/platform-usage-reports-pdf-restore.js'
+      - 'package.json'
+      - '.github/workflows/supabase-storage-tests.yml'
+      - 'src/files.js'
+      - 'src/storage_migration.js'
+      - 'src/hr_v2.js'
+      - 'src/fiscal.js'
+      - 'src/messaging.js'
+      - 'src/server.js'
+      - 'scripts/migrate-files-to-supabase.js'
+      - 'migrations/141_stored_files_rls.sql'
+      - 'migrations/145_storage_migration_journal.sql'
+      - 'test/_fake-supabase.js'
+      - 'test/storage-migration-postgres.js'
+      - 'test/storage-direct-path-http.js'
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/supabase-storage-test
+      - feat/supabase-storage-attachments
+      - feat/supabase-storage-messaging
+      - feat/supabase-storage-backup
+      - feat/supabase-storage-backup-export
+      - feat/storage-reference-verifier
+      - feat/client-storage-delete-safety
+      - test/platform-usage-reports-pdf-restore
+    paths:
+      - 'src/files.js'
+      - 'src/messaging.js'
+      - 'src/supabase_storage.js'
+      - 'src/supabase_storage_backup.js'
+      - 'src/purchase_orders.js'
+      - 'src/tenant-backups.js'
+      - 'src/monthly_archive.js'
+      - 'scripts/check-supabase-storage-backup-required.js'
+      - 'test/step23-isolated-backups-static.js'
+      - 'test/step26-complete-backup-static.js'
+      - 'src/manager_extras.js'
+      - 'migrations/140_supabase_storage.sql'
+      - 'migrations/141_stored_files_rls.sql'
+      - 'migrations/142_storage_attachments.sql'
+      - 'migrations/143_messaging_storage.sql'
+      - 'test/supabase-storage-*.js'
+      - 'test/supabase-storage-backup-unit.js'
+      - 'test/supabase-storage-complete-backup-static.js'
+      - 'scripts/restore-full-supabase-backup.js'
+      - 'scripts/export-supabase-storage.js'
+      - 'scripts/windows/backup-complete.ps1'
+      - 'test/supabase-storage-*.sql'
+      - 'src/storage-reference-audit.js'
+      - 'src/storage-deletion-queue.js'
+      - 'migrations/144_storage_deletion_outbox.sql'
+      - 'test/storage-deletion-*.js'
+      - 'test/storage-deletion-*.sql'
+      - 'test/storage-reference-audit-*.js'
+      - 'test/client-permanent-delete-static.js'
+      - 'test/platform-usage-reports-pdf-restore.js'
+      - 'test/messaging-attachment-security-static.js'
+      - 'test/b1-messaging-attachments-direct-static.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/supabase-storage-tests.yml'
+      - 'src/storage_migration.js'
+      - 'src/hr_v2.js'
+      - 'src/fiscal.js'
+      - 'src/server.js'
+      - 'scripts/migrate-files-to-supabase.js'
+      - 'migrations/145_storage_migration_journal.sql'
+      - 'test/_fake-supabase.js'
+      - 'test/storage-migration-postgres.js'
+      - 'test/storage-direct-path-http.js'
+
+permissions:
+  contents: read
+
+jobs:
+  storage-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: managerpro
+          POSTGRES_PASSWORD: managerpro_test_only
+          POSTGRES_DB: managerpro_storage_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U managerpro -d managerpro_storage_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Récupérer la branche de test
+        uses: actions/checkout@v4
+      - name: Installer les outils PostgreSQL 17 pour le dump et la restauration réels
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl --fail --silent --show-error https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc > /dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances verrouillées
+        run: npm ci --no-audit --no-fund
+      - name: Vérifier la syntaxe JavaScript des modules modifiés
+        run: node --check src/purchase_orders.js && node --check src/files.js && node --check src/storage-reference-audit.js && node --check src/storage-deletion-queue.js && node --check src/tenant-backups.js && node --check src/monthly_archive.js && node --check scripts/check-supabase-storage-backup-required.js && node --check src/messaging.js && node --check src/supabase_storage.js && node --check src/supabase_storage_backup.js && node --check src/supabase_storage_restore.js && node --check scripts/restore-full-supabase-backup.js && node --check test/supabase-storage-full-restore-cli.js && node --check scripts/export-supabase-storage.js && node --check scripts/restore-supabase-storage.js && node --check test/supabase-storage-backup-integration.js && node --check test/supabase-storage-full-restore-integration.js && node --check test/client-permanent-delete.js && node --check test/platform-usage-reports-pdf-restore.js && node --check test/storage-deletion-queue-postgres.js
+      - name: Exécuter les tests hors ligne Supabase
+        run: node test/supabase-storage-full-restore-cli.js && node test/storage-deletion-queue-unit.js && node test/storage-reference-audit-unit.js && node test/client-permanent-delete-static.js && node test/step23-isolated-backups-static.js && node test/step26-complete-backup-static.js && npm run test:supabase-storage-backup && npm run test:supabase-storage-complete-backup && npm run test:supabase-storage-restore && npm run test:supabase-storage && npm run test:supabase-storage-attachments && npm run test:supabase-storage-messaging && npm run test:migration-numbering
+      - name: Préparer le schéma historique minimal isolé
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/060_stored_files.sql
+      - name: Appliquer la migration 140 et vérifier contraintes sur PostgreSQL jetable
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/140_supabase_storage.sql -f test/supabase-storage-migration-integration.sql
+      - name: Simuler les rôles Supabase et appliquer la protection RLS 141
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-rls-setup.sql -f migrations/141_stored_files_rls.sql -f test/supabase-storage-rls-integration.sql
+      - name: Tester la migration 142 sur des tables jetables
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-attachments-setup.sql -f migrations/142_storage_attachments.sql -f test/supabase-storage-attachments-migration.sql
+      - name: Tester la migration 143 de la messagerie sur PostgreSQL jetable
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-messaging-setup.sql -f migrations/143_messaging_storage.sql -f test/supabase-storage-messaging-migration.sql
+      - name: Appliquer la migration 144 et tester la file de suppression Storage
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/144_storage_deletion_outbox.sql -f test/storage-deletion-outbox-migration.sql
+          DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_test node test/storage-reference-audit-postgres.js
+          DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_test node test/storage-deletion-queue-postgres.js
+      - name: Préparer deux bases PostgreSQL jetables pour la restauration complète
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          createdb -h 127.0.0.1 -U managerpro managerpro_storage_source_test
+          createdb -h 127.0.0.1 -U managerpro managerpro_storage_restore_test
+      - name: Tester les échanges réels avec le bucket Supabase de test
+        env:
+          SUPABASE_STORAGE_TESTS: '1'
+          SUPABASE_STORAGE_TEST_URL: https://txherrsevhplpveskyhp.supabase.co
+          SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY }}
+          SUPABASE_STORAGE_TEST_BUCKET: manager-pro-storage-test
+          SUPABASE_STORAGE_TEST_SOURCE_DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_source_test
+          SUPABASE_STORAGE_TEST_RESTORE_DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_restore_test
+          PG_DUMP: /usr/lib/postgresql/17/bin/pg_dump
+          PSQL: /usr/lib/postgresql/17/bin/psql
+        run: |
+          if [ -z "$SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::Test HTTP Storage ignoré : le secret SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY n'est pas configuré."
+          else
+            npm run test:supabase-storage-integration && npm run test:supabase-storage-backup-integration && npm run test:supabase-storage-full-restore-integration
+          fi
+
+      - name: Migrer une base neuve sans rôles Supabase, puis tester la migration historique et les dépôts par chemin
+        env:
+          PGPASSWORD: managerpro_test_only
+          DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_history_test
+          BACKUP_DIR: /tmp/managerpro-history-backups
+          MAIL_MODE: json
+        run: |
+          createdb -h 127.0.0.1 -U managerpro managerpro_history_test
+          node src/migrate.js
+          node src/setup.js ci_superadmin 'CiSuperadmin#2026-12-29' 'Station CI'
+          node test/storage-migration-postgres.js
+          node test/storage-direct-path-http.js
+
+      - name: Préparer une base complète jetable pour le test HTTP de suppression client
+        env:
+          PGPASSWORD: managerpro_test_only
+        run: |
+          createdb -h 127.0.0.1 -U managerpro managerpro_client_delete_test
+          DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_client_delete_test node src/migrate.js
+          DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_client_delete_test node src/setup.js ci_superadmin 'CiSuperadmin#2026-12-29' 'Station CI'
+      - name: Exécuter le scénario HTTP complet de suppression client sur PostgreSQL jetable
+        env:
+          DATABASE_URL: postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_client_delete_test
+          API: http://127.0.0.1:3998/api
+          PORT: '3998'
+          JWT_SECRET: ci-only-jwt-secret-not-for-production-2026-12-29
+          CLIENT_DELETE_ENABLED: '1'
+          PLATFORM_RESTORE_ENABLED: '1'
+          BACKUP_DIR: /tmp/managerpro-client-delete-backups
+          MAIL_MODE: json
+          FILE_STORAGE_BACKEND: postgres
+          HOST: 127.0.0.1
+        run: |
+          set -euo pipefail
+          mkdir -p "$BACKUP_DIR"
+          node src/server.js > /tmp/managerpro-client-delete-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent "$API/health" >/dev/null; then ready=1; break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "Le serveur Manager PRO s'est arrêté au démarrage :"
+              cat /tmp/managerpro-client-delete-server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then
+            echo "Le serveur Manager PRO ne répond pas ; journal de démarrage :"
+            cat /tmp/managerpro-client-delete-server.log
+            exit 1
+          fi
+          node test/client-permanent-delete.js ci_superadmin 'CiSuperadmin#2026-12-29'
+          node test/platform-usage-reports-pdf-restore.js ci_superadmin 'CiSuperadmin#2026-12-29'
+
+  windows-backup-script-syntax:
+    runs-on: windows-latest
+    steps:
+      - name: Récupérer la branche de test
+        uses: actions/checkout@v4
+      - name: Analyser la syntaxe PowerShell de la sauvegarde Windows
+        shell: pwsh
+        run: |
+          $scriptPath = Join-Path $PWD 'scripts/windows/backup-complete.ps1'
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            foreach ($errorItem in $errors) {
+              Write-Host ("PARSE_ERROR line={0} id={1} text={2} message={3}" -f $errorItem.Extent.StartLineNumber, $errorItem.ErrorId, $errorItem.Extent.Text, $errorItem.Message)
+            }
+            foreach ($token in $tokens | Where-Object { $_.Kind.ToString() -match 'String' }) {
+              Write-Host ("STRING_TOKEN line={0}-{1} kind={2} text={3}" -f $token.Extent.StartLineNumber, $token.Extent.EndLineNumber, $token.Kind, $token.Text)
+            }
+            throw 'Le script de sauvegarde Windows contient une erreur de syntaxe PowerShell.'
+          }
+          Write-Host 'Syntaxe PowerShell valide : scripts/windows/backup-complete.ps1'
+
+  windows-backup-zip-restore:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Récupérer la branche de test
+        uses: actions/checkout@v4
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Démarrer PostgreSQL 17 préinstallé sur le runner Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $service = Get-Service -Name 'postgresql-x64-17' -ErrorAction Stop
+          Set-Service -Name $service.Name -StartupType Manual
+          Start-Service -Name $service.Name
+          $pgBin = if ($env:PGBIN) { $env:PGBIN } else { 'C:\Program Files\PostgreSQL\17\bin' }
+          if (-not (Test-Path -LiteralPath (Join-Path $pgBin 'pg_dump.exe'))) {
+            throw ("Binaire PostgreSQL 17 introuvable dans " + $pgBin)
+          }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $pgBin
+          $env:PGPASSWORD = 'root'
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname postgres --command "ALTER USER postgres WITH PASSWORD 'managerpro_test_only';"
+          if ($LASTEXITCODE -ne 0) { throw 'Impossible de sécuriser le compte PostgreSQL jetable.' }
+          $env:PGPASSWORD = 'managerpro_test_only'
+          & (Join-Path $pgBin 'createdb.exe') --host 127.0.0.1 --username postgres managerpro_storage_source_test
+          if ($LASTEXITCODE -ne 0) { throw 'Création de la base source jetable impossible.' }
+          & (Join-Path $pgBin 'createdb.exe') --host 127.0.0.1 --username postgres managerpro_storage_restore_test
+          if ($LASTEXITCODE -ne 0) { throw 'Création de la base de restauration jetable impossible.' }
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname managerpro_storage_source_test --command 'SELECT version();'
+          & (Join-Path $pgBin 'psql.exe') --host 127.0.0.1 --username postgres --dbname managerpro_storage_restore_test --command 'SELECT version();'
+      - name: Installer les dépendances verrouillées
+        run: npm ci --no-audit --no-fund
+      - name: Exécuter le cycle ZIP complet sur Windows natif et cibles jetables
+        shell: pwsh
+        env:
+          SUPABASE_STORAGE_TESTS: '1'
+          SUPABASE_STORAGE_TEST_URL: https://txherrsevhplpveskyhp.supabase.co
+          SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY }}
+          SUPABASE_STORAGE_TEST_BUCKET: manager-pro-storage-test
+          SUPABASE_STORAGE_TEST_SOURCE_DATABASE_URL: postgres://postgres:managerpro_test_only@127.0.0.1:5432/managerpro_storage_source_test
+          SUPABASE_STORAGE_TEST_RESTORE_DATABASE_URL: postgres://postgres:managerpro_test_only@127.0.0.1:5432/managerpro_storage_restore_test
+          PG_DUMP: pg_dump
+          PSQL: psql
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY) {
+            throw 'Secret SUPABASE_STORAGE_TEST_SERVICE_ROLE_KEY absent : le test natif Windows ne peut pas être ignoré.'
+          }
+          node test/supabase-storage-full-restore-integration.js

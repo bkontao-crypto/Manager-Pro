@@ -1,7 +1,28 @@
 # État actuel et suivi — Station Manager Pro
 
+feat/supabase-storage-test
+## 2026-12-30 — Storage remis à jour avec `main` (`chore/storage-reconciliation-main-2`)
+- Intègre la correction de la réinitialisation/restauration client (#121). Aucune nouvelle migration. Non fusionnée, non déployée.
+- Restent en échec : `test/links-audit-static.js` (relance des suppressions sans écran) ; `test/shift-report-share-unit.js` et `test/excel.js` (échouent aussi sur `main`).
+
+
+## 2026-12-30 — branche Storage réconciliée avec `main` (`chore/storage-reconciliation-main`)
+- Migrations Storage renumérotées de 137–143 en **140–146** (137–139 sont prises par `main`, déjà en production). Les notes plus anciennes citent les nouveaux numéros.
+- Une base d'essai ayant reçu les anciens noms rejouera 140–146 : sans effet (migrations rejouables).
+- Comportement de `main` rétabli : la réinitialisation client conserve les réglages ; la restauration les remplace seulement si l'archive les contient.
+- **À traiter (présent aussi sur `main`)** : réinitialisation client refusée (409 « audit_logs est en ajout seul ») dès que le client a une ligne au journal ; la restauration client passe par le même effacement (non testée dans ce cas).
+- Restent en échec : `test/links-audit-static.js` (route `POST /admin/maintenance/storage-deletions/retry` sans écran) ; `test/excel.js` (échoue aussi sur `main`).
+- Non fusionnée, non déployée.
+
+> Suivi 2026-12-29 — branche isolée `feat/supabase-storage-test`. PR #110 et PR #112 fusionnées uniquement dans cette branche. CI #257 (`52467287865`) réussie : exécution réelle du script PowerShell de sauvegarde, création du ZIP, extraction indépendante, contrôle intégral du manifeste/tailles/SHA-256 et restauration du dump PostgreSQL + Storage depuis le ZIP sur deux bases et préfixes jetables ; contrôle `UPLOAD_DIR` et exclusion des secrets. Le parseur PowerShell passe aussi sur `windows-latest`. `main`, bases réelles, bucket de production et Render restent hors périmètre. Limites : exécution du script complète sous PowerShell 7/Linux, pas encore sous Windows natif ; inventaire runtime des fichiers locaux Render non effectué.
+
+> Suivi 2026-12-30 (Storage, PR #114) : rapports PDF de la plateforme dans Storage (migration 143) et couverts par la migration historique ; restauration plateforme remet les fichiers cités ; écran d'envoi et de téléchargement des documents RH ; `receipt_url` refusé s'il vise une référence interne. Restent : inventaire sur les données réelles, préproduction Render, réconciliation avec `main`. Échecs déjà présents sur la branche avant ces changements : 10 tests statiques et 3 suites de `npm test` (ui, station-refs, gaps-space).
+
+> Suivi 2026-12-29 (dépôts par chemin et migration historique, branche `feat/storage-lot1-historique`, à relire avant fusion) : les routes RH, fiscale et messagerie n'acceptent plus un chemin arbitraire ; migration 138 corrigée (elle échouait sur un PostgreSQL sans rôles Supabase, donc au démarrage sur Render) ; outil `npm run storage:migrate` (inventaire, migration vérifiée, retour arrière), voir `docs/MIGRATION_FICHIERS_HISTORIQUES.md`. **Non fait** : exécution sur les données réelles, `usage_reports.pdf`, écran d'envoi des documents RH, préproduction Render. La branche Storage a 45 commits de retard sur `main`, et `main` utilise déjà les numéros 137 (`137_alerte_dette`) et 138 (`138_regles_paie_par_station`) : numérotation à réconcilier avant toute fusion vers `main`.
+
 ## 2026-12-30 — deux tests réparés (`fix/tests-rapport-quart-excel`)
 - `shift-report-share-unit.js` (base simulée incomplète) et `excel.js` (identifiant du lanceur ignoré). Aucun code de l'application modifié. `npm test` : 16/16.
+main
 
 
 ## 2026-12-30 — réinitialisation et restauration client (`fix/reinitialisation-client-journal`)
@@ -289,5 +310,17 @@ repo-hygiene 7/7 ; sw-coherence 8/8 ; banner-static 15 contrôles OK ; migration
 - Vérifié en simulation (Chromium 390 px, base PostgreSQL 16 locale jetable, 2 pompes, quart ouvert, 3 ventes carburant réelles par l'API) ; tests statiques réussis ; non testé sur téléphone réel.
 - Prochaine tâche : test sur téléphone réel (cache vidé), avec un compte pompiste et un quart ouvert.
 
+
+## Sauvegarde PostgreSQL + Supabase Storage — suivi du 2026-12-29
+
+- PR #110 fusionnée dans `feat/supabase-storage-test` ; restauration du PDF `usage_reports` validée sur PostgreSQL 17 jetable, empreinte SHA-256 identique avant/après, run post-fusion #232 réussi.
+- Le script Windows `backup-complete.ps1` exporte désormais les objets Storage lorsque `BACKUP_INCLUDE_SUPABASE_STORAGE=1`. Un contrôle complémentaire compare le manifeste exporté aux lignes `stored_files` (clés, nombre, tailles et SHA-256) et refuse les objets orphelins ou références manquantes dans le périmètre exporté.
+- Lorsque la configuration Supabase est présente, l'inclusion Storage est obligatoire même si le registre DB est vide, afin d'inventorier aussi les objets non référencés. Les variables d'environnement du processus ont priorité sur `.env`, comme avec `dotenv`.
+- Validation CI : run #240 (`52464209481`) puis run #254 (`52465639773`) réussis ; le second couvre également le parseur PowerShell Windows. Tests hors ligne, migrations, bucket privé de test, restauration complète, suppression client et syntaxe PowerShell réussis.
+- Limites : test Windows réel non exécuté ; sauvegarde/restauration d'un serveur Render réel non vérifiée ; fichiers historiques hors `stored_files` et `UPLOAD_DIR` non inventoriés ; `hr_documents.file_path` reste un chemin non normalisé, sans contrat de transfert établi.
+
+
+- Run #254 (`52465639773`) : succès des deux jobs `storage-tests` et `windows-backup-script-syntax`. La nouvelle assertion statique, les contrôles négatifs du manifeste, les échanges bucket privé, la restauration PostgreSQL + Storage, la suppression client et l'analyse PowerShell sur `windows-latest` passent.
+- Le script Windows reste à exécuter dans un environnement Windows de sauvegarde réel avec des paramètres de test dédiés ; la validation de syntaxe ne remplace pas un test de création et de restauration de l'archive ZIP complète.
 > 2026-12-29 (contrôle du contrat) : branche `correctif/controle-contrat`, non fusionnée (`Dossier CHANGELOG/CONTROLE_CONTRAT_2026-12-29.md`). **Prochaine tâche** : fusion par le propriétaire.
 > 2026-12-29 (règles de paie par station) : branche `correctif/regles-paie-par-station` (`Dossier CHANGELOG/REGLES_PAIE_PAR_STATION_2026-12-29.md`). **Prochaine tâche** : fusion, puis vérification des règles communes en production.
