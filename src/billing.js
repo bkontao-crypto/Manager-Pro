@@ -236,6 +236,49 @@ async function lineProducts(c, lines, sid) {
   return map;
 }
 
+/**
+ * Personnes pouvant avoir servi : employés actifs de la station, puis comptes actifs de la station (gérant et
+ * administrateurs compris) qui n'ont pas de fiche employé. Le super administrateur de la plateforme est exclu.
+ */
+async function serversOf(c, station) {
+  const { rows } = await c.query(
+    `SELECT 'e:' || e.id AS key, e.id AS employee_id, e.user_id,
+            TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')) AS name, e.position AS role
+       FROM employees e WHERE e.station_id = $1 AND e.deleted_at IS NULL AND e.status = 'actif'
+     UNION ALL
+     SELECT 'u:' || u.id, NULL, u.id, COALESCE(NULLIF(TRIM(u.full_name), ''), u.login), r.label
+       FROM users u JOIN roles r ON r.id = u.role_id
+      WHERE u.deleted_at IS NULL AND u.active AND r.code <> 'SUPERADMIN'
+        AND (EXISTS (SELECT 1 FROM user_stations us WHERE us.user_id = u.id AND us.station_id = $1)
+             OR (u.is_global AND u.client_id = (SELECT client_id FROM stations WHERE id = $1)))
+        AND NOT EXISTS (SELECT 1 FROM employees e WHERE e.user_id = u.id AND e.station_id = $1 AND e.deleted_at IS NULL AND e.status = 'actif')
+     ORDER BY name`, [station]);
+  return rows;
+}
+
+/**
+ * Défait l'avance d'index d'une facture hors quart. Si le compteur a été relevé ou corrigé depuis, on n'y touche pas
+ * (l'index réel fait foi) ; les compteurs laissés en l'état sont retournés pour être signalés.
+ */
+async function revertCounterAdvance(c, station, advance) {
+  const kept = [];
+  if (!advance?.length) return kept;
+  await c.query('SELECT id FROM stations WHERE id = $1 FOR UPDATE', [station]);
+  for (const a of advance) {
+    const { rows: [k] } = await c.query(
+      `SELECT pc.current_index, pc.counter_number, pu.name,
+              EXISTS (SELECT 1 FROM meter_readings m JOIN shifts s ON s.id = m.shift_id WHERE m.counter_id = pc.id AND m.id > $3 AND s.status <> 'annule') AS read,
+              EXISTS (SELECT 1 FROM counter_events e WHERE e.counter_id = pc.id AND e.id > $4) AS corrected
+         FROM pump_counters pc JOIN pumps pu ON pu.id = pc.pump_id
+        WHERE pc.id = $1 AND pu.station_id = $2 FOR UPDATE OF pc`, [a.counter_id, station, a.last_reading_id, a.last_event_id]);
+    if (!k) continue;
+    const back = f3(Number(k.current_index) - a.liters);
+    if (k.read || k.corrected || back < 0) kept.push(`compteur ${k.counter_number} (${k.name})`);
+    else await c.query('UPDATE pump_counters SET current_index = $2 WHERE id = $1', [a.counter_id, back]);
+  }
+  return kept;
+}
+
 /** Contexte de validation pour l'écran : quart ouvert ? lignes carburant ? pompes proposées. */
 r.get('/invoices/:id/issue-context', need(...EDIT), wrap(async (req, res) => {
   await assertBilling(req);
@@ -243,16 +286,24 @@ r.get('/invoices/:id/issue-context', need(...EDIT), wrap(async (req, res) => {
   const prods = await lineProducts(pool, inv.lines, req.sid);
   const fuelIds = [...new Set(inv.lines.filter(l => l.product_id && prods.get(Number(l.product_id)).cat === 'CARBURANT').map(l => Number(l.product_id)))];
   const { rows: [sh] } = await pool.query("SELECT id, number FROM shifts WHERE station_id = $1 AND status = 'ouvert' ORDER BY opened_at DESC LIMIT 1", [req.sid]);
-  let pumps = [];
+  let pumps = [], counters = [];
   if (fuelIds.length) {
     ({ rows: pumps } = await pool.query(
       `SELECT pu.id, pu.name, array_agg(DISTINCT pr.name ORDER BY pr.name) AS products
          FROM pumps pu JOIN pump_counters pc ON pc.pump_id = pu.id JOIN products pr ON pr.id = pc.product_id
         WHERE pu.station_id = $1 AND pu.deleted_at IS NULL AND pu.status = 'active' AND pc.product_id = ANY($2)
         GROUP BY pu.id, pu.name ORDER BY pu.name`, [req.sid, fuelIds]));
+    ({ rows: counters } = await pool.query(
+      `SELECT pc.id, pc.pump_id, pc.counter_number, pc.product_id, pr.name AS product, pc.current_index
+         FROM pump_counters pc JOIN pumps pu ON pu.id = pc.pump_id JOIN products pr ON pr.id = pc.product_id
+        WHERE pu.station_id = $1 AND pu.deleted_at IS NULL AND pu.status = 'active' AND pc.product_id = ANY($2)
+        ORDER BY pc.pump_id, pc.counter_number`, [req.sid, fuelIds]));
+    pumps = pumps.map(p => ({ ...p, counters: counters.filter(k => Number(k.pump_id) === Number(p.id)) }));
   }
   const { rows: [me] } = await pool.query('SELECT id FROM employees WHERE user_id = $1 AND station_id = $2 AND deleted_at IS NULL', [req.user.id, req.sid]);
-  res.json({ shift_open: !!sh, shift: sh || null, has_fuel: fuelIds.length > 0, needs_pump: fuelIds.length > 0, pumps, has_employee: !!me, customer_id: inv.customer_id || null });
+  const servers = await serversOf(pool, req.sid);
+  const mine = servers.find(x => Number(x.user_id) === Number(req.user.id));
+  res.json({ servers: servers.map(({ key, name, role }) => ({ key, name, role })), default_server: mine?.key || null, shift_open: !!sh, shift: sh || null, has_fuel: fuelIds.length > 0, needs_pump: fuelIds.length > 0, pumps, has_employee: !!me, customer_id: inv.customer_id || null });
 }));
 
 /**
@@ -262,12 +313,16 @@ r.get('/invoices/:id/issue-context', need(...EDIT), wrap(async (req, res) => {
  *                    les lignes carburant une vente carburant déclarée sur la pompe choisie (index du compteur avancé des litres) ;
  *  - quart fermé   → confirmation explicite (no_shift_ack) : pas de quart ni d'employé, la facture est attribuée à l'utilisateur
  *                    (commanditaire) ; le stock sort directement et le montant est compté au CA par la facture ;
- *  - pompe obligatoire dès qu'une ligne est du carburant.
+ *  - pompe obligatoire dès qu'une ligne est du carburant ;
+ *  - quart fermé et carburant : l'index du compteur choisi (counter_ids, obligatoire si la pompe en a plusieurs pour
+ *    le produit) avance des litres facturés ; l'annulation de la facture défait cette avance.
  */
 r.post('/invoices/:id/issue', need(...EDIT), body(z.object({
   pump_id: z.number().int().positive().nullable().optional(),
   employee_id: z.number().int().positive().nullable().optional(),
-  no_shift_ack: z.boolean().optional()
+  no_shift_ack: z.boolean().optional(),
+  counter_ids: z.array(z.number().int().positive()).max(20).optional(),
+  served_by: z.string().regex(/^[eu]:\d+$/).optional()
 }).strict()), wrap(async (req, res) => {
   await assertBilling(req);
   const id = +req.params.id, b = req.body;
@@ -297,6 +352,9 @@ r.post('/invoices/:id/issue', need(...EDIT), body(z.object({
       throw new HttpError(409, 'Limite de crédit dépassée pour ' + cu.name + ' (solde ' + Number(cu.balance).toLocaleString('fr-FR') + ' + ' + total.toLocaleString('fr-FR') + ' > plafond ' + Number(cu.credit_limit).toLocaleString('fr-FR') + ')');
     }
 
+    // Carburant : même verrou que l'ouverture de quart, pour que l'index ne soit pas lu pendant qu'on l'avance
+    if (fuelLines.length) await c.query('SELECT id FROM stations WHERE id = $1 FOR UPDATE', [req.sid]);
+
     // Quart
     const { rows: [sh] } = await c.query("SELECT * FROM shifts WHERE station_id = $1 AND status = 'ouvert' ORDER BY opened_at DESC LIMIT 1 FOR SHARE", [req.sid]);
     if (!sh && !b.no_shift_ack) {
@@ -309,15 +367,20 @@ r.post('/invoices/:id/issue', need(...EDIT), body(z.object({
       if (!b.pump_id) throw new HttpError(409, 'Indiquez la pompe avec laquelle le carburant a été servi : la sélection de la pompe est obligatoire pour valider cette facture.', { code: 'PUMP_REQUIRED' });
       ({ rows: [pump] } = await c.query("SELECT id, name FROM pumps WHERE id = $1 AND station_id = $2 AND deleted_at IS NULL AND status = 'active'", [b.pump_id, req.sid]));
       if (!pump) throw new HttpError(400, 'Pompe introuvable ou inactive.');
+      const chosen = (b.counter_ids || []).map(Number);
       for (const l of fuelLines) {
         const pid = Number(l.product_id);
         if (counterOf.has(pid)) continue;
-        const { rows: [k] } = sh
-          ? await c.query('SELECT counter_id FROM meter_readings WHERE shift_id = $1 AND pump_id = $2 AND product_id = $3 ORDER BY counter_id LIMIT 1', [sh.id, pump.id, pid])
-          : await c.query('SELECT id AS counter_id FROM pump_counters WHERE pump_id = $1 AND product_id = $2 ORDER BY id LIMIT 1', [pump.id, pid]);
-        if (!k) throw new HttpError(400, `La pompe « ${pump.name} » ne distribue pas ${prods.get(pid).name}${sh ? ' sur ce quart' : ''}.`);
-        counterOf.set(pid, k.counter_id);
+        const { rows: ks } = sh
+          ? await c.query('SELECT counter_id FROM meter_readings WHERE shift_id = $1 AND pump_id = $2 AND product_id = $3 ORDER BY counter_id', [sh.id, pump.id, pid])
+          : await c.query('SELECT id AS counter_id FROM pump_counters WHERE pump_id = $1 AND product_id = $2 ORDER BY id', [pump.id, pid]);
+        if (!ks.length) throw new HttpError(400, `La pompe « ${pump.name} » ne distribue pas ${prods.get(pid).name}${sh ? ' sur ce quart' : ''}.`);
+        const picked = ks.find(k => chosen.includes(Number(k.counter_id)));
+        // Sans quart, l'index avance : le compteur ne se devine pas quand il y en a plusieurs
+        if (!picked && !sh && ks.length > 1) throw new HttpError(409, `Indiquez le compteur de la pompe « ${pump.name} » qui a servi ${prods.get(pid).name}.`, { code: 'COUNTER_REQUIRED' });
+        counterOf.set(pid, (picked || ks[0]).counter_id);
       }
+      if (chosen.some(x => ![...counterOf.values()].map(Number).includes(x))) throw new HttpError(400, 'Compteur choisi étranger à la pompe ou aux produits de la facture.');
     }
 
     // Stock disponible (produits : stock ; carburant : stock cuve moins litres déjà déclarés sur le quart ouvert)
@@ -336,6 +399,12 @@ r.post('/invoices/:id/issue', need(...EDIT), body(z.object({
 
     const { rows: [userEmp] } = await c.query('SELECT id FROM employees WHERE user_id = $1 AND station_id = $2 AND deleted_at IS NULL', [req.user.id, req.sid]);
     let employee = null, shiftId = null, saleId = null, fuelSaleId = null, linkedTotal = 0, attribution = 'commanditaire';
+    const advance = [];
+    // Qui a servi : choix explicite, à défaut le compte qui valide
+    const servers = await serversOf(c, req.sid);
+    const server = b.served_by ? servers.find(x => x.key === b.served_by) : servers.find(x => Number(x.user_id) === Number(req.user.id));
+    if (b.served_by && !server) throw new HttpError(400, 'La personne choisie n’appartient pas à cette station.');
+    const servedBy = server ? { employee_id: server.employee_id ? Number(server.employee_id) : null, user_id: server.user_id ? Number(server.user_id) : null, name: server.name } : null;
 
     if (sh) {
       shiftId = sh.id; attribution = 'quart';
@@ -405,6 +474,18 @@ r.post('/invoices/:id/issue', need(...EDIT), body(z.object({
       for (const l of [...stockLines, ...fuelLines]) {
         await stockMove(c, { station: req.sid, product: Number(l.product_id), kind: 'vente', qty: -Number(l.quantity), shift: null, ref: ['invoices', id], comment: 'Facture ' + cur.invoice_no + (isFuel(l) && pump ? ' (pompe ' + pump.name + ')' : ''), by: req.user.id });
       }
+      // Le carburant est passé par la pompe : l'index avance, pour que le prochain quart n'impute pas un faux manquant
+      for (const [pid, cid] of counterOf) {
+        const liters = f3(fuelLines.filter(l => Number(l.product_id) === pid).reduce((a, l) => a + Number(l.quantity), 0));
+        const { rows: [k] } = await c.query(
+          `SELECT current_index,
+                  (SELECT COALESCE(MAX(id), 0) FROM meter_readings WHERE counter_id = $1) AS last_reading_id,
+                  (SELECT COALESCE(MAX(id), 0) FROM counter_events WHERE counter_id = $1) AS last_event_id
+             FROM pump_counters WHERE id = $1 FOR UPDATE`, [cid]);
+        const before = Number(k.current_index), after = f3(before + liters);
+        await c.query('UPDATE pump_counters SET current_index = $2 WHERE id = $1', [cid, after]);
+        advance.push({ counter_id: Number(cid), product_id: pid, liters, index_before: before, index_after: after, last_reading_id: Number(k.last_reading_id), last_event_id: Number(k.last_event_id) });
+      }
     }
 
     // Part non portée par une vente (lignes libres, ou toute la facture hors quart) : comptée au CA via la facture et à la créance du client
@@ -416,11 +497,11 @@ r.post('/invoices/:id/issue', need(...EDIT), body(z.object({
     await c.query(
       `UPDATE invoices SET status='emise', issued_on=COALESCE(issued_on, CURRENT_DATE), updated_at=now(),
               source = COALESCE(source, 'libre'), shift_id=$3, employee_id=$4, ordered_by=$5, pump_id=$6,
-              sale_id=$7, fuel_sale_id=$8, unlinked_amount=$9, attribution=$10
+              sale_id=$7, fuel_sale_id=$8, unlinked_amount=$9, attribution=$10, counter_advance=$11::jsonb, served_by=$12::jsonb
         WHERE id=$1 AND station_id=$2`,
-      [id, req.sid, shiftId, employee, req.user.id, pump ? pump.id : null, saleId, fuelSaleId, unlinked > 0.009 ? unlinked : 0, attribution]);
-    await audit(c, req, 'facturation', `Émission facture ${cur.invoice_no} (${sh ? 'quart n°' + sh.number : 'hors quart, commanditaire'}${pump ? ', pompe ' + pump.name : ''})`, 'invoices', id, null,
-      { shift_id: shiftId, employee_id: employee, attribution, pump_id: pump ? pump.id : null, sale_id: saleId, fuel_sale_id: fuelSaleId, unlinked_amount: unlinked });
+      [id, req.sid, shiftId, employee, req.user.id, pump ? pump.id : null, saleId, fuelSaleId, unlinked > 0.009 ? unlinked : 0, attribution, advance.length ? JSON.stringify(advance) : null, servedBy ? JSON.stringify(servedBy) : null]);
+    await audit(c, req, 'facturation', `Émission facture ${cur.invoice_no} (${sh ? 'quart n°' + sh.number : 'hors quart, commanditaire'}${pump ? ', pompe ' + pump.name : ''}${servedBy ? ', servi par ' + servedBy.name : ''})`, 'invoices', id, null,
+      { shift_id: shiftId, employee_id: employee, attribution, pump_id: pump ? pump.id : null, sale_id: saleId, fuel_sale_id: fuelSaleId, unlinked_amount: unlinked, counter_advance: advance, served_by: servedBy });
     return loadInvoice(c, id, req.sid);
   });
   res.json(inv);
@@ -511,6 +592,9 @@ r.post('/invoices/:id/cancel', need(...EDIT), body(z.object({
       if (!cur.shift_id) {
         for (const l of cur.lines) if (l.product_id) await stockMove(c, { station: req.sid, product: Number(l.product_id), kind: 'retour', qty: Number(l.quantity), ref: ['invoices', id], comment: 'Annulation facture ' + cur.invoice_no, by: req.user.id });
       }
+      const kept = await revertCounterAdvance(c, req.sid, cur.counter_advance);
+      if (kept.length) await c.query("UPDATE invoices SET notes = COALESCE(notes,'') || $2 WHERE id = $1 AND station_id = $3",
+        [id, '\n[Compteur] Index non modifié (relevé ou correction depuis la validation) : vérifiez ' + kept.join(', ') + '.', req.sid]);
       await c.query('UPDATE customers SET balance = balance - $2 WHERE id = $1 AND station_id = $3', [cur.customer_id, cur.total_ttc, req.sid]);
       await ledger(c, { customer: cur.customer_id, station: req.sid, kind: 'annulation', amount: -Number(cur.total_ttc), ref: ['invoices', id], by: req.user.id });
     }
@@ -596,7 +680,8 @@ async function buildInvoicePdf(b, inv) {
       (inv.customer_name ? ` — ${inv.customer_name}` : '') +
       (inv.attribution === 'quart' ? ` — Quart n°${inv.shift_number}${inv.employee_name ? ' · ' + inv.employee_name : ''}` : '') +
       (inv.attribution === 'commanditaire' ? ` — Hors quart · commanditaire : ${inv.ordered_by_login || ''}` : '') +
-      (inv.pump_name ? ` — Pompe ${inv.pump_name}` : ''),
+      (inv.pump_name ? ` — Pompe ${inv.pump_name}` : '') +
+      (inv.served_by?.name ? ` — Servi par ${inv.served_by.name}` : ''),
     ref: inv.invoice_no,
     sections: [
       { type: 'table', title: 'Lignes', head, rows, sumCols: [3] },

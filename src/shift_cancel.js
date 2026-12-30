@@ -54,9 +54,15 @@ async function cancelShift(c, req, shiftId, reason) {
   if (net) await cashMove(c, { reg: sh.cash_register_id, shift: sh.id, kind: net > 0 ? 'decaissement' : 'encaissement', amount: -net, label: why, by: req.user.id });
 
   // 4. Compteurs : retour à l'index de clôture précédent, sauf si un quart plus récent existe.
+  // Les litres facturés hors quart depuis cette clôture ont bien été servis : ils restent ajoutés à l'index.
   await c.query(
-    `UPDATE pump_counters pc SET current_index = prev.index_end
-       FROM (SELECT DISTINCT ON (m.counter_id) m.counter_id, m.index_end
+    `UPDATE pump_counters pc SET current_index = prev.index_end + COALESCE((
+            SELECT SUM((a->>'liters')::numeric)
+              FROM invoices i CROSS JOIN LATERAL jsonb_array_elements(i.counter_advance) a
+             WHERE i.station_id = $1 AND i.status <> 'annulee' AND (a->>'counter_id')::bigint = pc.id
+               AND (a->>'last_reading_id')::bigint >= prev.id
+               AND (a->>'last_reading_id')::bigint < (SELECT MIN(id) FROM meter_readings WHERE shift_id = $3 AND counter_id = pc.id)), 0)
+       FROM (SELECT DISTINCT ON (m.counter_id) m.id, m.counter_id, m.index_end
                FROM meter_readings m JOIN shifts p ON p.id = m.shift_id
               WHERE p.station_id = $1 AND p.status = 'ferme' AND p.opened_at < $2 AND m.index_end IS NOT NULL
               ORDER BY m.counter_id, p.opened_at DESC) prev
