@@ -403,15 +403,16 @@ r.get('/current', wrap(async (req, res) => {
     };
   });
   // Produits vendus et dettes accordées par employé (cartes du quart et détail des tuiles).
-  const [{ rows: soldProducts }, { rows: debts }] = await Promise.all([
+  const [{ rows: soldProducts }, { rows: debts }, { rows: soldCounts }] = await Promise.all([
     pool.query(`SELECT sa.employee_id, p.name AS product, COALESCE(SUM(d.quantity), 0) AS qty, COALESCE(SUM(d.amount), 0) AS amount
         FROM sales sa JOIN sale_details d ON d.sale_id = sa.id JOIN products p ON p.id = d.product_id
        WHERE sa.shift_id = $1 AND sa.kind = 'produits' AND sa.status = 'valide' GROUP BY sa.employee_id, p.name ORDER BY p.name`, [s.id]),
     pool.query(`SELECT sa.employee_id, c.name AS customer, pm.amount
         FROM payments pm JOIN sales sa ON sa.id = pm.sale_id LEFT JOIN customers c ON c.id = sa.customer_id
        WHERE sa.shift_id = $1 AND sa.status = 'valide' AND pm.method = 'credit' ORDER BY sa.id`, [s.id]),
+    pool.query("SELECT employee_id, COUNT(*)::int AS n FROM sales WHERE shift_id = $1 AND kind = 'produits' AND status = 'valide' GROUP BY employee_id", [s.id]),
   ]);
-  const data = { ...s, sold_products: soldProducts, debts, counters: rd.rows, sales: sales.rows[0], fuel_declared: fd.rows[0], anomalies: an.rows,
+  const data = { ...s, sold_products: soldProducts, sold_counts: soldCounts, debts, counters: rd.rows, sales: sales.rows[0], fuel_declared: fd.rows[0], anomalies: an.rows,
     expenses: ex.rows[0], credit: cr.rows[0], chief: ch.rows[0]?.name || null, team: teamRows, pumps, idle_pump_ids: idlePumpIds };
   res.json(broadShiftRead(req) ? data : await ownCurrent(pool, req, data));
 }));

@@ -5,6 +5,8 @@
 - À la réconciliation avec la branche Storage (#119) : conflit attendu dans `src/tenant-backups.js`.
 
 
+> Ajout 2026-12-30 (nombre de ventes) : `Dossier CHANGELOG/NOMBRE_DE_VENTES_PAR_EMPLOYE_2026-12-30.md`.
+
 > Ajout 2026-12-30 (carte flotte, total par employé) : `Dossier CHANGELOG/VENTE_CARTE_FLOTTE_ET_TOTAL_EMPLOYE_2026-12-30.md`. Fusionné (PR #125, 238ca60), déployé le 2026-12-30.
 
 > Ajout 2026-12-30 (anciens APK) : supprimés à la demande du propriétaire (`Dossier CHANGELOG/SUPPRESSION_ANCIENS_APK_2026-12-30.md`). Fusionné (PR #124, 2255402), déployé le 2026-12-30.

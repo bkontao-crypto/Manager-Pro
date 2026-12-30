@@ -78,6 +78,7 @@
     const role = on ? (p.employees[0].role || 'Employé') : '—';
     // Total de l'employé : carburant de la pompe + produits qu'il a vendus (les dettes sont déjà dans ces ventes).
     const sold = total(ofEmps(cu.sold_products, ids));
+    const soldN = ofEmps(cu.sold_counts, ids).reduce((a, x) => a + Number(x.n || 0), 0);
     return '<article class="qv-pump">' +
       '<header><span class="qv-pico">' + ICON.pump + '</span><b>Pompe ' + esc(p.number) + '</b>' +
       '<span class="qv-chip ' + (on ? 'ok' : 'off') + '">' + (on ? 'Affectée' : 'Non affectée') + '</span></header>' +
@@ -86,7 +87,7 @@
         : '<div class="qv-av off">–</div>') +
       '<div class="qv-pname"><b>' + esc(who) + '</b><small>' + esc(role) + ' – ' + esc(p.name || ('Pompe ' + p.number)) + '</small></div>' +
       '<ul class="qv-pstats">' + productRows(p) +
-      '<li><span>' + ICON.receipt + ' Nombre de ventes</span><b>' + num(p.n, 0) + '</b></li>' + extra +
+      '<li><span>' + ICON.receipt + ' Nombre de ventes</span><b>' + num(Number(p.n || 0) + soldN, 0) + '</b></li>' + extra +
       '</ul></div>' +
       '<footer><span>Total recette Pompe ' + esc(p.number) + (sold ? ' (carburant + produits)' : '') + '</span><b>' + money(Number(p.recette || 0) + sold) + '</b></footer>' +
       '</article>';
