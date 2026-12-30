@@ -74,13 +74,14 @@
     return '<div class="cwz-r cwz-f">' + labelled('pk_c', 'Client (si crédit)') + '<select id="pk_c"><option value="">Aucun</option>' + W.cl.map(function (c) { return '<option value="' + Number(c.id) + '">' + h(c.name) + '</option>'; }).join('') + '</select></div>';
   }
   function debtsHtml(list) {
-    if (!list || !list.length) return '';
+    list = list || [];
+    if (!list.length) return card('<div class="cwz-h">Dettes enregistrées pendant ce quart</div><div class="cwz-muted">Aucune vente à crédit enregistrée sur ce quart.</div>');
     var total = list.reduce(function (a, d) { return a + d.amount; }, 0);
     return card('<div class="cwz-h">Dettes enregistrées pendant ce quart</div>' + list.map(function (d) {
       return line('<b>' + h(d.customer) + '</b><small>' + (d.due_date ? 'À payer le ' + h(d.due_date.split('-').reverse().join('/')) : 'Aucun délai promis') + '</small>', f(d.amount));
     }).join('') + '<div class="cwz-total">' + line('Total des dettes', f(fl(total)), 'cwz-h') + '</div>');
   }
-  var extraCredit = function (inner) { return '<details class="cwz-more"><summary>Ajouter un crédit non enregistré</summary>' + grid(inner) + '</details>'; };
+  var extraCredit = function (inner) { return '<details class="cwz-more"><summary>Ajouter un crédit non enregistré</summary><div class="cwz-muted">Seulement pour un crédit jamais saisi en vente. Ne ressaisissez pas les dettes déjà affichées : elles seraient comptées deux fois.</div>' + grid(inner) + '</details>'; };
   function pumpNames(ids) {
     return [...new Set((W.cu.counters || []).filter(function (c) { return ids.includes(c.pump_id); }).map(function (c) { return c.pump; }))].join(', ') || 'aucune pompe';
   }
@@ -102,7 +103,7 @@
         steps.push({ id: 'remise', emp: t, title: 'Remise de ' + t.name, guide: 'Comptez avec l’employé ce qu’il remet, moyen de paiement par moyen de paiement.', html: card('<div class="cwz-muted">Pompes : ' + h(pumpNames(t.pump_ids || [])) + (t.opening_float > 0 ? ' · fonds de départ ' + f(t.opening_float) + ', à remettre avec la recette' : '') + '</div>' + grid(payFields(Number(t.id))) + extraCredit(field('er' + Number(t.id), 'À crédit'))) });
       });
       steps.push(others(true));
-      if (W.extra.debts && W.extra.debts.length) steps[0].html = debtsHtml(W.extra.debts) + steps[0].html;
+      steps[0].html = debtsHtml(W.extra.debts) + steps[0].html;
     } else {
       var fields = split ? field('cw_solo', 'Espèces remises') + field('pm', 'Mobile money') + field('pc', 'Carte') : payFields(0);
       steps.push({ id: 'remise', title: team[0] ? 'Remise de ' + team[0].name : 'Remise de caisse', guide: 'Saisissez ce qui a été réellement remis, moyen de paiement par moyen de paiement.', html: debtsHtml(W.extra.debts) + card(grid(fields) + extraCredit(field('pk', 'À crédit') + clientSelect())) });
