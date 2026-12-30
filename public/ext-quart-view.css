@@ -85,3 +85,12 @@
 .qv-team small{display:block;font-size:12px;opacity:.75}
 .qv-team .qv-av{width:48px;height:48px;font-size:16px;flex:none;grid-row:auto}
 .qv-click{cursor:pointer}.qv-click:hover,.qv-click:focus-visible{background:#eaf0ff}
+/* En-tête du quart : les cases passent à la ligne selon la place réelle (zoom, menu ouvert), sans se chevaucher. */
+.qv{container-type:inline-size}
+.qv-id{flex-basis:100%}
+.qv-kpis{flex:1 1 100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+.qv-tile{border-top:1px solid var(--qv-line);margin-top:-1px;overflow:hidden}
+.qv-tile>div{min-width:0}
+.qv-tile b{white-space:normal;overflow-wrap:anywhere}
+@container (min-width:1500px){.qv-id{flex-basis:250px}.qv-kpis{flex:1 1 0;grid-template-columns:repeat(6,minmax(0,1fr))}}
+@container (max-width:640px){.qv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.qv-tico{display:none}}
