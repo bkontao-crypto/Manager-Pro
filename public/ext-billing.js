@@ -10,6 +10,9 @@
     try { return typeof f === 'function' ? f(n) : Number(n || 0).toLocaleString('fr-FR'); } catch (e) { return String(n); }
   }
 
+  // Date seule au format JJ/MM/AAAA (le serveur renvoie un horodatage)
+  function frDate(d) { var s = String(d).slice(0, 10).split('-'); return s.length === 3 ? s.reverse().join('/') : String(d); }
+
   var BST = { brouillon: 'Brouillon', emise: 'Émise', partielle: 'Partiellement payée', payee: 'Payée', annulee: 'Annulée' };
   var BPAY = { non_regle: 'Non réglée', partiel: 'Partiellement réglée', solde: 'Soldée' };
   var BF = { q: '', customer_id: '', status: '', payment: '', from: '', to: '' };
@@ -238,7 +241,7 @@
     modal('<h3 style="margin-top:0">Facture ' + esc(inv.invoice_no) + ' · <span class="tag">' + esc(inv.status) + '</span></h3>' +
       '<p>' + (inv.customer_name ? 'Client : <b>' + (inv.customer_id && typeof window.showCli === 'function' ? '<a href="javascript:void(0)" onclick="showCli(' + Number(inv.customer_id) + ')">' + esc(inv.customer_name) + '</a>' : esc(inv.customer_name)) + '</b><br>' : '') +
       'TTC : <b>' + money(inv.total_ttc) + '</b> · Payé : ' + money(inv.amount_paid) + ' · Reste : <b>' + money(rest) + '</b>' +
-      (inv.due_date ? '<br>Échéance : ' + esc(inv.due_date) : '') +
+      (inv.due_date ? '<br>Échéance : ' + esc(frDate(inv.due_date)) : '') +
       (inv.sale_id ? '<br>Liée à la vente #' + inv.sale_id : '') +
       (inv.attribution === 'quart' ? '<br>Quart n° ' + esc(inv.shift_number) + (inv.employee_name ? ' · employé : <b>' + esc(inv.employee_name) + '</b>' : '') : '') +
       (inv.attribution === 'commanditaire' ? '<br>Hors quart · commanditaire : <b>' + esc(inv.ordered_by_login || '—') + '</b>' : '') +
@@ -254,30 +257,42 @@
   window.billIssue = async function (id) {
     try {
       var cx = await G('/invoices/' + id + '/issue-context');
-      if (!cx.customer_id) { toast('Choisissez un client avant de valider la facture (elle constitue une créance suivie sur sa fiche).', 'error'); return; }
       var emps = (!cx.has_employee && cx.shift_open) ? await G('/employees').catch(function () { return []; }) : [];
       var info = cx.shift_open
         ? '<p class="tag ok" style="display:block;padding:8px">Quart n° ' + esc(cx.shift.number) + ' ouvert : la facture sera rattachée à ce quart, comptée dans le chiffre d’affaires, et le stock des produits sera diminué.</p>'
         : '<p class="tag" style="display:block;padding:8px;background:#fff7e6;color:#8a5a00">ℹ️ Information : aucun quart n’est ouvert. La facture ne sera liée à aucun quart. Si vous continuez, elle vous sera attribuée comme commanditaire et mentionnée comme telle. Le stock des produits sera diminué dès la validation.</p>';
-      var pump = '';
+      // Brouillon sans client : le choix se fait ici, sans devoir recréer la facture
+      var client = '';
+      if (!cx.customer_id) {
+        var custs = await G('/customers').catch(function () { return []; });
+        client = '<label>Client (obligatoire)<select id="bi_cust"><option value="">— Choisir le client —</option>' +
+          (custs || []).filter(function (c) { return c.active !== false; }).map(function (c) { return '<option value="' + Number(c.id) + '">' + esc(c.name) + '</option>'; }).join('') + '</select></label>';
+      }
+      var pump = '', blocked = false;
       if (cx.needs_pump) {
-        if (!cx.pumps.length) { toast('Aucune pompe active ne distribue le carburant de cette facture.', 'error'); return; }
+        blocked = !cx.pumps.length;
+        var why = '';
+        if (blocked) {
+          var has = (cx.station_pumps || []).map(function (p) { return p.name + ' (' + ((p.products || []).join(', ') || 'aucun compteur') + (p.status === 'active' ? '' : ' · inactive') + ')'; }).join(' ; ');
+          why = '<p class="tag" style="display:block;padding:8px;background:#fdecea;color:#b3261e">Aucune pompe active n’a de compteur relié à ' + esc((cx.fuels || []).join(', ')) + ' dans cette station. ' +
+            (has ? 'Pompes actuelles : ' + esc(has) + '.' : 'Aucune pompe n’est enregistrée.') + ' Ajoutez ou activez la pompe et son compteur dans « Pompes », puis revenez valider.</p>';
+        }
         pump = '<h4 style="margin-bottom:4px">Cette vente a-t-elle été servie avec une pompe ?</h4>' +
-          '<p class="muted" style="margin-top:0">Choisissez la pompe (obligatoire). ' + (cx.shift_open ? 'L’index du compteur choisi avancera du nombre de litres facturés.' : 'Aucun quart n’est ouvert : l’index du compteur choisi avancera des litres facturés et le stock de la cuve sera diminué.') + '</p>' +
-          '<label>Pompe<select id="bi_pump"><option value="">— Choisir la pompe —</option>' +
-          cx.pumps.map(function (p) { return '<option value="' + Number(p.id) + '">' + esc(p.name) + ' · ' + esc((p.products || []).join(', ')) + '</option>'; }).join('') + '</select></label><div id="bi_counters"></div>';
+          '<p class="muted" style="margin-top:0">Choisissez la pompe (obligatoire). ' + (cx.shift_open ? 'L’index du compteur choisi avancera du nombre de litres facturés.' : 'Aucun quart n’est ouvert : l’index du compteur choisi avancera des litres facturés et le stock de la cuve sera diminué.') + '</p>' + why +
+          '<label>Pompe<select id="bi_pump"' + (blocked ? ' disabled' : '') + '><option value="">' + (blocked ? '— Aucune pompe disponible —' : '— Choisir la pompe —') + '</option>' +
+          cx.pumps.map(function (p) { return '<option value="' + Number(p.id) + '"' + (cx.pumps.length === 1 ? ' selected' : '') + '>' + esc(p.name) + ' · ' + esc((p.products || []).join(', ')) + '</option>'; }).join('') + '</select></label><div id="bi_counters"></div>';
       }
       var emp = emps.length
         ? '<label>Employé responsable<select id="bi_emp"><option value="">— Choisir —</option>' + emps.map(function (e) { return '<option value="' + Number(e.id) + '">' + esc([e.first_name, e.last_name].filter(Boolean).join(' ')) + '</option>'; }).join('') + '</select></label>'
         : '';
       var served = '<label>Qui a servi ?<select id="bi_server"><option value="">— Choisir —</option>' +
         (cx.servers || []).map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.name) + (s.role ? ' · ' + esc(s.role) : '') + '</option>'; }).join('') + '</select></label>';
-      modal('<h3 style="margin-top:0">Valider la facture</h3>' + info + pump + served + emp +
+      modal('<h3 style="margin-top:0">Valider la facture</h3>' + info + client + pump + served + emp +
         '<div class="r" style="margin-top:12px"><button class="b2" onclick="closeM()">Annuler</button>' +
-        '<button id="bi_ok">' + (cx.shift_open ? 'Valider la facture' : 'Continuer et valider') + '</button></div>');
+        '<button id="bi_ok"' + (blocked ? ' disabled' : '') + '>' + (cx.shift_open ? 'Valider la facture' : 'Continuer et valider') + '</button></div>');
       var pumpSel = document.getElementById('bi_pump');
       // Un choix de compteur par carburant de la facture, limité à la pompe retenue (présélectionné s'il est seul)
-      if (pumpSel) pumpSel.onchange = function () {
+      var showCounters = function () {
         var p = cx.pumps.find(function (x) { return String(x.id) === pumpSel.value; });
         var byProduct = {};
         ((p && p.counters) || []).forEach(function (k) { (byProduct[k.product_id] = byProduct[k.product_id] || []).push(k); });
@@ -286,10 +301,13 @@
           return '<label>Compteur · ' + esc(ks[0].product) + '<select class="bi_counter">' +
             (ks.length > 1 ? '<option value="">— Choisir le compteur —</option>' : '') +
             ks.map(function (k) { return '<option value="' + Number(k.id) + '">Compteur ' + Number(k.counter_number) + ' · index ' + Number(k.current_index).toLocaleString('fr-FR') + '</option>'; }).join('') + '</select></label>';
-        }).join('');
+        }).join('') || '<label>Compteur<select disabled><option>' + (blocked ? '— Aucun compteur disponible —' : '— Choisissez d’abord la pompe —') + '</option></select></label>';
       };
+      if (pumpSel) { pumpSel.onchange = showCounters; showCounters(); }
       document.getElementById('bi_ok').onclick = async function () {
         var body = {};
+        var custSel = document.getElementById('bi_cust');
+        if (custSel && !custSel.value) { toast('Choisissez le client.', 'error'); return; }
         if (cx.needs_pump) {
           var pv = document.getElementById('bi_pump').value;
           if (!pv) { toast('Sélectionnez la pompe : c’est obligatoire pour valider une facture de carburant.', 'error'); return; }
@@ -306,6 +324,7 @@
         if (!cx.shift_open) body.no_shift_ack = true;
         this.disabled = true;
         try {
+          if (custSel) await api('PATCH', '/invoices/' + id, { customer_id: Number(custSel.value) });
           await Po('/invoices/' + id + '/issue', body);
           toast('Facture validée', 'success');
           closeM();
