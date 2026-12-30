@@ -1,5 +1,9 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2026-12-30 — deux tests réparés (`fix/tests-rapport-quart-excel`)
+- `shift-report-share-unit.js` (base simulée incomplète) et `excel.js` (identifiant du lanceur ignoré). Aucun code de l'application modifié. `npm test` : 16/16.
+
+
 ## 2026-12-30 — réinitialisation et restauration client (`fix/reinitialisation-client-journal`)
 - Corrigées et testées sur base jetable (`npm run test:client-reset`) ; non fusionnées, non déployées. Détail : `Dossier CHANGELOG/REINITIALISATION_CLIENT_2026-12-30.md`.
 - À la réconciliation avec la branche Storage (#119) : conflit attendu dans `src/tenant-backups.js`.
