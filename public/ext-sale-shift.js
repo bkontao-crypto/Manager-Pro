@@ -34,6 +34,16 @@
   }
 
   // Client choisi = dette : le paiement « crédit » est imposé ; « Aucun » rend le choix libre.
+  // Champ facultatif replié derrière un bouton ; il s'ouvre au clic (ou dès que « Crédit client » est choisi).
+  function collapsible(field, text) {
+    const label = field.closest('label'), btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'b2'; btn.textContent = text;
+    const open = () => { label.style.display = ''; btn.style.display = 'none'; };
+    label.before(btn); label.style.display = 'none';
+    btn.onclick = () => { open(); field.focus(); };
+    if (field.tagName === 'SELECT') field.closest('.sp').querySelectorAll('.pay[data-c="credit"]').forEach(b => b.addEventListener('click', open));
+  }
+
   function lockCredit(cli, pay, sel, opts) {
     cli.onchange = () => {
       const credit = opts.find(o => o[2] !== false && (o[3] === 'credit' || o[0] === 'credit'));
@@ -166,6 +176,8 @@
     document.querySelectorAll('#fpb .pay').forEach(b => { b.onclick = () => { $('#fp').value = b.dataset.c; syncPay(); }; });
 
     lockCredit($('#fu'), $('#fp'), '#fpb .pay', payOpts);
+    collapsible($('#fu'), '＋ Client (vente à crédit)');
+    collapsible($('#fcard'), '＋ Carte flotte');
 
     window.FM = 'index';
     window.FX = {};
@@ -382,6 +394,7 @@
     function syncP() { const v = $$('ppay').value; document.querySelectorAll('#ppb .pay').forEach(b => { const on = b.dataset.c === v; b.classList.toggle('selected', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
     document.querySelectorAll('#ppb .pay').forEach(b => { b.onclick = () => { $$('ppay').value = b.dataset.c; syncP(); }; });
     lockCredit($$('pc'), $$('ppay'), '#ppb .pay', payOpts);
+    collapsible($$('pc'), '＋ Client (vente à crédit)');
     $$('pp').onchange = calcP; $$('pq').oninput = calcP; calcP();
     $$('pok').onclick = async () => {
       const { tot, q } = calcP(), btn = $$('pok');

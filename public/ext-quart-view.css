@@ -84,3 +84,4 @@
 .qv-team b{display:block;font-size:14px;overflow-wrap:anywhere}
 .qv-team small{display:block;font-size:12px;opacity:.75}
 .qv-team .qv-av{width:48px;height:48px;font-size:16px;flex:none;grid-row:auto}
+.qv-click{cursor:pointer}.qv-click:hover,.qv-click:focus-visible{background:#eaf0ff}

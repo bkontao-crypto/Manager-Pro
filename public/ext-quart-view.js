@@ -22,7 +22,25 @@
     gap: SVG('<path d="M12 3v18M5 8h14M5 16h14"/>')
   };
 
-  function tile(label, icon, value, sub) {
+  // Sommes d'une liste pour des employés donnés.
+  const ofEmps = (list, ids) => (list || []).filter(x => ids.includes(Number(x.employee_id)));
+  const total = list => list.reduce((a, x) => a + Number(x.amount || 0), 0);
+  let current = null;
+
+  // Détail ouvert par les tuiles « Ventes de produits » et « Crédit », regroupé par employé.
+  window.qvDetail = function (kind) {
+    const cu = current || {}, list = (kind === 'debts' ? cu.debts : cu.sold_products) || [];
+    const name = id => ((cu.team || []).find(t => Number(t.id) === Number(id)) || {}).name || 'Non attribué à un employé';
+    const groups = new Map();
+    list.forEach(x => { const k = name(x.employee_id); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+    const body = [...groups].map(([who, l]) => '<h4>' + esc(who) + ' : ' + money(total(l)) + '</h4><ul>' + l.map(x => '<li>' +
+      (kind === 'debts' ? esc(x.customer || 'Client') : esc(x.product) + ' × ' + num(x.qty, 0)) + ' : ' + money(x.amount) + '</li>').join('') + '</ul>').join('');
+    modal('<h3>' + (kind === 'debts' ? 'Dettes accordées' : 'Produits vendus') + ' par employé</h3>' + (body || '<p>Rien pour ce quart.</p>') +
+      '<div class="r"><button type="button" class="b2" onclick="closeM()">Fermer</button></div>');
+  };
+
+  function tile(label, icon, value, sub, detail) {
+    if (detail) return '<div class="qv-tile qv-click" role="button" tabindex="0" onclick="qvDetail(\'' + detail + '\')" onkeydown="if(event.key===\'Enter\')qvDetail(\'' + detail + '\')"><span class="qv-tico">' + icon + '</span><div><small>' + esc(label) + ' ▸</small><b>' + value + '</b></div></div>';
     return '<div class="qv-tile"><span class="qv-tico">' + icon + '</span><div><small>' + esc(label) + '</small>' +
       '<b>' + value + '</b>' + (sub ? '<em>' + sub + '</em>' : '') + '</div></div>';
   }
@@ -45,11 +63,16 @@
     const team = Array.isArray(cu.team) ? cu.team : [];
     const pumpNames = t => pumps.filter(p => (t.pump_ids || []).map(Number).includes(Number(p.pump_id))).map(p => 'Pompe ' + p.number).join(', ');
     return '<div class="qv-team"><h3>Employés du quart</h3>' + (team.length
-      ? '<ul>' + team.map(t => '<li>' + avatar(t) + '<div><b>' + esc(t.name) + '</b><small>' + esc([t.role || 'Employé', pumpNames(t) || 'Sans pompe'].join(' – ')) + '</small></div></li>').join('') + '</ul>'
+      ? '<ul>' + team.map(t => '<li>' + avatar(t) + '<div><b>' + esc(t.name) + '</b><small>' + esc([t.role || 'Employé', pumpNames(t) || 'Sans pompe'].join(' – ')) + '</small>' + (pumpNames(t) ? '' : '<small>Produits : ' + money(total(ofEmps(cu.sold_products, [Number(t.id)]))) + ' · Dettes : ' + money(total(ofEmps(cu.debts, [Number(t.id)]))) + '</small>') + '</div></li>').join('') + '</ul>'
       : '<p>Aucun employé enregistré sur ce quart.</p>') + '</div>';
   }
 
-  function pumpCard(p, team) {
+  function pumpCard(p, team, cu, seen) {
+    // Un employé affecté à plusieurs pompes : ses produits et dettes ne sont comptés que sur la première.
+    const ids = (p.employees || []).map(e => Number(e.id)).filter(id => !seen.has(id));
+    ids.forEach(id => seen.add(id));
+    const extra = ids.length ? '<li><span>' + ICON.cart + ' Produits vendus</span><b>' + money(total(ofEmps(cu.sold_products, ids))) + '</b></li>' +
+      '<li><span>' + ICON.card + ' Dettes accordées</span><b>' + money(total(ofEmps(cu.debts, ids))) + '</b></li>' : '';
     const on = (p.employees || []).length > 0;
     const who = on ? p.employees.map(e => e.name).filter(Boolean).join(' · ') : 'Aucun employé affecté';
     const role = on ? (p.employees[0].role || 'Employé') : '—';
@@ -61,7 +84,7 @@
         : '<div class="qv-av off">–</div>') +
       '<div class="qv-pname"><b>' + esc(who) + '</b><small>' + esc(role) + ' – ' + esc(p.name || ('Pompe ' + p.number)) + '</small></div>' +
       '<ul class="qv-pstats">' + productRows(p) +
-      '<li><span>' + ICON.receipt + ' Nombre de ventes</span><b>' + num(p.n, 0) + '</b></li>' +
+      '<li><span>' + ICON.receipt + ' Nombre de ventes</span><b>' + num(p.n, 0) + '</b></li>' + extra +
       '</ul></div>' +
       '<footer><span>Total recette Pompe ' + esc(p.number) + '</span><b>' + money(p.recette) + '</b></footer>' +
       '</article>';
@@ -100,6 +123,7 @@
   };
 
   window.quartPanelHtml = function (cu, opts) {
+    current = cu;
     const idle = (cu.idle_pump_ids || []).map(Number);
     const pumps = (Array.isArray(cu.pumps) ? cu.pumps : []).filter(p => !idle.includes(Number(p.pump_id)));
     const prodTotal = Number((cu.sales || {}).total || 0), prodN = Number((cu.sales || {}).n || 0);
@@ -118,15 +142,15 @@
         '</div>' +
         '<div class="qv-kpis">' +
           tile('Caisse initiale', ICON.wallet, money(cu.opening_cash)) +
-          tile('Ventes de produits', ICON.chart, money(prodTotal)) +
-          tile('Crédit', ICON.card, money((cu.credit || {}).total || 0)) +
+          tile('Ventes de produits', ICON.chart, money(prodTotal), '', 'sold_products') +
+          tile('Crédit', ICON.card, money((cu.credit || {}).total || 0), '', 'debts') +
           tile('Carburant déclaré', ICON.drop, num(liters, 0) + ' L') +
           tile('Dépense', ICON.receipt, money((cu.expenses || {}).total || 0)) +
           tile('Chef de quart', ICON.person, esc(cu.chief || '—')) +
         '</div>' +
       '</div>' +
       teamHtml(cu, pumps) +
-      '<div class="qv-pumps' + (pumps.length > 2 ? ' qv-many' : '') + '">' + (pumps.length ? pumps.map(p => pumpCard(p, cu.team || [])).join('') : '<p class="qv-empty">Aucune pompe active sur cette station.</p>') + '</div>' +
+      '<div class="qv-pumps' + (pumps.length > 2 ? ' qv-many' : '') + '">' + (pumps.length ? pumps.map((p => x => pumpCard(x, cu.team || [], cu, p))(new Set())).join('') : '<p class="qv-empty">Aucune pompe active sur cette station.</p>') + '</div>' +
       '<div class="qv-actions">' + actions(cu) + '</div>' +
       anomaliesHtml(cu) +
       '<div class="qv-total">' +
