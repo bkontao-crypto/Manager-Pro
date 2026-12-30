@@ -1,4 +1,4 @@
--- Test SQL réel de la migration 137 sur PostgreSQL jetable GitHub Actions.
+-- Test SQL réel de la migration 140 sur PostgreSQL jetable GitHub Actions.
 -- Toutes les écritures sont annulées en fin de script.
 BEGIN;
 

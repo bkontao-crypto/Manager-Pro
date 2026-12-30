@@ -1,4 +1,13 @@
 # État actuel et suivi — Station Manager Pro
+
+## 2026-12-30 — branche Storage réconciliée avec `main` (`chore/storage-reconciliation-main`)
+- Migrations Storage renumérotées de 137–143 en **140–146** (137–139 sont prises par `main`, déjà en production). Les notes plus anciennes citent les nouveaux numéros.
+- Une base d'essai ayant reçu les anciens noms rejouera 140–146 : sans effet (migrations rejouables).
+- Comportement de `main` rétabli : la réinitialisation client conserve les réglages ; la restauration les remplace seulement si l'archive les contient.
+- **À traiter (présent aussi sur `main`)** : réinitialisation client refusée (409 « audit_logs est en ajout seul ») dès que le client a une ligne au journal ; la restauration client passe par le même effacement (non testée dans ce cas).
+- Restent en échec : `test/links-audit-static.js` (route `POST /admin/maintenance/storage-deletions/retry` sans écran) ; `test/excel.js` (échoue aussi sur `main`).
+- Non fusionnée, non déployée.
+
 > Suivi 2026-12-29 — branche isolée `feat/supabase-storage-test`. PR #110 et PR #112 fusionnées uniquement dans cette branche. CI #257 (`52467287865`) réussie : exécution réelle du script PowerShell de sauvegarde, création du ZIP, extraction indépendante, contrôle intégral du manifeste/tailles/SHA-256 et restauration du dump PostgreSQL + Storage depuis le ZIP sur deux bases et préfixes jetables ; contrôle `UPLOAD_DIR` et exclusion des secrets. Le parseur PowerShell passe aussi sur `windows-latest`. `main`, bases réelles, bucket de production et Render restent hors périmètre. Limites : exécution du script complète sous PowerShell 7/Linux, pas encore sous Windows natif ; inventaire runtime des fichiers locaux Render non effectué.
 
 > Suivi 2026-12-30 (Storage, PR #114) : rapports PDF de la plateforme dans Storage (migration 143) et couverts par la migration historique ; restauration plateforme remet les fichiers cités ; écran d'envoi et de téléchargement des documents RH ; `receipt_url` refusé s'il vise une référence interne. Restent : inventaire sur les données réelles, préproduction Render, réconciliation avec `main`. Échecs déjà présents sur la branche avant ces changements : 10 tests statiques et 3 suites de `npm test` (ui, station-refs, gaps-space).
@@ -9,19 +18,51 @@
 Mis à jour le 2026-11-24. Fusionne l'ancien état actuel et le suivi d'exécution. Référence technique : `docs/REFERENCE.md`.
 Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 les complète jusqu'au 2026-11-24.
 
+## 2026-12-28 — Vérification de cohérence et corrections
+Voir `Dossier CHANGELOG/CORRECTIONS_COHERENCE_2026-12-28.md`. Branche `fix/audit-coherence`, mise en ligne en attente d'accord. Restant : bibliothèques à mettre à jour.
+
 ## 0. Dernier commit vérifié
 - `origin/main` : `0364208` (2026-11-24), vérifié par `git fetch` le 2026-11-24 ; la suite de tests ci-dessous a été rejouée sur ce commit. Branches distantes : seule `main` (`git branch -r`).
 - 49 commits depuis l'ancien repère `57cf79d` ; liste et conséquences : section 9.
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
+> Ajout 2026-12-30 (validation) : fenêtre de validation toujours affichée, client au choix, explication si aucune pompe (`Dossier CHANGELOG/VALIDATION_FACTURE_CHAMPS_VISIBLES_2026-12-30.md`). Branche `correctif/validation-facture`, **mise en ligne en attente d'accord**.
+
+> Ajout 2026-12-30 (compteur) : facture de carburant hors quart, l'index du compteur choisi avance, et « qui a servi » est enregistré (`Dossier CHANGELOG/FACTURE_CARBURANT_COMPTEUR_2026-12-30.md`). Fusionné (PR #116), en ligne sur Render le 2026-12-30 00:11 UTC (déploiement automatique ; base : Supabase `Station_Manager_Pro`, migration 139 appliquée).
+
+> Ajout 2026-12-29 (factures) : un règlement depuis la fiche client solde les factures du client (`Dossier CHANGELOG/FACTURES_REGLEMENT_FICHE_CLIENT_2026-12-29.md`). Fusionné (PR #111), en ligne le 2026-12-29.
+
+> Ajout 2026-12-29 (argent) : salaire conservé à l'annulation d'un quart, ventes annulées retirées du journal financier, crédit carburant refusé aux clients archivés ou bloqués (`Dossier CHANGELOG/CORRECTIONS_ARGENT_2026-12-29.md`). Fusionné (PR #108), en ligne le 2026-12-29. Restant : ventes annulées avant correction, trop-payé de paie non retenu.
+
+> Ajout 2026-12-29 (messagerie, retour) : messagerie plein écran et bouton retour du téléphone (`Dossier CHANGELOG/MESSAGERIE_PLEIN_ECRAN_RETOUR_2026-12-29.md`). Poussé sur `main` à la demande du propriétaire.
+
+> Ajout 2026-12-28 (installation) : `npm run setup` ne crée plus de station (`Dossier CHANGELOG/SETUP_SANS_STATION_2026-12-28.md`). Station orpheline de la base en ligne : à traiter avec le propriétaire.
+
+> Ajout 2026-12-28 (anglais) : traduction des écrans à l'affichage (`Dossier CHANGELOG/TRADUCTION_ANGLAISE_ECRANS_2026-12-28.md`). Branche `feat/traduction-anglaise`, non fusionnée. **Prochaine tâche** : essai des écrans connectés en anglais par le propriétaire, puis fusion.
+
+> Ajout 2026-12-28 (saisie téléphone) : `Dossier CHANGELOG/SAISIE_TELEPHONE_2026-12-28.md`. Fusionné (PR #92, 37b8903), déployé le 2026-12-28. **Reste** : essai sur téléphone.
+
+> Ajout 2026-12-28 (notification → page) : `Dossier CHANGELOG/NOTIFICATION_OUVRE_LA_PAGE_2026-12-28.md`. Fusionné (PR #90, 8723851), en ligne le 2026-12-28 (inclus dans le déploiement 26a4fd1). **Reste** : publier l'APK 1.3.0, essai sur téléphone.
+
+> Ajout 2026-12-27 (APK 1.2.0) : mis en téléchargement sur la page « À propos » (`Dossier CHANGELOG/APK_1.2.0_EN_TELECHARGEMENT_2026-12-27.md`). Fusionné (PR #89, 37dacad), déployé le 2026-12-28 (statut « live »). **Reste** : configuration Firebase sur Render, essai sur téléphone.
+> Ajout 2026-12-28 (menu) : une icône dédiée par sous-onglet, sans doublon, et barre du bas en pictogrammes, dans `public/ext-nav-icons.js` (`Dossier CHANGELOG/ICONES_MENU_2026-12-28.md`).
+
+> Ajout 2026-12-28 (caisse) : un employé seul ne répond que de sa remise ; caisse initiale reprise du solde (`Dossier CHANGELOG/CAISSE_RESPONSABILITE_EMPLOYE_SEUL_2026-12-28.md`). Accord du propriétaire le 2026-12-28, mise en ligne par fusion. **Prochaine tâche** : contrôle d’une clôture sur le site.
+
+> Ajout 2026-12-27 (alerte dette) : `Dossier CHANGELOG/ALERTE_DETTE_2026-12-27.md`. Poussé sur `main` le 2026-12-28 à la demande du propriétaire (migration 137). **Prochaine tâche** : contrôle sur le site.
+
+> Ajout 2026-12-27 (filtre présences) : filtre « Du … Au » sur les présences (même CHANGELOG). Accord du propriétaire le 2026-12-27, mise en ligne par fusion. **Prochaine tâche** : contrôle sur le site.
+
+> Ajout 2026-12-27 (présences) : gestion complète des présences, pointage par QR code, présence automatique (migration 135, `Dossier CHANGELOG/GESTION_PRESENCES_2026-12-27.md`). Fusionné (PR #80, 6f3dfe9), déploiement Render déclenché avec succès. **Prochaine tâche** : essai avec un vrai téléphone.
+
+> Ajout 2026-12-27 (rapport de quart) : présentation modernisée (`Dossier CHANGELOG/RAPPORT_QUART_PRESENTATION_2026-12-27.md`). Branche `amelioration/rapport-de-quart`, non fusionnée. **Prochaine tâche** : relecture par le propriétaire (mode sombre, téléphone), puis fusion.
+
 > Ajout 2026-12-27 (notifications immédiates APK) : Firebase, inactif tant que `FCM_GOOGLE_SERVICES` et `FCM_SERVICE_ACCOUNT` ne sont pas renseignées sur Render (`Dossier CHANGELOG/NOTIFICATIONS_IMMEDIATES_APK_2026-12-27.md`). Demandé par le propriétaire. Fusionné (PR #85, f12d022), déployé le 2026-12-27 (statut « live », table `fcm_tokens` vérifiée en base ; APK compilé par GitHub). **Reste** : compte Firebase, nouvel APK, essai sur téléphone.
 
 > Ajout 2026-12-27 (notifications APK) : le bouton ouvre les réglages de l'application (`Dossier CHANGELOG/NOTIFICATIONS_APPLI_ANDROID_2026-12-27.md`). Fusionné (PR #83, dff563c), déployé le 2026-12-27 (statut « live »). **Prochaine tâche** : essai sur téléphone par le propriétaire.
 
 > Ajout 2026-12-27 (clôture compacte) : `Dossier CHANGELOG/CLOTURE_QUART_COMPACTE_2026-12-27.md`. Branche `fix/cloture-compacte`, poussée, non fusionnée.
-
-> Ajout 2026-12-27 (présences) : gestion complète des présences, pointage par QR code, présence automatique (migration 135, `Dossier CHANGELOG/GESTION_PRESENCES_2026-12-27.md`). Branche `feat/gestion-presences`, non fusionnée. **Prochaine tâche** : accord du propriétaire, fusion, puis essai avec un vrai téléphone.
 
 > Ajout 2026-12-27 (compta) : stock de départ repris en ouverture, plus en résultat (`Dossier CHANGELOG/COMPTA_STOCK_DE_DEPART_2026-12-27.md`). Fusionné (PR #79, f9d23c6), déployé le 2026-12-27 (statut « live »). **Prochaine tâche** : contrôle sur le site par le propriétaire.
 
@@ -256,3 +297,5 @@ repo-hygiene 7/7 ; sw-coherence 8/8 ; banner-static 15 contrôles OK ; migration
 
 - Run #254 (`52465639773`) : succès des deux jobs `storage-tests` et `windows-backup-script-syntax`. La nouvelle assertion statique, les contrôles négatifs du manifeste, les échanges bucket privé, la restauration PostgreSQL + Storage, la suppression client et l'analyse PowerShell sur `windows-latest` passent.
 - Le script Windows reste à exécuter dans un environnement Windows de sauvegarde réel avec des paramètres de test dédiés ; la validation de syntaxe ne remplace pas un test de création et de restauration de l'archive ZIP complète.
+> 2026-12-29 (contrôle du contrat) : branche `correctif/controle-contrat`, non fusionnée (`Dossier CHANGELOG/CONTROLE_CONTRAT_2026-12-29.md`). **Prochaine tâche** : fusion par le propriétaire.
+> 2026-12-29 (règles de paie par station) : branche `correctif/regles-paie-par-station` (`Dossier CHANGELOG/REGLES_PAIE_PAR_STATION_2026-12-29.md`). **Prochaine tâche** : fusion, puis vérification des règles communes en production.

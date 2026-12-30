@@ -54,10 +54,10 @@ let restoreClient;
 async function applySourceSchema(client) {
   const migration = name => fs.readFileSync(path.join(__dirname, '..', 'migrations', name), 'utf8');
   await client.query(migration('060_stored_files.sql'));
-  await client.query(migration('137_supabase_storage.sql'));
+  await client.query(migration('140_supabase_storage.sql'));
   await client.query('CREATE TABLE purchase_attachments (id BIGSERIAL PRIMARY KEY, data BYTEA NOT NULL); CREATE TABLE expense_receipts (id BIGSERIAL PRIMARY KEY, data BYTEA NOT NULL); CREATE TABLE message_attachments (id BIGSERIAL PRIMARY KEY, file_path TEXT NOT NULL, file_name TEXT NOT NULL DEFAULT \'legacy.pdf\', mime_type TEXT, size_bytes INTEGER);');
-  await client.query(migration('139_storage_attachments.sql'));
-  await client.query(migration('140_messaging_storage.sql'));
+  await client.query(migration('142_storage_attachments.sql'));
+  await client.query(migration('143_messaging_storage.sql'));
 }
 async function insertFixtures(client) {
   for (const file of fixtures) {

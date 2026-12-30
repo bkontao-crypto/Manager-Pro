@@ -155,7 +155,9 @@ const { loadContractForUser, featureOn } = require('./contracts');
 app.use('/api', async (req, res, next) => {
   try {
     if (!req.user || req.user.is_global) return next();
-    const path = req.path || '';
+    // Express ignore la casse et le « / » final pour choisir la route : le contrôle du contrat doit comparer la même adresse,
+    // sinon /api/HR/... ou /api/reports/client-profit/ contournent les modules non inclus.
+    const path = (req.path || '').toLowerCase().replace(/\/+$/, '');
     // Audit performance (phase 2) : client_id déjà résolu par auth (req.user.client_id).
     const contract = await loadContractForUser(req.user.id, false, req.user.client_id);
     req.contract = contract;
@@ -290,6 +292,7 @@ app.use('/api', require('./notification_rules').r); // Règles notification rapp
 app.use('/api', require('./purchases'));
 app.use('/api', require('./purchase_orders')); // Exploitation › Bon de commande
 app.use('/api', require('./fuelsales'));
+app.use('/api', require('./debt_due').r); // Alerte dette : délai de paiement, suivi et interrupteur
 app.use('/api', require('./qr_codes')); // Scan QR des pompes : QR Codes, étiquettes PDF, journal, vérification d'un scan
 app.use('/api', require('./hr'));
 app.use('/api', require('./employee_access'));   // rôle individuel par employé

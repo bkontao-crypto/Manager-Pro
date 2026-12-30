@@ -45,7 +45,7 @@ const section = t => console.log('\n' + t);
   const reg = (await call('GET', '/cash/registers')).j[0];
 
   section('Quart : ventes carburant par index, litres et montant');
-  r = await call('POST', '/shifts/open', { kind: 'Matin', cash_register_id: reg.id, opening_cash: 50000, employee_ids: [emp.id], pump_assignments: [{ employee_id: emp.id, pump_id: pump.id }], counters: [{ counter_id: counter.id, index_start: 1000 }] });
+  r = await call('POST', '/shifts/open', { kind: 'Matin', cash_register_id: reg.id, opening_cash: 50000, opening_reason: 'Essai', employee_ids: [emp.id], pump_assignments: [{ employee_id: emp.id, pump_id: pump.id }], counters: [{ counter_id: counter.id, index_start: 1000 }] });
   ok(r.s === 201, 'quart ouvert (caisse 50 000)'); const shift = r.j;
   r = await call('GET', `/sales/fuel/expected?counter_id=${counter.id}`); eq(r.j.expected_old_index, 1000, "ancien index attendu");
   r = await call('POST', '/sales/fuel', { mode: 'index', counter_id: counter.id, index_old: 1000, index_new: 1010, employee_id: emp.id });
@@ -71,6 +71,9 @@ const section = t => console.log('\n' + t);
   r = await call('POST', `/shifts/${shift.id}/close?preview=1`, closeBody); const rep = r.j.report;
   eq(rep.fuel_total, 24000, 'carburant des compteurs : 30 L × 800'); eq(rep.fuel_declared.undeclared, 10998, 'litres non déclarés traités en espèces');
   eq(rep.cash.theoretical, 71000, 'caisse théorique = 50 000 + 24 000 − 4 000 (OM) + 1 000'); eq(rep.cash.gap, -1000, 'écart de caisse');
+  // Awa, seule, répond de sa remise : elle remet 1 000 de moins que ses espèces attendues.
+  closeBody.employee_closings = [{ employee_id: emp.id, counted_cash: rep.employees[0].expected_cash - 1000 }];
+  closeBody.non_cash = {};
   ok((await call('POST', `/shifts/${shift.id}/close`, closeBody)).s === 422, 'clôture avec écarts sans justification refusée');
   r = await call('POST', `/shifts/${shift.id}/close`, { ...closeBody, justification: 'Erreur de rendu de monnaie constatée' });
   ok(r.s === 200 && r.j.report.anomalies.length >= 2, 'clôture validée avec justification');

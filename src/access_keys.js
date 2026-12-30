@@ -263,6 +263,14 @@ admin.post('/admin/access-keys/:id/confirm', principal, body(z.object({ expires_
   res.json({ ok: true, expires_at: rows[0].expires_at });
 }));
 
+// Déclarée AVANT « :id/revoke », sinon « recovery » est pris pour un identifiant de clé.
+admin.post('/admin/access-keys/recovery/revoke', principal, wrap(async (req, res) => {
+  await pool.query('DELETE FROM app_settings WHERE key = $1', [RECOVERY_KEY]);
+  await event('recovery_revoke', { userId: req.user.id });
+  await audit(pool, req, 'sécurité', 'Code de secours Superadmin supprimé', 'app_settings', null, null, null);
+  res.json({ ok: true });
+}));
+
 admin.post('/admin/access-keys/:id/revoke', principal, wrap(async (req, res) => {
   const id = idOf(req);
   const { rows } = await pool.query(
@@ -300,13 +308,6 @@ admin.post('/admin/access-keys/recovery/generate', principal, recoveryAdminLimit
   await audit(pool, req, 'sécurité', 'Code de secours Superadmin généré', 'app_settings', null, null, null);
   res.json({ code });
 }));
-admin.post('/admin/access-keys/recovery/revoke', principal, wrap(async (req, res) => {
-  await pool.query('DELETE FROM app_settings WHERE key = $1', [RECOVERY_KEY]);
-  await event('recovery_revoke', { userId: req.user.id });
-  await audit(pool, req, 'sécurité', 'Code de secours Superadmin supprimé', 'app_settings', null, null, null);
-  res.json({ ok: true });
-}));
-
 admin.get('/admin/access-keys/events', principal, wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT e.id, e.at, e.kind, e.key_id, e.ip, e.detail, COALESCE(u.full_name, u.login) AS user_name

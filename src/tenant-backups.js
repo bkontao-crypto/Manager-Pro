@@ -233,7 +233,9 @@ async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
     const cols = rowsByTable[name].columns || [];
     if (cols.some(c => !live.get(name).cols.includes(c))) throw new HttpError(400, `Schéma incompatible pour la table ${name}.`);
   }
-  const protectedTables = new Set(['clients','client_contracts','stations','users','roles','permissions','role_permissions','licenses','client_licenses','schema_migrations','migrations','app_migrations']);
+  const protectedTables = new Set(['clients','client_contracts','stations','users','roles','permissions','role_permissions','licenses','client_licenses','schema_migrations','migrations','app_migrations','app_settings','settings']);
+  // Réglages : toujours conservés par une réinitialisation ; remplacés par une restauration seulement si l'archive les contient.
+  for (const n of ['app_settings','settings']) if (!reset && rowsByTable[n]) protectedTables.delete(n);
   // Ordre sûr : les boucles de clés étrangères (A -> B -> A) sont résolues en différant une colonne optionnelle (NULL puis mise à jour).
   const fkList = tableNames.flatMap(n => live.get(n).fks);
   const plan = planOrder(tableNames, fkList, (t, c) => !!live.get(t)?.nullable.has(c));

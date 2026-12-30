@@ -107,7 +107,11 @@ function str(v) {
 async function parseXlsx(buf, kind) {
   const meta = KINDS[kind];
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buf);
+  try { await wb.xlsx.load(buf); }
+  catch (e) {
+    console.warn('[import] fichier Excel illisible :', e.message);
+    throw new HttpError(400, 'Fichier illisible : envoyez un fichier Excel (.xlsx). Vous pouvez partir du modèle proposé.');
+  }
   const ws = wb.worksheets[0];
   if (!ws) throw new HttpError(400, 'Fichier Excel vide');
 

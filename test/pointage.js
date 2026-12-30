@@ -76,6 +76,15 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   r = await call('GET', '/hr/v2/pointage/day?date=' + today); ok(r.s === 200 && r.j.rows.length >= 4, 'liste du jour avec les non pointés', r);
   r = await call('GET', '/hr/v2/pointage/summary'); ok(r.s === 200 && r.j.rows.length >= 2, 'historique', r);
 
+  console.log('Filtre entre deux dates');
+  const before = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+  await call('POST', '/hr/v2/pointage/mark', { employee_id: empC, work_date: before, status: 'present' });
+  r = await call('GET', `/hr/v2/pointage/list?from=${before}&to=${today}`); ok(r.s === 200 && r.j.rows.some(x => x.work_date === before) && r.j.rows.some(x => x.work_date === today), 'les deux dates sont incluses', r);
+  r = await call('GET', `/hr/v2/pointage/list?from=${before}&to=${before}`); ok(r.s === 200 && r.j.rows.length === 1, 'hors période : écarté', r);
+  r = await call('GET', `/hr/v2/pointage/list?from=${today}&to=${before}`); ok(r.s === 400, 'dates inversées : refusées', r);
+  r = await call('GET', `/hr/v2/pointage/list?from=${before}&to=${today}`, null, P); ok(r.s === 403, 'pompiste : filtre refusé', r);
+  await db.query('DELETE FROM hr_attendance WHERE employee_id=$1', [empC]);
+
   console.log('Présence automatique (déclencheurs)');
   await conf({ auto_shift: true });
   const reg = (await db.query('SELECT id FROM cash_registers WHERE station_id=$1 LIMIT 1', [sid])).rows[0]

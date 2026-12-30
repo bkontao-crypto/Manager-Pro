@@ -1,4 +1,4 @@
--- 140 : pièces jointes de messagerie vers le moteur stored_files.
+-- 143 : pièces jointes de messagerie vers le moteur stored_files.
 -- Additif et rétrocompatible : les anciens file_path restent lisibles.
 ALTER TABLE stored_files DROP CONSTRAINT IF EXISTS stored_files_mime_type_check;
 ALTER TABLE stored_files DROP CONSTRAINT IF EXISTS stored_files_file_size_check;

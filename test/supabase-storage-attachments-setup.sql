@@ -1,4 +1,4 @@
--- Fixtures minimales jetables pour tester la migration 139.
+-- Fixtures minimales jetables pour tester la migration 142.
 CREATE TABLE purchase_attachments (id BIGSERIAL PRIMARY KEY, data BYTEA NOT NULL);
 CREATE TABLE expense_receipts (id BIGSERIAL PRIMARY KEY, data BYTEA NOT NULL);
 INSERT INTO purchase_attachments(data) VALUES (decode('5044462d6f6c64', 'hex'));

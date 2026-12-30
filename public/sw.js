@@ -3,7 +3,7 @@
  * - /api/** → network-only (jamais de cache : auth JWT, données métier)
  * - Navigation HTML → network-first, fallback cache index si offline total
  */
-const CACHE = 'smp-static-bd5efc17028';
+const CACHE = 'smp-static-b221b5f6902';
 
 /* PRECACHE:BEGIN (généré par scripts/build-sw.js — ne pas modifier à la main) */
 const PRECACHE = [
@@ -11,10 +11,11 @@ const PRECACHE = [
   '/boot-1.js?v=c61952ca10',
   '/boot-2.js?v=277386e0ee',
   '/boot-3.js?v=d89d6a1ed9',
-  '/bundle-app.js?v=9d9a4a1664',
-  '/bundle-core.js?v=f16305f4bc',
-  '/bundle-ui.css?v=dcc0e85fcd',
+  '/bundle-app.js?v=0cec96b8d7',
+  '/bundle-core.js?v=b5d485b792',
+  '/bundle-ui.css?v=98ebe4cb34',
   '/ext-time24.js?v=8f973e65fd',
+  '/i18n-auto.js?v=6bc1d0cfc4',
   '/i18n.js?v=7ade4e1621',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -123,12 +124,13 @@ self.addEventListener('push', function (event) {
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
+  var url = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
       for (var i = 0; i < list.length; i++) {
-        if ('focus' in list[i]) return list[i].focus();
+        if ('focus' in list[i]) { if (url !== '/') list[i].postMessage({ type: 'smp-open', url: url }); return list[i].focus(); }
       }
-      if (clients.openWindow) return clients.openWindow('/');
+      if (clients.openWindow) return clients.openWindow(url);
     })
   );
 });

@@ -4,9 +4,10 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { swallow } = require('./safe');
 const defaultStorage = require('./supabase_storage');
 
-const MAX_BYTES = 10 * 1024 * 1024; // contrainte stored_files (migration 140)
+const MAX_BYTES = 10 * 1024 * 1024; // contrainte stored_files (migration 143)
 const EXT_MIME = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf',
   txt: 'text/plain', doc: 'application/msword', xls: 'application/vnd.ms-excel',
@@ -260,7 +261,7 @@ async function run(db, { storage = defaultStorage, uploadDir = process.env.UPLOA
     }
   }
   // Taux historique : migrés et vérifiés / historiques à conserver (restants, manquants et échecs compris).
-  const { rows: [j] } = await db.query('SELECT count(*)::int AS n FROM storage_migration_journal').catch(() => ({ rows: [{ n: 0 }] }));
+  const { rows: [j] } = await db.query('SELECT count(*)::int AS n FROM storage_migration_journal').catch(swallow('storage_migration:journal', { rows: [{ n: 0 }] }));
   const t = report.totals;
   const open = ['a_migrer', 'echec', 'manquant', 'hors_dossier', 'suspect', 'trop_gros', 'type_refuse'].reduce((a, k) => a + (t[k] || 0), 0);
   report.historical = { migrated_verified: j.n, open, rate_percent: j.n + open ? Math.round((j.n / (j.n + open)) * 1000) / 10 : null };

@@ -547,6 +547,15 @@ label.ck input[type=checkbox] { width: auto; flex: none; }
   .wa-msgs { padding: 10px 10px; }
 }
 
+/* Messagerie en plein écran (comme WhatsApp) : par-dessus l'en-tête, le menu et la barre du bas. */
+.wa-app { position: fixed; inset: 0; z-index: 90; height: auto; min-height: 0; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.wa-app .wa-side-head { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+.wa-app .wa-head { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.wa-app .wa-compose { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.wa-app .wa-side-head h3 { flex: 1; margin-left: 6px; }
+body:has(#wa-app) :is(#nav, #app-header, #bottom-nav, #smp-calc-btn) { display: none !important; }
+.wa-app .msg-bubble-mine .msg-sender { color: inherit; }
+
 
 /* Zone PUB — images en bas, rotation (délai configurable Super Admin) */
 .pub-zone {

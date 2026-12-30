@@ -16,34 +16,34 @@ assert.deepStrictEqual(duplicates.sort(), ['027', '040', '059'], 'Les doublons h
 assert.ok(fs.existsSync(path.join(dir, '135_pointage_presences.sql')), 'Migration 135 absente');
 assert.ok(fs.existsSync(path.join(dir, '136_fcm_tokens.sql')), 'Migration 136 FCM déjà fusionnée absente');
 assert.ok(!fs.existsSync(path.join(dir, '136_supabase_storage.sql')), 'Conflit : la migration Storage ne doit pas réutiliser le numéro 136');
-const storageMigration = path.join(dir, '137_supabase_storage.sql');
-const rlsMigration = path.join(dir, '138_stored_files_rls.sql');
-assert.ok(fs.existsSync(storageMigration), 'Migration 137 de préparation absente');
+const storageMigration = path.join(dir, '140_supabase_storage.sql');
+const rlsMigration = path.join(dir, '141_stored_files_rls.sql');
+assert.ok(fs.existsSync(storageMigration), 'Migration 140 de préparation absente');
 const sql = fs.readFileSync(storageMigration, 'utf8');
 for (const token of ['ALTER COLUMN content DROP NOT NULL', "DEFAULT 'postgres'", 'storage_provider', 'sha256', 'stored_files_storage_location_check']) {
   assert.ok(sql.includes(token), 'Élément de migration manquant : ' + token);
 }
-assert.ok(fs.existsSync(rlsMigration), 'Migration 138 de protection RLS absente');
+assert.ok(fs.existsSync(rlsMigration), 'Migration 141 de protection RLS absente');
 const rlsSql = fs.readFileSync(rlsMigration, 'utf8');
 for (const token of ['ENABLE ROW LEVEL SECURITY', 'REVOKE ALL PRIVILEGES', 'anon, authenticated']) {
   assert.ok(rlsSql.includes(token), 'Élément de sécurité RLS manquant : ' + token);
 }
-assert.ok(fs.existsSync(path.join(dir, '139_storage_attachments.sql')), 'Migration 139 des pièces jointes absente');
-const attachmentsSql = fs.readFileSync(path.join(dir, '139_storage_attachments.sql'), 'utf8');
+assert.ok(fs.existsSync(path.join(dir, '142_storage_attachments.sql')), 'Migration 142 des pièces jointes absente');
+const attachmentsSql = fs.readFileSync(path.join(dir, '142_storage_attachments.sql'), 'utf8');
 for (const token of ['purchase_attachments_storage_location_check', 'expense_receipts_storage_location_check', 'ALTER COLUMN data DROP NOT NULL']) {
-  assert.ok(attachmentsSql.includes(token), 'Élément de migration 139 manquant : ' + token);
+  assert.ok(attachmentsSql.includes(token), 'Élément de migration 142 manquant : ' + token);
 }
-assert.ok(fs.existsSync(path.join(dir, '140_messaging_storage.sql')), 'Migration 140 de la messagerie absente');
-const messagingSql = fs.readFileSync(path.join(dir, '140_messaging_storage.sql'), 'utf8');
+assert.ok(fs.existsSync(path.join(dir, '143_messaging_storage.sql')), 'Migration 143 de la messagerie absente');
+const messagingSql = fs.readFileSync(path.join(dir, '143_messaging_storage.sql'), 'utf8');
 for (const token of ['message_attachments_storage_location_check', '10485760', 'ALTER COLUMN file_path DROP NOT NULL']) {
-  assert.ok(messagingSql.includes(token), 'Élément de migration 140 manquant : ' + token);
+  assert.ok(messagingSql.includes(token), 'Élément de migration 143 manquant : ' + token);
 }
-assert.ok(fs.existsSync(path.join(dir, '141_storage_deletion_outbox.sql')), 'Migration 141 de file de suppression Storage absente');
-const outboxSql = fs.readFileSync(path.join(dir, '141_storage_deletion_outbox.sql'), 'utf8');
+assert.ok(fs.existsSync(path.join(dir, '144_storage_deletion_outbox.sql')), 'Migration 144 de file de suppression Storage absente');
+const outboxSql = fs.readFileSync(path.join(dir, '144_storage_deletion_outbox.sql'), 'utf8');
 for (const token of ['storage_deletion_outbox', 'project_url', 'last_error', 'REVOKE ALL ON TABLE', 'REVOKE ALL ON SEQUENCE']) {
-  assert.ok(outboxSql.includes(token), 'Élément de sécurité migration 141 manquant : ' + token);
+  assert.ok(outboxSql.includes(token), 'Élément de sécurité migration 144 manquant : ' + token);
 }
-assert.ok(fs.existsSync(path.join(dir, '142_storage_migration_journal.sql')), 'Migration 142 du journal de migration absente');
-assert.ok(!names.some(n => Number(n.slice(0, 3)) > 143), 'Un numéro supérieur à 143 est présent : réconcilier avant de continuer');
-console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 137 à 143 présentes.');
+assert.ok(fs.existsSync(path.join(dir, '145_storage_migration_journal.sql')), 'Migration 145 du journal de migration absente');
+assert.ok(!names.some(n => Number(n.slice(0, 3)) > 146), 'Un numéro supérieur à 146 est présent : réconcilier avant de continuer');
+console.log('Inventaire migrations : ' + names.length + ' fichiers ; migrations 140 à 143 présentes.');
 console.log('Aucune migration exécutée sur une base.');

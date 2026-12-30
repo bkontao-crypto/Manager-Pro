@@ -1,4 +1,5 @@
 // Ressources humaines : fiche employé, historique, écarts, dettes, avances, paie, bulletins, situation financière.
+const { visible, ownRow } = require('./payroll_scope');
 const express = require('express');
 const { z } = require('zod');
 const { pool, tx, fl, HttpError, wrap, body, need, audit, settle } = require('./core');
@@ -411,7 +412,7 @@ r.get('/hr/payroll-items', need('hr.view', 'hr.manage', 'hr.payroll'), wrap(asyn
        (SELECT json_build_object('version', v.version, 'rate', v.rate, 'amount', v.amount, 'legal_status', v.legal_status, 'technical_status', v.technical_status, 'effective_from', v.effective_from)
         FROM payroll_rule_versions v WHERE v.item_id = i.id ORDER BY v.version DESC LIMIT 1) AS current_version
      FROM payroll_items i
-     WHERE (i.station_id IS NULL OR i.station_id = $1)
+     WHERE ${visible('payroll_items', 'i')}
        AND ($2::text IS NULL OR i.item_type = $2)
        AND ($3::text IS NULL OR i.legal_status = $3)
        AND ($4::text IS NULL OR i.technical_status = $4)
@@ -429,7 +430,7 @@ r.get('/hr/payroll-items/to-confirm', need('hr.view', 'hr.manage'), wrap(async (
      LEFT JOIN LATERAL (
        SELECT * FROM payroll_rule_versions v WHERE v.item_id = i.id ORDER BY v.version DESC LIMIT 1
      ) v ON true
-     WHERE (i.station_id IS NULL OR i.station_id = $1)
+     WHERE ${visible('payroll_items', 'i')}
        AND i.legal_status IN ('a_confirmer', 'en_attente')
      ORDER BY i.sort_order, i.code`,
     [req.sid]
@@ -479,7 +480,7 @@ r.post('/hr/payroll-items', need('hr.manage'), body(z.object({
 // Activation technique : uniquement si legal_status = confirmee
 r.post('/hr/payroll-items/:id/activate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [item] } = await c.query('SELECT * FROM payroll_items WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const item = await ownRow(c, 'payroll_items', req.params.id, req.sid);
     if (!item) throw new HttpError(404, 'Rubrique introuvable');
     if (item.legal_status !== 'confirmee') throw new HttpError(409, 'Impossible d\'activer une rubrique non confirmée juridiquement. Faites d\'abord « Approuver / Confirmer ».');
     if (item.technical_status === 'active') throw new HttpError(409, 'Rubrique déjà active');
@@ -498,7 +499,7 @@ r.post('/hr/payroll-items/:id/activate', need('hr.manage'), body(z.object({ reas
 
 r.post('/hr/payroll-items/:id/deactivate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [item] } = await c.query('SELECT * FROM payroll_items WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const item = await ownRow(c, 'payroll_items', req.params.id, req.sid);
     if (!item) throw new HttpError(404, 'Rubrique introuvable');
     await c.query(`UPDATE payroll_items SET technical_status = 'desactivee', active = false, updated_at = now() WHERE id = $1`, [item.id]);
     await audit(c, req, 'paie', `Désactivation de la rubrique ${item.code} : ${req.body.reason}`, 'payroll_items', item.id, { technical_status: item.technical_status }, { technical_status: 'desactivee' });
@@ -510,7 +511,7 @@ r.post('/hr/payroll-items/:id/deactivate', need('hr.manage'), body(z.object({ re
 // Confirmation juridique (ne rend pas active techniquement)
 r.post('/hr/payroll-items/:id/confirm', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300), source_ref: z.string().max(200).optional() })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [item] } = await c.query('SELECT * FROM payroll_items WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const item = await ownRow(c, 'payroll_items', req.params.id, req.sid);
     if (!item) throw new HttpError(404, 'Rubrique introuvable');
     await c.query(`UPDATE payroll_items SET legal_status = 'confirmee', source_ref = COALESCE($2, source_ref), updated_at = now() WHERE id = $1`, [item.id, req.body.source_ref || null]);
     await audit(c, req, 'paie', `Confirmation juridique de la rubrique ${item.code} : ${req.body.reason}`, 'payroll_items', item.id, { legal_status: item.legal_status }, { legal_status: 'confirmee', reason: req.body.reason });
@@ -525,7 +526,7 @@ r.get('/hr/its-brackets', need('hr.view', 'hr.manage', 'hr.payroll'), wrap(async
     `SELECT id, station_id, version, label, legal_status, technical_status, effective_from, effective_to,
             brackets, deductions, source_org, source_ref, source_url, comment, approved_at, created_at
      FROM its_brackets
-     WHERE station_id IS NULL OR station_id = $1
+     WHERE ${visible('its_brackets')}
      ORDER BY effective_from DESC, version DESC`,
     [req.sid]
   );
@@ -569,7 +570,7 @@ r.post('/hr/its-brackets', need('hr.manage'), body(z.object({
 
 r.post('/hr/its-brackets/:id/confirm', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM its_brackets WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'its_brackets', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Barème introuvable');
     await c.query(`UPDATE its_brackets SET legal_status = 'confirmee', approved_by = $2, approved_at = now(), approval_reason = $3 WHERE id = $1`,
       [b.id, req.user.id, req.body.reason]);
@@ -581,7 +582,7 @@ r.post('/hr/its-brackets/:id/confirm', need('hr.manage'), body(z.object({ reason
 
 r.post('/hr/its-brackets/:id/activate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM its_brackets WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'its_brackets', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Barème introuvable');
     if (b.legal_status !== 'confirmee') throw new HttpError(409, 'Impossible d\'activer un barème non confirmé juridiquement.');
     // Désactiver les autres barèmes actifs de la même portée
@@ -603,7 +604,7 @@ r.post('/hr/its-brackets/:id/activate', need('hr.manage'), body(z.object({ reaso
 
 r.post('/hr/its-brackets/:id/deactivate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM its_brackets WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'its_brackets', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Barème introuvable');
     await c.query(`UPDATE its_brackets SET technical_status = 'desactivee' WHERE id = $1`, [b.id]);
     await audit(c, req, 'paie', `Désactivation barème ITS v${b.version} : ${req.body.reason}`, 'its_brackets', b.id);
@@ -618,7 +619,7 @@ r.get('/hr/inps-branches', need('hr.view', 'hr.manage', 'hr.payroll'), wrap(asyn
     `SELECT id, station_id, code, label, version, legal_status, technical_status, effective_from, effective_to,
             employee_rate, employer_rate, base_kind, ceiling, floor_amount, source_org, source_ref, source_url, comment, approved_at, created_at
      FROM inps_branches
-     WHERE station_id IS NULL OR station_id = $1
+     WHERE ${visible('inps_branches')}
      ORDER BY code, version DESC`,
     [req.sid]
   );
@@ -660,7 +661,7 @@ r.post('/hr/inps-branches', need('hr.manage'), body(z.object({
 
 r.post('/hr/inps-branches/:id/confirm', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM inps_branches WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'inps_branches', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Branche introuvable');
     await c.query(`UPDATE inps_branches SET legal_status = 'confirmee', approved_by = $2, approved_at = now(), approval_reason = $3 WHERE id = $1`,
       [b.id, req.user.id, req.body.reason]);
@@ -672,7 +673,7 @@ r.post('/hr/inps-branches/:id/confirm', need('hr.manage'), body(z.object({ reaso
 
 r.post('/hr/inps-branches/:id/activate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM inps_branches WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'inps_branches', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Branche introuvable');
     if (b.legal_status !== 'confirmee') throw new HttpError(409, 'Impossible d\'activer une branche non confirmée juridiquement.');
     // Désactiver les autres versions actives du même code
@@ -694,7 +695,7 @@ r.post('/hr/inps-branches/:id/activate', need('hr.manage'), body(z.object({ reas
 
 r.post('/hr/inps-branches/:id/deactivate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM inps_branches WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'inps_branches', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Branche introuvable');
     await c.query(`UPDATE inps_branches SET technical_status = 'desactivee' WHERE id = $1`, [b.id]);
     await audit(c, req, 'paie', `Désactivation INPS ${b.code} v${b.version} : ${req.body.reason}`, 'inps_branches', b.id);
@@ -709,7 +710,7 @@ r.get('/hr/amo-branches', need('hr.view', 'hr.manage', 'hr.payroll'), wrap(async
     `SELECT id, station_id, code, label, version, legal_status, technical_status, effective_from, effective_to,
             employee_rate, employer_rate, base_kind, ceiling, floor_amount, source_org, source_ref, source_url, comment, approved_at, created_at
      FROM amo_branches
-     WHERE station_id IS NULL OR station_id = $1
+     WHERE ${visible('amo_branches')}
      ORDER BY code, version DESC`,
     [req.sid]
   );
@@ -751,7 +752,7 @@ r.post('/hr/amo-branches', need('hr.manage'), body(z.object({
 
 r.post('/hr/amo-branches/:id/confirm', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM amo_branches WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'amo_branches', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Branche introuvable');
     await c.query(`UPDATE amo_branches SET legal_status = 'confirmee', approved_by = $2, approved_at = now(), approval_reason = $3 WHERE id = $1`,
       [b.id, req.user.id, req.body.reason]);
@@ -763,7 +764,7 @@ r.post('/hr/amo-branches/:id/confirm', need('hr.manage'), body(z.object({ reason
 
 r.post('/hr/amo-branches/:id/activate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM amo_branches WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'amo_branches', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Branche introuvable');
     if (b.legal_status !== 'confirmee') throw new HttpError(409, 'Impossible d\'activer une branche non confirmée juridiquement.');
     await c.query(
@@ -784,7 +785,7 @@ r.post('/hr/amo-branches/:id/activate', need('hr.manage'), body(z.object({ reaso
 
 r.post('/hr/amo-branches/:id/deactivate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM amo_branches WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'amo_branches', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Branche introuvable');
     await c.query(`UPDATE amo_branches SET technical_status = 'desactivee' WHERE id = $1`, [b.id]);
     await audit(c, req, 'paie', `Désactivation AMO ${b.code} v${b.version} : ${req.body.reason}`, 'amo_branches', b.id);
@@ -799,7 +800,7 @@ r.get('/hr/employer-charges', need('hr.view', 'hr.manage', 'hr.payroll'), wrap(a
     `SELECT id, station_id, code, label, version, legal_status, technical_status, effective_from, effective_to,
             rate, fixed_amount, base_kind, ceiling, floor_amount, source_org, source_ref, source_url, comment, approved_at, created_at
      FROM employer_charges
-     WHERE station_id IS NULL OR station_id = $1
+     WHERE ${visible('employer_charges')}
      ORDER BY code, version DESC`,
     [req.sid]
   );
@@ -841,7 +842,7 @@ r.post('/hr/employer-charges', need('hr.manage'), body(z.object({
 
 r.post('/hr/employer-charges/:id/confirm', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM employer_charges WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'employer_charges', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Charge introuvable');
     await c.query(`UPDATE employer_charges SET legal_status = 'confirmee', approved_by = $2, approved_at = now(), approval_reason = $3 WHERE id = $1`,
       [b.id, req.user.id, req.body.reason]);
@@ -853,7 +854,7 @@ r.post('/hr/employer-charges/:id/confirm', need('hr.manage'), body(z.object({ re
 
 r.post('/hr/employer-charges/:id/activate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM employer_charges WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'employer_charges', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Charge introuvable');
     if (b.legal_status !== 'confirmee') throw new HttpError(409, 'Impossible d\'activer une charge non confirmée juridiquement.');
     await c.query(
@@ -874,7 +875,7 @@ r.post('/hr/employer-charges/:id/activate', need('hr.manage'), body(z.object({ r
 
 r.post('/hr/employer-charges/:id/deactivate', need('hr.manage'), body(z.object({ reason: z.string().min(3).max(300) })), wrap(async (req, res) => {
   const out = await tx(async c => {
-    const { rows: [b] } = await c.query('SELECT * FROM employer_charges WHERE id = $1 AND (station_id = $2 OR station_id IS NULL) FOR UPDATE', [req.params.id, req.sid]);
+    const b = await ownRow(c, 'employer_charges', req.params.id, req.sid);
     if (!b) throw new HttpError(404, 'Charge introuvable');
     await c.query(`UPDATE employer_charges SET technical_status = 'desactivee' WHERE id = $1`, [b.id]);
     await audit(c, req, 'paie', `Désactivation charge ${b.code} v${b.version} : ${req.body.reason}`, 'employer_charges', b.id);
@@ -889,7 +890,7 @@ async function getActiveInpsBranches(c, stationId) {
     `SELECT DISTINCT ON (code) *
      FROM inps_branches
      WHERE technical_status = 'active' AND legal_status = 'confirmee'
-       AND (station_id = $1 OR station_id IS NULL)
+       AND ${visible('inps_branches')}
        AND effective_from <= CURRENT_DATE
        AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
      ORDER BY code, station_id NULLS LAST, effective_from DESC, version DESC`,
@@ -940,7 +941,7 @@ async function getActiveAmoBranches(c, stationId) {
     `SELECT DISTINCT ON (code) *
      FROM amo_branches
      WHERE technical_status = 'active' AND legal_status = 'confirmee'
-       AND (station_id = $1 OR station_id IS NULL)
+       AND ${visible('amo_branches')}
        AND effective_from <= CURRENT_DATE
        AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
      ORDER BY code, station_id NULLS LAST, effective_from DESC, version DESC`,
@@ -993,7 +994,7 @@ async function getActiveEmployerCharges(c, stationId) {
     `SELECT DISTINCT ON (code) *
      FROM employer_charges
      WHERE technical_status = 'active' AND legal_status = 'confirmee'
-       AND (station_id = $1 OR station_id IS NULL)
+       AND ${visible('employer_charges')}
        AND effective_from <= CURRENT_DATE
        AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
      ORDER BY code, station_id NULLS LAST, effective_from DESC, version DESC`,
@@ -1046,7 +1047,7 @@ async function getActiveItsBracket(c, stationId) {
   const { rows } = await c.query(
     `SELECT * FROM its_brackets
      WHERE technical_status = 'active' AND legal_status = 'confirmee'
-       AND (station_id = $1 OR station_id IS NULL)
+       AND ${visible('its_brackets')}
        AND effective_from <= CURRENT_DATE
        AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
      ORDER BY station_id NULLS LAST, effective_from DESC, version DESC
@@ -2177,23 +2178,23 @@ r.get('/hr/activation-status', need('hr.view', 'hr.manage', 'hr.payroll'), wrap(
   const [its, inps, amo, charges, items] = await Promise.all([
     pool.query(
       `SELECT id, version, label, legal_status, technical_status, effective_from, source_org, source_ref
-       FROM its_brackets WHERE station_id IS NULL OR station_id = $1
+       FROM its_brackets WHERE ${visible('its_brackets')}
        ORDER BY version DESC LIMIT 20`, [req.sid]),
     pool.query(
       `SELECT id, code, label, version, legal_status, technical_status, employee_rate, employer_rate, source_org
-       FROM inps_branches WHERE station_id IS NULL OR station_id = $1
+       FROM inps_branches WHERE ${visible('inps_branches')}
        ORDER BY code, version DESC`, [req.sid]),
     pool.query(
       `SELECT id, code, label, version, legal_status, technical_status, employee_rate, employer_rate, source_org
-       FROM amo_branches WHERE station_id IS NULL OR station_id = $1
+       FROM amo_branches WHERE ${visible('amo_branches')}
        ORDER BY code, version DESC`, [req.sid]),
     pool.query(
       `SELECT id, code, label, version, legal_status, technical_status, rate, fixed_amount, source_org
-       FROM employer_charges WHERE station_id IS NULL OR station_id = $1
+       FROM employer_charges WHERE ${visible('employer_charges')}
        ORDER BY code, version DESC`, [req.sid]),
     pool.query(
       `SELECT code, label, item_type, legal_status, technical_status, source_org
-       FROM payroll_items WHERE station_id IS NULL OR station_id = $1
+       FROM payroll_items WHERE ${visible('payroll_items')}
        ORDER BY sort_order, code LIMIT 100`, [req.sid])
   ]);
 
@@ -2306,25 +2307,25 @@ r.post('/hr/activation/enable-flag', need('hr.manage'), body(z.object({
   if (flag === 'payroll_its_enabled') {
     const { rows } = await pool.query(
       `SELECT id FROM its_brackets WHERE technical_status = 'active' AND legal_status = 'confirmee'
-         AND (station_id = $1 OR station_id IS NULL) LIMIT 1`, [req.sid]);
+         AND ${visible('its_brackets')} LIMIT 1`, [req.sid]);
     prereqOk = rows.length > 0;
     detail = prereqOk ? 'Barème ITS Confirmé+Active trouvé' : 'Aucun barème ITS Confirmé + Active';
   } else if (flag === 'payroll_inps_enabled') {
     const { rows } = await pool.query(
       `SELECT id FROM inps_branches WHERE technical_status = 'active' AND legal_status = 'confirmee'
-         AND (station_id = $1 OR station_id IS NULL) LIMIT 1`, [req.sid]);
+         AND ${visible('inps_branches')} LIMIT 1`, [req.sid]);
     prereqOk = rows.length > 0;
     detail = prereqOk ? 'Branche INPS Confirmée+Active trouvée' : 'Aucune branche INPS Confirmée + Active';
   } else if (flag === 'payroll_amo_enabled') {
     const { rows } = await pool.query(
       `SELECT id FROM amo_branches WHERE technical_status = 'active' AND legal_status = 'confirmee'
-         AND (station_id = $1 OR station_id IS NULL) LIMIT 1`, [req.sid]);
+         AND ${visible('amo_branches')} LIMIT 1`, [req.sid]);
     prereqOk = rows.length > 0;
     detail = prereqOk ? 'Branche AMO Confirmée+Active trouvée' : 'Aucune branche AMO Confirmée + Active';
   } else if (flag === 'payroll_employer_charges_enabled') {
     const { rows } = await pool.query(
       `SELECT id FROM employer_charges WHERE technical_status = 'active' AND legal_status = 'confirmee'
-         AND (station_id = $1 OR station_id IS NULL) LIMIT 1`, [req.sid]);
+         AND ${visible('employer_charges')} LIMIT 1`, [req.sid]);
     prereqOk = rows.length > 0;
     detail = prereqOk ? 'Charge patronale Confirmée+Active trouvée' : 'Aucune charge Confirmée + Active';
   }

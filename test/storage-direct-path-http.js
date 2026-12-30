@@ -13,6 +13,8 @@ const fakeSupabase = require('./_fake-supabase');
   process.env.HOST = '127.0.0.1';
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'ci-only-secret-not-for-production-0000000000';
   process.env.PLATFORM_RESTORE_ENABLED = '1';
+  process.env.CLIENT_RESET_ENABLED = '1';
+  process.env.CLIENT_RESTORE_ENABLED = '1';
   process.env.BACKUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-bk-'));
   process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-up-'));
   require('../src/server');
@@ -86,6 +88,28 @@ const fakeSupabase = require('./_fake-supabase');
     r = await fetch(API + '/admin/platform/usage-report/file/' + report.id, { headers: { Authorization: 'Bearer ' + again.token } });
     assert.strictEqual(r.status, 200, await r.clone().text());
     assert.strictEqual(Buffer.from(await r.arrayBuffer()).toString(), '%PDF-plateforme', 'le PDF est relisible après restauration');
+
+    // Réglages d'un client : une réinitialisation les conserve, une restauration les remet à leur valeur sauvegardée.
+    const saAuth = { Authorization: 'Bearer ' + again.token };
+    // Client sans activité : une ligne du journal d'audit (non effaçable) bloque aujourd'hui toute réinitialisation, ici comme sur main.
+    const c2 = (await one('INSERT INTO clients(name) VALUES($1) RETURNING id', [tag + 'r'])).id;
+    const s2 = (await one('INSERT INTO stations(name, client_id) VALUES($1,$2) RETURNING id', [tag + 'r', c2])).id;
+    const key = `client_dp_${c2}`;
+    await pool.query("INSERT INTO settings(station_id,key,value) VALUES($1,'dp_reglage','\"avant\"')", [s2]);
+    await pool.query('INSERT INTO app_settings(key,value) VALUES($1,$2)', [key, '"avant"']);
+    const values = async () => [(await one("SELECT value#>>'{}' AS value FROM settings WHERE station_id=$1 AND key='dp_reglage'", [s2]))?.value, (await one("SELECT value#>>'{}' AS value FROM app_settings WHERE key=$1", [key]))?.value];
+    const saPost = (url, body) => fetch(API + url, { method: 'POST', headers: { ...saAuth, 'Content-Type': 'application/json' }, body: JSON.stringify({ superadmin_password: password, ...body }) });
+    r = await saPost(`/admin/clients/${c2}/isolated-backups`);
+    assert.strictEqual(r.status, 200, await r.clone().text());
+    const own = Buffer.from(await (await fetch(API + `/admin/clients/${c2}/isolated-backups/` + (await r.json()).name, { headers: saAuth })).arrayBuffer());
+    r = await saPost(`/admin/clients/${c2}/isolated-reset`, { confirmation: 'REINITIALISER CE CLIENT' });
+    assert.strictEqual(r.status, 200, await r.clone().text());
+    assert.deepStrictEqual(await values(), ['avant', 'avant'], 'la réinitialisation conserve les réglages');
+    await pool.query("UPDATE settings SET value='\"apres\"' WHERE station_id=$1 AND key='dp_reglage'", [s2]);
+    await pool.query('UPDATE app_settings SET value=$2 WHERE key=$1', [key, '"apres"']);
+    r = await fetch(API + `/admin/clients/${c2}/isolated-restore`, { method: 'POST', headers: { ...saAuth, 'Content-Type': 'application/gzip', 'x-superadmin-password': password }, body: own });
+    assert.strictEqual(r.status, 200, await r.text());
+    assert.deepStrictEqual(await values(), ['avant', 'avant'], 'la restauration remet les réglages sauvegardés');
 
     const messaging = require('../src/messaging');
     const root = fs.realpathSync(process.env.UPLOAD_DIR);

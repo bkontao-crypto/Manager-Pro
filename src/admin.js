@@ -168,7 +168,7 @@ r.get('/appearance', wrap(async (req, res) => {
     getSetting(req.sid, 'nav_colors'),
     getSetting(req.sid, 'expense_categories'),
     getSetting(req.sid, 'fuel_amount_entry_allowed'),
-    pool.query('SELECT c.forced_signature FROM client_contracts c JOIN stations s ON s.client_id = c.client_id WHERE s.id = $1', [req.sid]).catch(() => ({ rows: [] }))
+    pool.query('SELECT c.forced_signature FROM client_contracts c JOIN stations s ON s.client_id = c.client_id WHERE s.id = $1', [req.sid]).catch(swallow('admin:forced_signature', { rows: [] }))
   ]);
   const footer = { ...footerRaw };
   const ct = ctRes.rows[0];
@@ -191,9 +191,8 @@ r.get('/settings', need('settings.edit', 'hr.manage', 'appearance.manage'), wrap
   }
   res.json({ ...out, payment_methods: pmRes.rows });
 }));
-r.put('/settings/:key', wrap(async (req, res) => {
-  const k = KEYS[req.params.key];
-  if (!k) throw new HttpError(404, 'Paramètre inconnu');
+// Droits communs à la modification et à la réinitialisation d'un paramètre.
+async function assertSettingWrite(req, k) {
   if (!req.user.perms.has(k.perm)) throw new HttpError(403, 'Permission refusée : ' + k.perm);
   if (req.params.key === 'dashboard_config' && !req.user.is_global) throw new HttpError(403, 'La configuration Dashboard se gère désormais dans la fiche de chaque client.');
   // Contrat : signature / personnalisation / paramètres avancés
@@ -210,6 +209,11 @@ r.put('/settings/:key', wrap(async (req, res) => {
       throw new HttpError(403, 'Paramètres avancés non autorisés par votre contrat.');
     }
   }
+}
+r.put('/settings/:key', wrap(async (req, res) => {
+  const k = KEYS[req.params.key];
+  if (!k) throw new HttpError(404, 'Paramètre inconnu');
+  await assertSettingWrite(req, k);
   const p = k.schema.safeParse(req.body.value);
   if (!p.success) throw new HttpError(400, 'Valeur invalide', p.error.issues.map(i => i.path.join('.') + ' : ' + i.message));
   const old = await getSetting(req.sid, req.params.key);
@@ -220,7 +224,7 @@ r.put('/settings/:key', wrap(async (req, res) => {
 r.post('/settings/reset/:key', wrap(async (req, res) => {       // réinitialisation aux valeurs par défaut
   const k = KEYS[req.params.key];
   if (!k) throw new HttpError(404, 'Paramètre inconnu');
-  if (!req.user.perms.has(k.perm)) throw new HttpError(403, 'Permission refusée : ' + k.perm);
+  await assertSettingWrite(req, k);
   await pool.query('DELETE FROM settings WHERE station_id = $1 AND key = $2', [req.sid, req.params.key]);
   await audit(pool, req, 'paramètres', 'Réinitialisation de ' + req.params.key, 'settings');
   res.json({ ok: true });
@@ -746,7 +750,8 @@ r.post('/admin/roles/:code/assign', need('role.assign', 'user.manage'), body(z.o
       if (t.role === 'ADMIN' && req.user.role !== 'ADMIN') throw new Error('administrateur local');
       await pool.query('UPDATE users SET role_id = $2 WHERE id = $1', [uid, role.id]);
       await audit(pool, req, 'utilisateurs', `Rôle de ${t.login} : ${t.role} → ${code} (attribution en groupe)`, 'users', uid, { role: t.role }, { role: code });
-      await require('./role_sync').syncFromUser(pool, req, uid, code).catch(() => {});
+      await require('./role_sync').syncFromUser(pool, req, uid, code)
+        .catch(e => console.warn(`[rôles] synchronisation impossible pour l'utilisateur ${uid} : ${e.message}`));
       done.push(uid);
     } catch (e) { skipped.push({ id: uid, reason: e.message }); }
   }

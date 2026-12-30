@@ -1,4 +1,4 @@
--- 139 : pièces jointes achats et justificatifs dépenses via stored_files.
+-- 142 : pièces jointes achats et justificatifs dépenses via stored_files.
 -- Additif et rétrocompatible : les lignes historiques conservent leurs octets BYTEA.
 -- Les nouvelles lignes référencent le stockage central ; aucune donnée historique n'est déplacée ici.
 ALTER TABLE purchase_attachments ALTER COLUMN data DROP NOT NULL;

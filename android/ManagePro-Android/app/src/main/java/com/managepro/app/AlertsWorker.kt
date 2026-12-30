@@ -35,7 +35,7 @@ class AlertsWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
                     val seen = Prefs.seen(c); val current = HashSet<String>(); var shown = 0
                     for (i in 0 until arr.length()) {
                         val a = arr.getJSONObject(i); val key = a.getString("key"); current += key
-                        if (key !in seen && shown < 5) { notify(c, key.hashCode(), a.getString("title"), a.optString("body"), a.optString("level") == "critical"); shown++ }
+                        if (key !in seen && shown < 5) { notify(c, key.hashCode(), a.getString("title"), a.optString("body"), a.optString("level") == "critical", a.optString("type")); shown++ }
                         else if (key !in seen) current -= key          // pas encore notifiée (limite de 5) : sera reprise au prochain passage
                     }
                     Prefs.setSeen(c, current)
@@ -47,12 +47,15 @@ class AlertsWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
         } catch (e: Exception) { Result.retry() }
     }
 
-    private fun notify(c: Context, id: Int, title: String, body: String, critical: Boolean) {
+    private fun notify(c: Context, id: Int, title: String, body: String, critical: Boolean, type: String) {
+        val view = mapOf("stock" to "prod", "facture" to "factures", "fiscal" to "fiscaldash", "quart" to "quart")[type]
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ch = if (critical) "alerts_critical" else "alerts"
         nm.createNotificationChannel(NotificationChannel(ch, if (critical) "Alertes urgentes" else "Alertes Manager PRO", if (critical) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val target = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (view != null) target.putExtra("view", view)
+        val open = PendingIntent.getActivity(c, id, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(c, ch).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(open).build()
         NotificationManagerCompat.from(c).notify(id, n)

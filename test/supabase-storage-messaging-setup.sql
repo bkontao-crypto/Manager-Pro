@@ -1,4 +1,4 @@
--- Tables jetables pour valider la migration 140.
+-- Tables jetables pour valider la migration 143.
 CREATE TABLE message_attachments (
   id BIGSERIAL PRIMARY KEY,
   file_path TEXT NOT NULL,

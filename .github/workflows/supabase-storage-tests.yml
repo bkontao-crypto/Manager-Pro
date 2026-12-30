@@ -26,14 +26,14 @@ on:
       - 'scripts/restore-supabase-storage.js'
       - 'scripts/windows/backup-complete.ps1'
       - 'src/manager_extras.js'
-      - 'migrations/139_storage_attachments.sql'
+      - 'migrations/142_storage_attachments.sql'
       - 'test/supabase-storage-adapter-unit.js'
       - 'test/supabase-storage-integration.js'
       - 'test/supabase-storage-attachments-*.sql'
       - 'test/supabase-storage-attachments-*.js'
       - 'src/storage-reference-audit.js'
       - 'src/storage-deletion-queue.js'
-      - 'migrations/141_storage_deletion_outbox.sql'
+      - 'migrations/144_storage_deletion_outbox.sql'
       - 'test/storage-deletion-*.js'
       - 'test/storage-deletion-*.sql'
       - 'test/storage-reference-audit-*.js'
@@ -49,8 +49,8 @@ on:
       - 'src/messaging.js'
       - 'src/server.js'
       - 'scripts/migrate-files-to-supabase.js'
-      - 'migrations/138_stored_files_rls.sql'
-      - 'migrations/142_storage_migration_journal.sql'
+      - 'migrations/141_stored_files_rls.sql'
+      - 'migrations/145_storage_migration_journal.sql'
       - 'test/_fake-supabase.js'
       - 'test/storage-migration-postgres.js'
       - 'test/storage-direct-path-http.js'
@@ -77,10 +77,10 @@ on:
       - 'test/step23-isolated-backups-static.js'
       - 'test/step26-complete-backup-static.js'
       - 'src/manager_extras.js'
-      - 'migrations/137_supabase_storage.sql'
-      - 'migrations/138_stored_files_rls.sql'
-      - 'migrations/139_storage_attachments.sql'
-      - 'migrations/140_messaging_storage.sql'
+      - 'migrations/140_supabase_storage.sql'
+      - 'migrations/141_stored_files_rls.sql'
+      - 'migrations/142_storage_attachments.sql'
+      - 'migrations/143_messaging_storage.sql'
       - 'test/supabase-storage-*.js'
       - 'test/supabase-storage-backup-unit.js'
       - 'test/supabase-storage-complete-backup-static.js'
@@ -90,7 +90,7 @@ on:
       - 'test/supabase-storage-*.sql'
       - 'src/storage-reference-audit.js'
       - 'src/storage-deletion-queue.js'
-      - 'migrations/141_storage_deletion_outbox.sql'
+      - 'migrations/144_storage_deletion_outbox.sql'
       - 'test/storage-deletion-*.js'
       - 'test/storage-deletion-*.sql'
       - 'test/storage-reference-audit-*.js'
@@ -106,7 +106,7 @@ on:
       - 'src/fiscal.js'
       - 'src/server.js'
       - 'scripts/migrate-files-to-supabase.js'
-      - 'migrations/142_storage_migration_journal.sql'
+      - 'migrations/145_storage_migration_journal.sql'
       - 'test/_fake-supabase.js'
       - 'test/storage-migration-postgres.js'
       - 'test/storage-direct-path-http.js'
@@ -158,31 +158,31 @@ jobs:
           PGPASSWORD: managerpro_test_only
         run: |
           psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/060_stored_files.sql
-      - name: Appliquer la migration 137 et vérifier contraintes sur PostgreSQL jetable
+      - name: Appliquer la migration 140 et vérifier contraintes sur PostgreSQL jetable
         env:
           PGPASSWORD: managerpro_test_only
         run: |
-          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/137_supabase_storage.sql -f test/supabase-storage-migration-integration.sql
-      - name: Simuler les rôles Supabase et appliquer la protection RLS 138
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/140_supabase_storage.sql -f test/supabase-storage-migration-integration.sql
+      - name: Simuler les rôles Supabase et appliquer la protection RLS 141
         env:
           PGPASSWORD: managerpro_test_only
         run: |
-          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-rls-setup.sql -f migrations/138_stored_files_rls.sql -f test/supabase-storage-rls-integration.sql
-      - name: Tester la migration 139 sur des tables jetables
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-rls-setup.sql -f migrations/141_stored_files_rls.sql -f test/supabase-storage-rls-integration.sql
+      - name: Tester la migration 142 sur des tables jetables
         env:
           PGPASSWORD: managerpro_test_only
         run: |
-          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-attachments-setup.sql -f migrations/139_storage_attachments.sql -f test/supabase-storage-attachments-migration.sql
-      - name: Tester la migration 140 de la messagerie sur PostgreSQL jetable
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-attachments-setup.sql -f migrations/142_storage_attachments.sql -f test/supabase-storage-attachments-migration.sql
+      - name: Tester la migration 143 de la messagerie sur PostgreSQL jetable
         env:
           PGPASSWORD: managerpro_test_only
         run: |
-          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-messaging-setup.sql -f migrations/140_messaging_storage.sql -f test/supabase-storage-messaging-migration.sql
-      - name: Appliquer la migration 141 et tester la file de suppression Storage
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f test/supabase-storage-messaging-setup.sql -f migrations/143_messaging_storage.sql -f test/supabase-storage-messaging-migration.sql
+      - name: Appliquer la migration 144 et tester la file de suppression Storage
         env:
           PGPASSWORD: managerpro_test_only
         run: |
-          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/141_storage_deletion_outbox.sql -f test/storage-deletion-outbox-migration.sql
+          psql -h 127.0.0.1 -U managerpro -d managerpro_storage_test -v ON_ERROR_STOP=1 -f migrations/144_storage_deletion_outbox.sql -f test/storage-deletion-outbox-migration.sql
           DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_test node test/storage-reference-audit-postgres.js
           DATABASE_URL=postgres://managerpro:managerpro_test_only@127.0.0.1:5432/managerpro_storage_test node test/storage-deletion-queue-postgres.js
       - name: Préparer deux bases PostgreSQL jetables pour la restauration complète

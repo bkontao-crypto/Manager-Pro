@@ -1,4 +1,4 @@
--- 138 : verrouillage des accès directs à stored_files via la Data API.
+-- 141 : verrouillage des accès directs à stored_files via la Data API.
 -- Manager PRO lit et écrit cette table depuis son serveur Express avec DATABASE_URL.
 -- Aucun accès direct anon/authenticated n'est nécessaire ; leurs contrôles applicatifs ne
 -- doivent pas être contournés par une requête PostgREST.

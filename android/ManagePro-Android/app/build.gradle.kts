@@ -10,8 +10,8 @@ android {
     defaultConfig {
         minSdk = 29                 // Android 10+ : enregistrement des fichiers sans permission de stockage
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         applicationId = "com.managepro.app"
 
         // >>> Adresse du site : modifiez ici UNIQUEMENT (sans paramètre ?utm_source=...)
