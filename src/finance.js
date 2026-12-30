@@ -646,8 +646,12 @@ async function shareContext(sid, shiftId) {
         AND (EXISTS (SELECT 1 FROM shift_employees se WHERE se.shift_id = $1 AND se.employee_id = e.id)
           OR EXISTS (SELECT 1 FROM sales sa WHERE sa.shift_id = $1 AND sa.employee_id = e.id AND sa.status = 'valide'))
       ORDER BY e.last_name, e.first_name`, [s.id, sid]);
+  // Ventes de chaque employé : autres produits et paiements saisis par moyen (message individuel)
+  const { rows: paid } = await pool.query(
+    `SELECT sa.employee_id, sa.kind, p.method, SUM(p.amount) AS amount FROM payments p JOIN sales sa ON sa.id = p.sale_id
+      WHERE sa.shift_id = $1 AND sa.status = 'valide' AND sa.employee_id IS NOT NULL GROUP BY sa.employee_id, sa.kind, p.method`, [s.id]);
   const closer = await closerOf(sid, s);
-  return { s, c: rp.content, st: st || {}, emps, closer, managerName: String(s.manager_full_name || '').trim() || s.manager };
+  return { paid, s, c: rp.content, st: st || {}, emps, closer, managerName: String(s.manager_full_name || '').trim() || s.manager };
 }
 
 /** Écarts de stock = QUANTITÉS (jamais de devise), arrondies à 2 décimales, noms de produits nettoyés. */
@@ -668,7 +672,11 @@ function shareMessage(ctx, currency, employeeId = null) {
   }
   if (mine) {
     // Message individuel : gabarit unique (src/shift_message.js), uniquement la situation de CET employé
-    return individualMessage({ stationName: st.name, currency, shift: s, mine, anomalies: c.anomalies, fixes: (c.attribution_check && c.attribution_check.fixes) || [], tz: SHARE_TZ(), managerName: ctx.managerName, closerName: ctx.closer && ctx.closer.name, generatedBy: ctx.generatedBy });
+    const rows = ctx.paid && ctx.paid.filter(x => Number(x.employee_id) === Number(employeeId));
+    const sales = rows ? { byMethod: rows, other: rows.filter(x => x.kind === 'produits').reduce((a, x) => a + Number(x.amount), 0) } : null;
+    // La justification est saisie pour tout le quart : transmise seulement si l'employé était seul (rien sur les collègues).
+    const justification = c.employees.length === 1 ? s.gap_justification : null;
+    return individualMessage({ sales, justification, stationName: st.name, currency, shift: s, mine, anomalies: c.anomalies, fixes: (c.attribution_check && c.attribution_check.fixes) || [], tz: SHARE_TZ(), managerName: ctx.managerName, closerName: ctx.closer && ctx.closer.name, generatedBy: ctx.generatedBy });
   }
   // Rapport complet du clôturant : gabarit unique (src/shift_message.js) ; signature = compte qui a réellement clôturé, jamais le responsable du quart
   return closerMessage({ stationName: st.name, currency, shift: s, report: c, managerName: ctx.managerName, closerName: ctx.closer && ctx.closer.name, generatedBy: ctx.generatedBy, justification: s.gap_justification, observations: s.observations, tz: SHARE_TZ() });

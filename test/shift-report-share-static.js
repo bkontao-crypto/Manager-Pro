@@ -13,9 +13,9 @@ check('quatre boutons sur la page du rapport (2 e-mail, 2 WhatsApp)', () => {
 });
 check('boutons PDF / Imprimer existants conservés', () => assert(/Imprimer/.test(page) && /Exporter en PDF/.test(page)));
 check('confirmation avant l’envoi d’un e-mail', () => assert(/function shiftShareEmail[\s\S]*?ask\(/.test(app)));
-check('WhatsApp : lien wa.me avec texte encodé, ouverture sûre, aucun envoi automatique', () => {
-  assert(/https:\/\/wa\.me\//.test(app) && /encodeURIComponent\(text\)/.test(app) && /rel="noopener noreferrer"/.test(app));
-  assert(!/fetch\([^)]*wa\.me/.test(app));
+check('WhatsApp : lien api.whatsapp.com avec texte encodé, ouverture sûre, aucun envoi automatique', () => {
+  assert(/https:\/\/api\.whatsapp\.com\//.test(app) && /encodeURIComponent\(text\)/.test(app) && /rel="noopener noreferrer"/.test(app));
+  assert(!/fetch\([^)]*api\.whatsapp\.com/.test(app));
 });
 check('noms et message échappés dans la fenêtre WhatsApp', () => assert(/esc\(j\.message\)/.test(app) && /esc\(r\.name\)/.test(app)));
 check('routes report-contacts et report-email protégées par permission', () => assert(/report-contacts', need\(\.\.\.SHARE_PERMS\)/.test(fin) && /report-email', need\(\.\.\.SHARE_PERMS\)/.test(fin)));

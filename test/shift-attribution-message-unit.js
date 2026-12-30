@@ -38,111 +38,25 @@ check('fermeture : tout est correct → aucune correction', () => assert.strictE
 const shift = { number: 1, kind: 'personnalise', opened_at: '2026-11-08T00:53:00Z', closed_at: '2026-11-08T01:03:00Z' };
 const mine = { employee_id: 1, name: 'Kontao Amadou', pumps: ['Pompe 1'], fuel_amount: 58150, fuel_liters: 62, declared_fuel: 43750, undeclared: 14400, non_cash: { mobile_money: 0, card: 0, credit: 0 },
   expected_cash: 78150, counted_cash: 50000, cash_gap: -28150, stock_gaps: [{ product: 'Essence', amount: -4.71 }, { product: 'Gasoil', amount: -40 }] };
-const EXPECTED = `📊 *RAPPORT INDIVIDUEL DE FIN DE QUART*
-
-🏢 Station : STATION HALIMATOU SERVICE
-🔖 Rapport N° : 000001
-🕘 Type de quart : Personnalisé
-👤 Employé : Kontao Amadou
-📅 Date : 08/11/2026
-🔓 Ouverture : 00h53
-🔒 Fermeture : 01h03
-⏱️ Durée : 10 minutes
-
-━━━━━━━━━━━━━━━━━━
-⛽ *RÉCAPITULATIF DES VENTES*
-
-Pompe concernée : Pompe N° 1
-
-💰 Total des ventes : *58 150 FCFA*
-🛢️ Volume distribué : 62 litres
-
-• Montant déclaré à la saisie : 43 750 FCFA
-• Montant non déclaré (comptabilisé en espèces) : 14 400 FCFA
-
-━━━━━━━━━━━━━━━━━━
-💳 *RÉPARTITION DES PAIEMENTS*
-
-• Espèces : selon rapprochement de caisse
-• Mobile Money : 0 FCFA
-• Carte bancaire : 0 FCFA
-• Crédit : 0 FCFA
-
-━━━━━━━━━━━━━━━━━━
-💰 *SITUATION DE LA CAISSE*
-
-• Espèces attendues : 78 150 FCFA
-• Espèces effectivement remises : 50 000 FCFA
-
-🔴 ÉCART DE CAISSE : -28 150 FCFA
-
-Un déficit de caisse de 28 150 FCFA est constaté à la clôture du quart.
-
-━━━━━━━━━━━━━━━━━━
-📦 *ÉCARTS DE STOCK IMPUTÉS*
-
-• Essence : -4,71
-• Gasoil : -40
-
-Ces écarts sont enregistrés au titre du quart de Kontao Amadou.
-
-━━━━━━━━━━━━━━━━━━
-⚠️ *ANOMALIES DÉTECTÉES*
-
-1️⃣ 🔴 Écart de caisse imputé à Kontao Amadou : -28 150 FCFA.
-
-2️⃣ 🔴 Écart de stock Essence imputé à Kontao Amadou : -4,71.
-
-3️⃣ 🔴 Écart de stock Gasoil imputé à Kontao Amadou : -40.
-
-━━━━━━━━━━━━━━━━━━
-📝 *JUSTIFICATIONS ET OBSERVATIONS*
-
-Les anomalies constatées devront faire l'objet d'une vérification et d'explications de la part de l'employé concerné.
-
-📌 IMPORTANT : Aucune retenue financière n'est automatique. Le gérant prend toute décision éventuelle après avoir entendu l'employé et examiné les éléments justificatifs.
-
-━━━━━━━━━━━━━━━━━━
-📌 *SYNTHÈSE FINALE*
-
-• Total des ventes : *58 150 FCFA*
-• Écart de caisse : 🔴 -28 150 FCFA
-• Écarts de stock : 🔴 2 produits
-• Anomalies : 🔴 3
-
-━━━━━━━━━━━━━━━━━━
-✍️ *SIGNATURE DU CLÔTURANT*
-
-👤 Nom : non disponible (clôturant non enregistré pour ce quart)
-📅 Date : 08/11/2026
-🕒 Heure : 01h03`;
-check('message individuel : IDENTIQUE au modèle WhatsApp en vigueur (caractère pour caractère)', () => {
-  const got = individualMessage({ stationName: 'Station Halimatou Service', shift, mine });
-  assert.strictEqual(got, EXPECTED);
+const EXPECTED = require('./fixtures-message-employe');
+check('message individuel : format court « FIN DE QUART » (caractère pour caractère)', () => {
+  assert.strictEqual(individualMessage({ stationName: 'Station Halimatou Service', shift, mine }), EXPECTED);
 });
-check('message : caisse équilibrée, aucun écart, aucune anomalie', () => {
+check('message : caisse équilibrée, aucune alerte', () => {
   const m = individualMessage({ stationName: 'X', shift, mine: { ...mine, cash_gap: 0, stock_gaps: [] } });
-  assert.match(m, /🟢 ÉCART DE CAISSE : 0 FCFA/); assert.match(m, /équilibrée/); assert.match(m, /Aucun écart de stock imputé/); assert.match(m, /Aucune anomalie signalée/); assert.ok(!m.includes('Ces écarts sont enregistrés'));
+  assert.match(m, /🟢 Caisse équilibrée/); assert.match(m, /• Aucune alerte\./); assert.ok(!m.includes('OBSERVATION'));
 });
-check('message : excédent, durée > 1 h, anomalie manuelle et vente réattribuée', () => {
-  const m = individualMessage({ stationName: 'X', shift: { ...shift, closed_at: '2026-11-08T02:13:00Z' }, mine: { ...mine, cash_gap: 1000, stock_gaps: [] },
+check('message : excédent, paiements saisis, anomalie propre et vente réattribuée', () => {
+  const m = individualMessage({ stationName: 'X', shift, mine: { ...mine, cash_gap: 1000, stock_gaps: [] },
+    sales: { other: 2000, byMethod: [{ method: 'especes', amount: 43750 }, { method: 'mobile_money', amount: 2000 }] },
     anomalies: [{ kind: 'autre', description: 'Pompe en panne 10 min', employee_id: 1 }, { kind: 'ecart_caisse', description: 'doublon', employee_id: 1 }, { kind: 'autre', description: 'Autre employé', employee_id: 2 }],
-    fixes: [{ total: 5000, from: 'Traoré Fanta', to: 'Kontao Amadou' }] });
-  assert.match(m, /Durée : 1 heure 20 minutes/); assert.match(m, /🟠 ÉCART DE CAISSE : \+1 000 FCFA/); assert.match(m, /excédent de caisse de 1 000 FCFA/);
-  assert.match(m, /1️⃣ 🔴 Écart de caisse imputé/); assert.match(m, /2️⃣ 🔴 Pompe en panne 10 min\./); assert.match(m, /3️⃣ 🔴 Vente de 5 000 FCFA initialement saisie au nom de Traoré Fanta, réattribuée à Kontao Amadou/);
+    fixes: [{ total: 5000, from: 'Traoré Fanta', to: 'Kontao Amadou' }], justification: 'Monnaie' });
+  assert.match(m, /Écart : \+1 000 FCFA/); assert.match(m, /Autres produits : 2 000 FCFA\n➡️ \*Total : 60 150 FCFA/);
+  assert.match(m, /Crédit : 0 FCFA\n➡️ \*Total : 60 150 FCFA/); assert.match(m, /Pompe en panne 10 min\./); assert.match(m, /réattribuée à vous/); assert.match(m, /Justification : Monnaie/);
   assert.ok(!m.includes('doublon') && !m.includes('Autre employé'));
 });
-check('unités : un écart de stock (quantité, ici -4.707 L brut) n\'est jamais exprimé en FCFA, un écart de caisse toujours', () => {
-  const m = individualMessage({ stationName: 'X', shift, mine: { ...mine, stock_gaps: [{ product: 'Essence ', amount: -4.707 }, { product: 'Gasoil ', amount: -40 }] },
-    anomalies: [{ kind: 'ecart_stock', description: 'Écart de stock Essence : -4.707', amount: -4.707, employee_id: 1 }, { kind: 'ecart_compteur', description: 'Ventes déclarées supérieures aux compteurs', amount: -3000, employee_id: 1 }] });
-  const lines = m.split('\n');
-  const stockLines = lines.filter(l => /Essence|Gasoil/.test(l));
-  assert.ok(stockLines.length >= 4 && stockLines.every(l => !/FCFA/.test(l)), stockLines.join(' | '));
-  assert.ok(lines.includes('• Essence : -4,71') && lines.includes('• Gasoil : -40'));
-  assert.ok(lines.some(l => /^1️⃣ 🔴 Écart de caisse imputé à Kontao Amadou : -28 150 FCFA\.$/.test(l)));
-  assert.ok(!m.includes('-4.707') && !m.includes('-4,707'), 'quantité arrondie à 2 décimales, jamais de valeur brute');
-  assert.ok(!/-32 ?[0-9]{3}|-28 ?[0-9]{3}[^ ]* ?FCFA.*stock/i.test(m) && !m.includes('32 854'), 'aucune somme caisse + stock');
-  assert.ok(lines.filter(l => /FCFA/.test(l) && /stock/i.test(l)).length === 0, 'aucune ligne « stock » avec FCFA');
-  assert.ok(!/3 000/.test(m), 'le montant d\'une anomalie n\'est pas affiché hors de sa description');
+check('unités : un écart de stock n\'est jamais exprimé en FCFA', () => {
+  const m = individualMessage({ stationName: 'X', shift, mine: { ...mine, stock_gaps: [{ product: 'Essence ', amount: -4.707 }] } });
+  assert.ok(m.includes('• Écart de stock Essence : -4,71.') && !m.includes('-4,707'));
 });
 console.log(`\n${n} contrôles réussis.`);

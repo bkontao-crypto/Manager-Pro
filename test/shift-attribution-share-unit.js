@@ -68,6 +68,7 @@ pool.query = async (sql, params) => {
   if (/INSERT INTO audit_logs/.test(sql)) { DB.audits.push(params); return { rows: [] }; }
   // Relectures de repli du rapport (produits vendus, stock reconstitué, ventes par employé) : aucune donnée dans ces scénarios
   if (/FROM sale_details d JOIN sales sa/.test(sql) || /FROM products pr LEFT JOIN stock sk/.test(sql) || /FROM sales sa LEFT JOIN employees e/.test(sql)) return { rows: [] };
+  if (/FROM payments p JOIN sales sa/.test(sql)) return { rows: [] };
   throw new Error('requête inattendue : ' + sql.slice(0, 80));
 };
 const sent = [];
@@ -126,7 +127,7 @@ const dump = o => JSON.stringify(o);
     reset(); DB.closer = { id: 8, name: 'Gérant', email: null, phone: '+22370999999' };
     const { out } = await call('get', '/shifts/:id/report-contacts'); const j = out.json;
     const byId = Object.fromEntries(j.employees.map(e => [e.id, e.message]));
-    assert(/RAPPORT INDIVIDUEL DE FIN DE QUART/.test(byId[2]) && /Employé : Moussa Keita/.test(byId[2]) && /P3/.test(byId[2]) && /-2[\s\u202f\u00a0]?500/.test(byId[2]) && !/Awa|Fanta|P1|P2/.test(byId[2]), 'Moussa : sa situation seulement');
+    assert(/📊 \*FIN DE QUART/.test(byId[2]) && /Employé : Moussa Keita/.test(byId[2]) && /Écart : -2[\s\u202f\u00a0]?500/.test(byId[2]) && !/Awa|Fanta|P1|P2/.test(byId[2]), 'Moussa : sa situation seulement');
     assert(/Bidon cassé/.test(byId[1]) && !/Moussa|Fanta/.test(byId[1]), "Awa : son anomalie, rien sur les autres");
     assert(/SITUATION PAR EMPLOYÉ/.test(j.message) && /Moussa Keita\*\n   Poste : P3/.test(j.message) && /Awa Traoré/.test(j.message), 'message du clôturant : tous, avec le nom de l\'employé');
     assert(/ANOMALIES DÉTECTÉES/.test(j.message) && /Awa Traoré : Bidon cassé/.test(j.message));

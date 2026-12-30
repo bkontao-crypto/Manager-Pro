@@ -129,7 +129,7 @@ function closerMessage({ stationName, currency = 'FCFA', shift, report: c, manag
   L.push(`• Caisse théorique : ${isNum(cash.theoretical) ? money(cash.theoretical) : 'non disponible'}`, `• Caisse comptée : ${isNum(cash.counted) ? money(cash.counted) : 'non disponible'}`, '');
   if (gap == null) L.push('⚪ Écart constaté : non disponible');
   else if (Math.abs(gap) < 0.005) L.push(`🟢 Écart constaté : ${money(0)}`, '✅ Caisse équilibrée.');
-  else if (gap < 0) L.push(`🔴 Écart constaté : ${bold(money(gap))}`, `🔴 DÉFICIT de caisse de ${bold(money(-gap))}.`);
+  else if (gap < 0) L.push(`🔴 Écart constaté : ${bold(money(gap))}`, `🔴 Écart de caisse de ${bold(money(gap))}.`);
   else L.push(`🟠 Écart constaté : ${bold('+' + money(gap))}`, `🟠 EXCÉDENT de caisse de ${bold(money(gap))}.`);
   L.push('');
 
@@ -193,73 +193,58 @@ function closerMessage({ stationName, currency = 'FCFA', shift, report: c, manag
   return L.join('\n');
 }
 
-/** Situation INDIVIDUELLE d'un employé — même style et mêmes icônes que le rapport du clôturant.
- *  ctx : { stationName, currency, shift: { number, kind, opened_at, closed_at }, tz }
- *  mine : entrée report.employees de l'employé ; anomalies : report.anomalies ; fixes : report.attribution_check.fixes ;
- *  managerName : responsable du quart ; closerName : compte qui a réellement clôturé ; generatedBy : utilisateur qui génère le message. */
-function individualMessage({ stationName, currency = 'FCFA', shift, mine, anomalies = [], fixes = [], tz = TZ, managerName, closerName, generatedBy }) {
+/** Situation INDIVIDUELLE d'un employé — format court « FIN DE QUART », uniquement SES chiffres.
+ *  mine : entrée report.employees de l'employé ; sales : { other, byMethod } = ses autres produits et ses paiements saisis (null si inconnus) ;
+ *  anomalies : report.anomalies ; fixes : report.attribution_check.fixes ; justification : transmise seulement si l'employé était seul sur le quart. */
+function individualMessage({ stationName, currency = 'FCFA', shift, mine, sales = null, anomalies = [], fixes = [], justification, tz = TZ, managerName, closerName }) {
   const money = v => tidy(nf2.format(r2(v))) + ' ' + currency;
-  const qty = v => tidy(nf2.format(r2(v)));   // quantités (stock, litres) : jamais de devise
-  const station = stationLabel(stationName);
-  const num6 = String(shift.number).padStart(6, '0'), kl = kindLabel(shift.kind), name = String(mine.name || 'Employé').replace(/\s+/g, ' ').trim();
-  const nc = mine.non_cash || {};
-  const pumps = (mine.pumps || []).map(pumpLabel);
-  const L = [];
-  L.push('📊 *RAPPORT INDIVIDUEL DE FIN DE QUART*', '');
-  L.push(`🏢 Station : ${station}`, `🔖 Rapport N° : ${num6}`, `🕘 Type de quart : ${kl || 'n/d'}`, `👤 Employé : ${name}`);
-  if (clean(managerName)) L.push(`👔 Responsable du quart : ${clean(managerName)}`);
-  L.push(`📅 Date : ${dmy(shift.opened_at || shift.closed_at, tz)}`, `🔓 Ouverture : ${hhmm(shift.opened_at, tz)}`, `🔒 Fermeture : ${hhmm(shift.closed_at, tz)}`, `⏱️ Durée : ${duration(shift.opened_at, shift.closed_at)}`, '');
+  const qty = v => tidy(nf2.format(r2(v)));   // quantités (stock) : jamais de devise
+  const num6 = String(shift.number).padStart(6, '0'), kl = kindLabel(shift.kind), name = clean(mine.name) || 'Employé';
+  const nc = mine.non_cash || {}, fuel = r2(mine.fuel_amount), other = r2(sales && sales.other), bar = '━━━━━━━━━━━━━━';
 
-  L.push(SEP, '⛽ *RÉCAPITULATIF DES VENTES*', '');
-  L.push(pumps.length ? `${pumps.length > 1 ? 'Pompes concernées' : 'Pompe concernée'} : ${pumps.join(', ')}` : 'Pompe concernée : aucune pompe affectée', '');
-  const lit = Number(mine.fuel_liters) || 0;
-  L.push(`💰 Total des ventes : ${bold(money(mine.fuel_amount))}`, `🛢️ Volume distribué : ${tidy(nf3.format(lit))} litre${Math.abs(lit) > 1 ? 's' : ''}`, '');
-  L.push(`• Montant déclaré à la saisie : ${money(mine.declared_fuel)}`, `• Montant non déclaré (comptabilisé en espèces) : ${money(mine.undeclared)}`, '');
+  // Paiements : ce qu'il a saisi (par moyen) + son carburant non saisi, réparti selon la clôture (le reste en espèces).
+  const pay = { especes: 0, mobile: 0, carte: 0, credit: 0, autres: 0 };
+  for (const x of (sales && sales.byMethod) || []) pay[methodKey(x.method)] += Number(x.amount) || 0;
+  const mm = Number(nc.mobile_money) || 0, card = Number(nc.card) || 0, cr = Number(nc.credit) || 0;
+  pay.mobile += mm; pay.carte += card; pay.credit += cr;
+  pay.especes += (Number(mine.undeclared) || 0) - mm - card - cr;
+  const paid = r2(Object.values(pay).reduce((a, v) => a + v, 0));
 
-  L.push(SEP, '💳 *RÉPARTITION DES PAIEMENTS*', '');
-  L.push('• Espèces : selon rapprochement de caisse', `• Mobile Money : ${money(nc.mobile_money)}`, `• Carte bancaire : ${money(nc.card)}`, `• Crédit : ${money(nc.credit)}`, '');
+  const L = [`📊 *FIN DE QUART – ${stationLabel(stationName)}*`, '',
+    `📅 Date : ${dmy(shift.opened_at || shift.closed_at, tz)}`, `🔖 Rapport N° : ${num6}`,
+    `🕘 Quart : ${kl || 'n/d'} (${hhmm(shift.opened_at, tz)} – ${hhmm(shift.closed_at, tz)})`, `👤 Employé : ${name}`];
+  if (clean(managerName)) L.push(`👤 Responsable : ${clean(managerName)}`);
 
-  L.push(SEP, '💰 *SITUATION DE LA CAISSE*', '');
-  if (isNum(mine.opening_float) && mine.opening_float > 0) L.push(`• Fonds de départ reçu (compris dans les espèces attendues) : ${money(mine.opening_float)}`);
-  L.push(`• Espèces attendues : ${isNum(mine.expected_cash) ? money(mine.expected_cash) : 'non disponible'}`, `• Espèces effectivement remises : ${isNum(mine.counted_cash) ? money(mine.counted_cash) : 'non disponible'}`, '');
+  L.push(bar, '', '⛽ *VENTES*', `• Carburant : ${money(fuel)}`);
+  if (sales) L.push(`• Autres produits : ${money(other)}`);
+  L.push(`➡️ *Total : ${money(fuel + other)}*`);
+
+  L.push('', '💳 *PAIEMENTS*', `• Espèces : ${money(pay.especes)}`, `• Mobile Money : ${money(pay.mobile)}`, `• Carte : ${money(pay.carte)}`, `• Crédit : ${money(pay.credit)}`);
+  if (pay.autres) L.push(`• Autres moyens : ${money(pay.autres)}`);
+  L.push(`➡️ *Total : ${money(paid)}*`);
+
   const gap = isNum(mine.cash_gap) ? r2(mine.cash_gap) : null;
-  if (gap == null) L.push('⚪ ÉCART DE CAISSE : non disponible');
-  else if (Math.abs(gap) < 0.005) L.push('🟢 ÉCART DE CAISSE : 0 ' + currency, '', 'La caisse est équilibrée à la clôture du quart.');
-  else if (gap < 0) L.push(`🔴 ÉCART DE CAISSE : ${money(gap)}`, '', `Un déficit de caisse de ${money(-gap)} est constaté à la clôture du quart.`);
-  else L.push(`🟠 ÉCART DE CAISSE : +${money(gap)}`, '', `Un excédent de caisse de ${money(gap)} est constaté à la clôture du quart.`);
-  L.push('');
+  L.push('', '💰 *CAISSE*', ...(Number(mine.opening_float) > 0 ? [`• Fonds de départ : ${money(mine.opening_float)}`] : []), `• Théorique : ${isNum(mine.expected_cash) ? money(mine.expected_cash) : 'non disponible'}`,
+    `• Comptée : ${isNum(mine.counted_cash) ? money(mine.counted_cash) : 'non disponible'}`,
+    gap == null ? '⚪ Écart : non disponible' : Math.abs(gap) < 0.005 ? '🟢 Caisse équilibrée' : gap < 0 ? `🔴 *Écart : ${money(gap)}*` : `🟠 *Écart : +${money(gap)}*`);
 
-  const sg = (mine.stock_gaps || []).filter(x => x && Math.abs(Number(x.amount)) > 0).map(x => ({ ...x, product: String(x.product || '').replace(/\s+/g, ' ').trim() }));
-  L.push(SEP, '📦 *ÉCARTS DE STOCK IMPUTÉS*', '');
-  if (sg.length) { for (const x of sg) L.push(`• ${x.product} : ${qty(x.amount)}`); L.push('', `Ces écarts sont enregistrés au titre du quart de ${name}.`); }
-  else L.push('• Aucun écart de stock imputé.');
-  L.push('');
-
-  const items = [];
-  if (gap != null && Math.abs(gap) >= 0.005) items.push(`Écart de caisse imputé à ${name} : ${money(gap)}.`);
-  for (const x of sg) items.push(`Écart de stock ${x.product} imputé à ${name} : ${qty(x.amount)}.`);
+  const alerts = [];
+  if (gap != null && Math.abs(gap) >= 0.005) alerts.push('Écart de caisse à vérifier.');
+  if (Number(mine.overdeclared) > TOL) alerts.push('Ventes carburant déclarées non confirmées par les compteurs.');
+  for (const x of (mine.stock_gaps || []).filter(x => x && Math.abs(Number(x.amount)) > 0)) alerts.push(`Écart de stock ${clean(x.product)} : ${qty(x.amount)}.`);
   for (const a of anomalies || []) {
     if (a.employee_id == null || Number(a.employee_id) !== Number(mine.employee_id)) continue;
-    if (a.kind === 'ecart_caisse' || a.kind === 'ecart_stock') continue;   // déjà couverts ci-dessus (une seule ligne par écart)
-    const who = a.reported_by && a.kind !== 'rattachement' ? (a.reported_self ? ' (signalée par vous-même)' : ` (signalée par ${a.reported_by})`) : '';   // qui a signalé : l'employé lui-même ou un responsable / clôturant
-    items.push(String(a.description || '').trim().replace(/\.?$/, '') + who + '.');
+    if (a.kind === 'ecart_caisse' || a.kind === 'ecart_stock') continue;   // déjà couverts ci-dessus
+    const who = a.reported_by && a.kind !== 'rattachement' ? (a.reported_self ? ' (signalée par vous-même)' : ` (signalée par ${a.reported_by})`) : '';
+    alerts.push(String(a.description || '').trim().replace(/\.?$/, '') + who + '.');
   }
   for (const fx of fixes || []) {
-    if (fx.to === name) items.push(`Vente de ${money(fx.total)} initialement saisie au nom de ${fx.from}, réattribuée à ${name} (responsable de la pompe).`);
-    else if (fx.from === name) items.push(`Vente de ${money(fx.total)} saisie au nom de ${name}, réattribuée à ${fx.to} (responsable de la pompe).`);
+    if (fx.to === name) alerts.push(`Vente de ${money(fx.total)} saisie au nom de ${fx.from}, réattribuée à vous.`);
+    else if (fx.from === name) alerts.push(`Vente de ${money(fx.total)} saisie à votre nom, réattribuée à ${fx.to}.`);
   }
-  L.push(SEP, '⚠️ *ANOMALIES DÉTECTÉES*', '');
-  if (items.length) items.forEach((x, i) => { L.push(`${KEYCAPS[i] || (i + 1) + '.'} 🔴 ${x}`, ''); });
-  else L.push('🟢 Aucune anomalie signalée.', '');
-
-  L.push(SEP, '📝 *JUSTIFICATIONS ET OBSERVATIONS*', '');
-  L.push(items.length ? "Les anomalies constatées devront faire l'objet d'une vérification et d'explications de la part de l'employé concerné." : "Aucune anomalie n'a été constatée sur la situation de l'employé pour ce quart.", '');
-  L.push("📌 IMPORTANT : Aucune retenue financière n'est automatique. Le gérant prend toute décision éventuelle après avoir entendu l'employé et examiné les éléments justificatifs.", '');
-
-  L.push(SEP, '📌 *SYNTHÈSE FINALE*', '');
-  L.push(`• Total des ventes : ${bold(money(mine.fuel_amount))}`, `• Écart de caisse : ${gap == null ? '⚪ non disponible' : gapIcon(gap) + ' ' + (Math.abs(gap) < 0.005 ? money(0) : (gap > 0 ? '+' : '') + money(gap))}`,
-    `• Écarts de stock : ${sg.length ? '🔴 ' + sg.length + ' produit' + (sg.length > 1 ? 's' : '') : '🟢 aucun'}`, `• Anomalies : ${items.length ? '🔴 ' + items.length : '🟢 0'}`, '');
-  L.push(SEP, ...signatureLines({ name: closerName, closedAt: shift.closed_at, tz }), ...generatedByLines(generatedBy));
+  L.push('', '⚠️ *ALERTES*', ...(alerts.length ? alerts.map(x => '• ' + x) : ['• Aucune alerte.']));
+  if (clean(justification)) L.push('', '📝 *OBSERVATION*', `Justification : ${clean(justification)}`);
+  L.push('', `✍️ Clôturé par : ${clean(closerName) || 'non disponible'}`, `🕒 Heure : ${shift.closed_at ? hhmm(shift.closed_at, tz) : 'non disponible'}`, bar, 'FIN DU RAPPORT 📄');
   return L.join('\n');
 }
 

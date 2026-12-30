@@ -1,5 +1,10 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2026-12-30 — Storage remis à jour avec `main` (`chore/storage-reconciliation-main-2`)
+- Intègre la correction de la réinitialisation/restauration client (#121). Aucune nouvelle migration. Non fusionnée, non déployée.
+- Restent en échec : `test/links-audit-static.js` (relance des suppressions sans écran) ; `test/shift-report-share-unit.js` et `test/excel.js` (échouent aussi sur `main`).
+
+
 ## 2026-12-30 — branche Storage réconciliée avec `main` (`chore/storage-reconciliation-main`)
 - Migrations Storage renumérotées de 137–143 en **140–146** (137–139 sont prises par `main`, déjà en production). Les notes plus anciennes citent les nouveaux numéros.
 - Une base d'essai ayant reçu les anciens noms rejouera 140–146 : sans effet (migrations rejouables).
@@ -14,6 +19,21 @@
 
 > Suivi 2026-12-29 (dépôts par chemin et migration historique, branche `feat/storage-lot1-historique`, à relire avant fusion) : les routes RH, fiscale et messagerie n'acceptent plus un chemin arbitraire ; migration 138 corrigée (elle échouait sur un PostgreSQL sans rôles Supabase, donc au démarrage sur Render) ; outil `npm run storage:migrate` (inventaire, migration vérifiée, retour arrière), voir `docs/MIGRATION_FICHIERS_HISTORIQUES.md`. **Non fait** : exécution sur les données réelles, `usage_reports.pdf`, écran d'envoi des documents RH, préproduction Render. La branche Storage a 45 commits de retard sur `main`, et `main` utilise déjà les numéros 137 (`137_alerte_dette`) et 138 (`138_regles_paie_par_station`) : numérotation à réconcilier avant toute fusion vers `main`.
 
+
+## 2026-12-30 — réinitialisation et restauration client (`fix/reinitialisation-client-journal`)
+- Corrigées et testées sur base jetable (`npm run test:client-reset`) ; non fusionnées, non déployées. Détail : `Dossier CHANGELOG/REINITIALISATION_CLIENT_2026-12-30.md`.
+- À la réconciliation avec la branche Storage (#119) : conflit attendu dans `src/tenant-backups.js`.
+
+
+> Ajout 2026-12-30 (nombre de ventes) : `Dossier CHANGELOG/NOMBRE_DE_VENTES_PAR_EMPLOYE_2026-12-30.md`. Fusionné (PR #126, 8bb3e43), déployé le 2026-12-30.
+
+> Ajout 2026-12-30 (carte flotte, total par employé) : `Dossier CHANGELOG/VENTE_CARTE_FLOTTE_ET_TOTAL_EMPLOYE_2026-12-30.md`. Fusionné (PR #125, 238ca60), déployé le 2026-12-30.
+
+> Ajout 2026-12-30 (anciens APK) : supprimés à la demande du propriétaire (`Dossier CHANGELOG/SUPPRESSION_ANCIENS_APK_2026-12-30.md`). Fusionné (PR #124, 2255402), déployé le 2026-12-30.
+
+> Ajout 2026-12-30 (APK 1.3.0) : mis en téléchargement sur la page « À propos » (`Dossier CHANGELOG/APK_1.3.0_EN_TELECHARGEMENT_2026-12-30.md`). Fusionné (PR #123, 36279b9), déployé le 2026-12-30.
+
+> Ajout 2026-12-29 (fichiers) : refus des chemins envoyés par le navigateur (`Dossier CHANGELOG/REFUS_CHEMINS_CLIENT_2026-12-29.md`). Branche `fix/refus-chemins-client`, PR vers `main`, non fusionnée. **Prochaine tâche** : accord du propriétaire pour la fusion (elle déclenche le déploiement Render).
 
 Mis à jour le 2026-11-24. Fusionne l'ancien état actuel et le suivi d'exécution. Référence technique : `docs/REFERENCE.md`.
 Les sections 2 à 8 datent du 2026-11-20 sauf mention contraire ; la section 9 les complète jusqu'au 2026-11-24.
