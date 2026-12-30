@@ -1,5 +1,6 @@
 # État actuel et suivi — Station Manager Pro
 
+feat/supabase-storage-test
 ## 2026-12-30 — Storage remis à jour avec `main` (`chore/storage-reconciliation-main-2`)
 - Intègre la correction de la réinitialisation/restauration client (#121). Aucune nouvelle migration. Non fusionnée, non déployée.
 - Restent en échec : `test/links-audit-static.js` (relance des suppressions sans écran) ; `test/shift-report-share-unit.js` et `test/excel.js` (échouent aussi sur `main`).
@@ -18,6 +19,10 @@
 > Suivi 2026-12-30 (Storage, PR #114) : rapports PDF de la plateforme dans Storage (migration 143) et couverts par la migration historique ; restauration plateforme remet les fichiers cités ; écran d'envoi et de téléchargement des documents RH ; `receipt_url` refusé s'il vise une référence interne. Restent : inventaire sur les données réelles, préproduction Render, réconciliation avec `main`. Échecs déjà présents sur la branche avant ces changements : 10 tests statiques et 3 suites de `npm test` (ui, station-refs, gaps-space).
 
 > Suivi 2026-12-29 (dépôts par chemin et migration historique, branche `feat/storage-lot1-historique`, à relire avant fusion) : les routes RH, fiscale et messagerie n'acceptent plus un chemin arbitraire ; migration 138 corrigée (elle échouait sur un PostgreSQL sans rôles Supabase, donc au démarrage sur Render) ; outil `npm run storage:migrate` (inventaire, migration vérifiée, retour arrière), voir `docs/MIGRATION_FICHIERS_HISTORIQUES.md`. **Non fait** : exécution sur les données réelles, `usage_reports.pdf`, écran d'envoi des documents RH, préproduction Render. La branche Storage a 45 commits de retard sur `main`, et `main` utilise déjà les numéros 137 (`137_alerte_dette`) et 138 (`138_regles_paie_par_station`) : numérotation à réconcilier avant toute fusion vers `main`.
+
+## 2026-12-30 — deux tests réparés (`fix/tests-rapport-quart-excel`)
+- `shift-report-share-unit.js` (base simulée incomplète) et `excel.js` (identifiant du lanceur ignoré). Aucun code de l'application modifié. `npm test` : 16/16.
+main
 
 
 ## 2026-12-30 — réinitialisation et restauration client (`fix/reinitialisation-client-journal`)

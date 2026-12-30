@@ -14,7 +14,7 @@ async function call(method, path, body, { token = A, sid = null } = {}) {
 const open = async buf => { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); return wb; };
 
 (async () => {
-  A = (await call('POST', '/auth/login', { login: process.env.ADMIN_LOGIN || 'admin', password: process.env.ADMIN_PASSWORD || 'MotDePasse123' }, { token: null })).j.token;
+  A = (await call('POST', '/auth/login', { login: process.argv[2] || process.env.ADMIN_LOGIN || 'admin', password: process.argv[3] || process.env.ADMIN_PASSWORD || 'MotDePasse123' }, { token: null })).j.token;
   const boot = await require('./_bootstrap-client')(call, { tag: 'xls', hr: true });
   const o = { token: boot.token, sid: boot.sid };
 
