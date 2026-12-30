@@ -4,6 +4,7 @@ const express = require('express');
 const { z } = require('zod');
 const { pool, HttpError, wrap, body: zbody } = require('./core');
 const { swallow } = require('./safe');
+const files = require('./files');
 
 const r = express.Router();
 const needPrincipal = (req, res, next) =>
@@ -104,6 +105,20 @@ const getSettings = async () => {
   return Object.assign({ enabled: false, day: 1, hour: 8, email: '', last_sent: null }, (x && x.value) || {});
 };
 
+/** Le PDF va dans Supabase Storage quand il est activé ; sinon il reste dans la colonne BYTEA. */
+async function saveReport(label, pdf, emailed) {
+  const ref = String(process.env.FILE_STORAGE_BACKEND || '').toLowerCase() === 'supabase'
+    ? await files.saveBuffer('usage-reports', pdf, 'application/pdf') : null;
+  try {
+    const { rows: [row] } = await pool.query('INSERT INTO usage_reports(label, days, pdf, storage_ref, emailed_to) VALUES ($1,30,$2,$3,$4) RETURNING id',
+      [label, ref ? null : pdf, ref, emailed]);
+    return row;
+  } catch (error) {
+    if (ref) await files.remove(ref).catch(swallow('usage_report:cleanup', null));
+    throw error;
+  }
+}
+
 /** Génère, enregistre et (si possible) envoie par e-mail le rapport. */
 async function generateAndSend(trigger) {
   const cfg = await getSettings();
@@ -119,7 +134,7 @@ async function generateAndSend(trigger) {
       emailed = cfg.email;
     } catch (e) { mailError = e.message; }
   }
-  const { rows: [row] } = await pool.query('INSERT INTO usage_reports(label, days, pdf, emailed_to) VALUES ($1,30,$2,$3) RETURNING id', [label, pdf, emailed]);
+  const row = await saveReport(label, pdf, emailed);
   return { id: row.id, label, emailed, mail_error: mailError, trigger };
 }
 
@@ -164,9 +179,11 @@ r.get('/admin/platform/usage.pdf', needPrincipal, wrap(async (req, res) => {
 }));
 
 r.get('/admin/platform/usage-report/file/:id', needPrincipal, wrap(async (req, res) => {
-  const { rows: [x] } = await pool.query('SELECT pdf, label FROM usage_reports WHERE id = $1', [parseInt(req.params.id, 10) || 0]);
+  const { rows: [x] } = await pool.query('SELECT pdf, storage_ref, label FROM usage_reports WHERE id = $1', [parseInt(req.params.id, 10) || 0]);
   if (!x) throw new HttpError(404, 'Rapport introuvable');
-  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="rapport_utilisation_' + req.params.id + '.pdf"' }).send(x.pdf);
+  const pdf = x.storage_ref ? await files.read(x.storage_ref) : x.pdf;
+  if (!pdf) throw new HttpError(404, 'Fichier du rapport absent du stockage');
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="rapport_utilisation_' + req.params.id + '.pdf"' }).send(pdf);
 }));
 
-module.exports = { r, computeUsage, renderPdf, monthlyTick, generateAndSend };
+module.exports = { r, computeUsage, renderPdf, monthlyTick, generateAndSend, saveReport };
