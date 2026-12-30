@@ -12,6 +12,8 @@ const fakeSupabase = require('./_fake-supabase');
   process.env.PORT = process.env.PORT || '3997';
   process.env.HOST = '127.0.0.1';
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'ci-only-secret-not-for-production-0000000000';
+  process.env.PLATFORM_RESTORE_ENABLED = '1';
+  process.env.BACKUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-bk-'));
   process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-up-'));
   require('../src/server');
   const { pool } = require('../src/core');
@@ -55,6 +57,35 @@ const fakeSupabase = require('./_fake-supabase');
     assert.strictEqual(r.status, 400, await r.clone().text());
     r = await call('POST', `/fiscal/periods/${period}/documents`, { doc_type: 'x', title: 'sans pièce' });
     assert.strictEqual(r.status, 201, await r.text());
+
+    r = await call('POST', '/expenses', { category: 'divers', amount: 500, method: 'especes', receipt_url: 'stored_files:00000000-0000-4000-8000-000000000000.png' });
+    assert.strictEqual(r.status, 400, 'dépense avec référence interne refusée');
+
+    // Rapport de plateforme dans Storage : sauvegarde, perte de la ligne du fichier, restauration.
+    const admin = tag + 'sa';
+    await pool.query("INSERT INTO users(login,role_id,password_hash,is_global) SELECT $1,role_id,$2,true FROM users WHERE is_global=true LIMIT 1", [admin, require('bcryptjs').hashSync(password, 10)]);
+    const sa = await (await fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: admin, password }) })).json();
+    assert.ok(sa.token, JSON.stringify(sa));
+    const auth = { Authorization: 'Bearer ' + sa.token };
+    const report = await require('../src/usage_report').saveReport(tag, Buffer.from('%PDF-plateforme'), null);
+    r = await fetch(API + '/admin/maintenance/platform-backups', { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ superadmin_password: password }) });
+    assert.strictEqual(r.status, 200, await r.clone().text());
+    const archive = Buffer.from(await (await fetch(API + '/admin/maintenance/platform-backups/' + (await r.json()).name, { headers: auth })).arrayBuffer());
+    const { storage_ref } = await one('SELECT storage_ref FROM usage_reports WHERE id=$1', [report.id]);
+    await pool.query('DELETE FROM usage_reports WHERE id=$1', [report.id]);
+    await require('../src/files').remove(storage_ref);
+    // Une ligne de fichier ajoutée à l'archive sans être citée par la plateforme ne doit pas être restaurée.
+    const zlib = require('zlib');
+    const pkg = JSON.parse(zlib.gunzipSync(archive));
+    const intrus = '11111111-1111-4111-8111-111111111111';
+    pkg.tables.stored_files.rows.push({ ...pkg.tables.stored_files.rows[0], id: intrus, storage_key: 'intrus.pdf' });
+    r = await fetch(API + '/admin/maintenance/platform-restore', { method: 'POST', headers: { ...auth, 'Content-Type': 'application/gzip', 'x-superadmin-password': password }, body: zlib.gzipSync(JSON.stringify(pkg)) });
+    assert.strictEqual(r.status, 200, await r.text());
+    assert.strictEqual(await one('SELECT 1 FROM stored_files WHERE id=$1', [intrus]), undefined);
+    const again = await (await fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: admin, password }) })).json();
+    r = await fetch(API + '/admin/platform/usage-report/file/' + report.id, { headers: { Authorization: 'Bearer ' + again.token } });
+    assert.strictEqual(r.status, 200, await r.clone().text());
+    assert.strictEqual(Buffer.from(await r.arrayBuffer()).toString(), '%PDF-plateforme', 'le PDF est relisible après restauration');
 
     const messaging = require('../src/messaging');
     const root = fs.realpathSync(process.env.UPLOAD_DIR);

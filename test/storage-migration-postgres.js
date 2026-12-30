@@ -42,12 +42,13 @@ const fakeSupabase = require('./_fake-supabase');
     const foreign = await addMsg(path.join(uploadDir, `messaging/${other}/secret.txt`));
     const outside = await addMsg('/etc/hostname');
     put('branding/logo.png', png(3));
+    const report = (await one("INSERT INTO usage_reports(label,days,pdf) VALUES('mig',30,$1) RETURNING id", [Buffer.from('%PDF-1.7\n')])).id;
     await pool.query("INSERT INTO app_settings(key,value) VALUES($1,$2::jsonb) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value",
       ['mig_branding', JSON.stringify({ logo: 'branding/logo.png', images: ['branding/logo.png'], name: 'X' })]);
 
     // 1. Inventaire : aucune écriture.
     const dry = await run(pool);
-    assert.strictEqual(dry.totals.a_migrer, 5, JSON.stringify(dry));
+    assert.strictEqual(dry.totals.a_migrer, 6, JSON.stringify(dry));
     assert.strictEqual(dry.totals.manquant, 1);
     assert.strictEqual(dry.totals.suspect, 1);
     assert.strictEqual(dry.totals.hors_dossier, 1);
@@ -57,10 +58,10 @@ const fakeSupabase = require('./_fake-supabase');
     // 2. Migration par lot puis reprise.
     assert.strictEqual((await run(pool, { apply: true, limit: 2 })).migrated, 2);
     const applied = await run(pool, { apply: true });
-    assert.strictEqual(applied.migrated, 3, JSON.stringify(applied));
+    assert.strictEqual(applied.migrated, 4, JSON.stringify(applied));
     assert.strictEqual((await run(pool, { apply: true })).migrated, 0, 'relancer ne duplique rien');
-    assert.strictEqual(fake.objects.size, 5);
-    assert.strictEqual(applied.historical.rate_percent, 62.5);
+    assert.strictEqual(fake.objects.size, 6);
+    assert.strictEqual(applied.historical.rate_percent, 66.7);
     const ref = (await one('SELECT photo_path v FROM users WHERE id=$1', [user])).v;
     assert.deepStrictEqual(await files.read(ref), png(1));
     assert.deepStrictEqual(await files.read('stored_files:' + bytea + '.png'), png(2));
@@ -76,14 +77,27 @@ const fakeSupabase = require('./_fake-supabase');
     assert.match(setting.logo, /^stored_files:/);
     assert.strictEqual(setting.images[0], setting.logo);
     assert.ok(fs.existsSync(path.join(uploadDir, 'users/a.png')), 'la source locale est conservée');
+    const rep = await one('SELECT pdf, storage_ref FROM usage_reports WHERE id=$1', [report]);
+    assert.strictEqual(rep.pdf, null);
+    assert.strictEqual((await files.read(rep.storage_ref)).toString(), '%PDF-1.7\n');
+
+    // Nouveau rapport puis sauvegarde/restauration de plateforme : la ligne du fichier revient avec le rapport.
+    const { saveReport } = require('../src/usage_report');
+    const fresh = await saveReport('neuf', Buffer.from('%PDF-neuf'), null);
+    const saved = await one('SELECT pdf, storage_ref FROM usage_reports WHERE id=$1', [fresh.id]);
+    assert.strictEqual(saved.pdf, null);
+    assert.strictEqual((await files.read(saved.storage_ref)).toString(), '%PDF-neuf');
+    await pool.query('DELETE FROM usage_reports WHERE id=$1', [fresh.id]);
+    await files.remove(saved.storage_ref);
 
     // 3. Retour arrière intégral.
     const back = await rollback(pool);
-    assert.deepStrictEqual(back, { restored: 5, failed: [] });
+    assert.deepStrictEqual(back, { restored: 6, failed: [] });
     assert.strictEqual(fake.objects.size, 0);
     assert.strictEqual((await one('SELECT photo_path v FROM users WHERE id=$1', [user])).v, 'users/a.png');
     assert.strictEqual((await one('SELECT count(*)::int n FROM stored_files')).n, 1);
     assert.deepStrictEqual(await files.read('stored_files:' + bytea + '.png'), png(2));
+    assert.deepStrictEqual((await one('SELECT pdf FROM usage_reports WHERE id=$1', [report])).pdf, Buffer.from('%PDF-1.7\n'));
     assert.deepStrictEqual((await one('SELECT data FROM purchase_attachments WHERE id=$1', [att])).data, Buffer.from('%PDF-1.4\n'));
 
     // 4. Suppression : un échec Storage est mis en file ; supprimer le fichier efface aussi la copie source.
@@ -99,6 +113,9 @@ const fakeSupabase = require('./_fake-supabase');
     assert.strictEqual((await one('SELECT count(*)::int n FROM storage_migration_journal WHERE file_id=$1', [bytea])).n, 0);
     const { processPendingStorageDeletes } = require('../src/storage-deletion-queue');
     assert.strictEqual((await processPendingStorageDeletes(pool)).pending, 0);
+    // Ne laisser aucune référence vers le faux bucket, qui disparaît avec ce processus.
+    await rollback(pool);
+    assert.strictEqual((await one("SELECT count(*)::int n FROM stored_files WHERE storage_provider='supabase'")).n, 0);
     console.log('Migration historique : inventaire, lots, reprise, isolation, retour arrière et file de suppression OK');
   } finally {
     await pool.end(); fake.close(); fs.rmSync(uploadDir, { recursive: true, force: true });

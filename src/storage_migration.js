@@ -25,7 +25,7 @@ const PATH_COLUMNS = [
   ['hr_contracts', 'document_path'], ['hr_training_participants', 'certificate_path'],
   ['message_attachments', 'file_path']
 ];
-const BYTEA_TABLES = ['purchase_attachments', 'expense_receipts'];
+const BYTEA_COLUMNS = [['purchase_attachments', 'data'], ['expense_receipts', 'data'], ['usage_reports', 'pdf']];
 const SETTINGS_TABLES = ['app_settings', 'settings'];
 // Chemins écrits par files.save() dans les réglages JSON (identité, bandeaux, publicité, page d'accueil).
 const SETTING_PATH = /^(branding|client-ads|client-banners|banners|home)\/[A-Za-z0-9_./-]+\.(png|jpe?g|webp|pdf)$/i;
@@ -107,15 +107,16 @@ async function* sources(db, uploadDir) {
     }
   }
 
-  for (const table of BYTEA_TABLES) {
-    if (!has(table, 'data', 'storage_ref')) continue;
-    const { rows } = await db.query(`SELECT id FROM ${ident(table)} WHERE data IS NOT NULL ORDER BY id`);
+  for (const [table, column] of BYTEA_COLUMNS) {
+    if (!has(table, column, 'storage_ref')) continue;
+    const { rows } = await db.query(`SELECT id FROM ${ident(table)} WHERE ${ident(column)} IS NOT NULL ORDER BY id`);
+    const meta = has(table, 'mime', 'filename') ? 'mime, filename' : "'application/pdf' AS mime, 'rapport.pdf' AS filename";
     for (const { id } of rows) {
-      const { rows: [r] } = await db.query(`SELECT data, mime, filename FROM ${ident(table)} WHERE id=$1`, [id]);
-      if (!r?.data) continue;
-      const mime = mimeFor(r.data, r.mime, r.filename);
-      const status = !mime ? 'type_refuse' : r.data.length > MAX_BYTES ? 'trop_gros' : 'a_migrer';
-      yield { kind: 'bytea', table, column: 'data', key: { id: String(id) }, mime, bytes: r.data, status };
+      const { rows: [r] } = await db.query(`SELECT ${ident(column)} AS bytes, ${meta} FROM ${ident(table)} WHERE id=$1`, [id]);
+      if (!r?.bytes) continue;
+      const mime = mimeFor(r.bytes, r.mime, r.filename);
+      const status = !mime ? 'type_refuse' : r.bytes.length > MAX_BYTES ? 'trop_gros' : 'a_migrer';
+      yield { kind: 'bytea', table, column, key: { id: String(id) }, mime, bytes: r.bytes, status };
     }
   }
 
@@ -211,7 +212,7 @@ async function migrateOne(db, storage, item) {
         [id, objectKey, item.mime, bytes.length, digest]);
       const n = params.length;
       if (item.kind === 'bytea') {
-        await c.query(`UPDATE ${ident(item.table)} SET data=NULL, storage_ref=$${n + 1} WHERE ${where(item.key)}`, [...params, ref]);
+        await c.query(`UPDATE ${ident(item.table)} SET ${ident(item.column)}=NULL, storage_ref=$${n + 1} WHERE ${where(item.key)}`, [...params, ref]);
       } else if (item.table === 'message_attachments') {
         await c.query(`UPDATE message_attachments SET file_path=NULL, storage_ref=$${n + 1} WHERE ${where(item.key)}`, [...params, ref]);
       } else if (item.kind === 'path') {
@@ -283,11 +284,12 @@ async function rollback(db, { storage = defaultStorage, uploadDir = process.env.
       } else {
         const params = Object.values(j.source_key), n = params.length;
         if (j.source_path && readLocal(j.source_path, uploadDir, null).status !== 'a_migrer') throw new Error('Fichier local d’origine absent.');
-        const column = j.source_table === 'message_attachments' || j.source_column === 'data' ? 'storage_ref' : j.source_column;
+        const binary = BYTEA_COLUMNS.some(([t, col]) => t === j.source_table && col === j.source_column);
+        const column = binary || j.source_table === 'message_attachments' ? 'storage_ref' : j.source_column;
         const { rows: [cur] } = await c.query(`SELECT ${ident(column)} AS v FROM ${ident(j.source_table)} WHERE ${where(j.source_key)} FOR UPDATE`, params);
         if (!cur || !JSON.stringify(cur.v ?? null).includes(j.file_id)) throw new Error('Référence remplacée depuis la migration : retour arrière refusé.');
-        if (j.source_column === 'data') {
-          await c.query(`UPDATE ${ident(j.source_table)} SET data=$${n + 1}, storage_ref=NULL WHERE ${where(j.source_key)}`, [...params, j.source_bytes]);
+        if (binary) {
+          await c.query(`UPDATE ${ident(j.source_table)} SET ${ident(j.source_column)}=$${n + 1}, storage_ref=NULL WHERE ${where(j.source_key)}`, [...params, j.source_bytes]);
         } else if (j.source_table === 'message_attachments') {
           await c.query(`UPDATE message_attachments SET file_path=$${n + 1}, storage_ref=NULL WHERE ${where(j.source_key)}`, [...params, j.source_path]);
         } else if (j.source_column === 'value') {

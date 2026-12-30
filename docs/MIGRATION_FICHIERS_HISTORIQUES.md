@@ -3,11 +3,11 @@
 Outil : `npm run storage:migrate`. **Aucune exécution sur des données réelles sans autorisation du propriétaire.**
 
 ## Ce qui est couvert
-- `stored_files.content`, `purchase_attachments.data`, `expense_receipts.data`.
+- `stored_files.content`, `purchase_attachments.data`, `expense_receipts.data`, `usage_reports.pdf`.
 - Colonnes de chemins (photos, bannières, signatures, fiscal, dettes, documents RH, messagerie).
 - Chemins d'identité, bandeaux, publicité et accueil dans `app_settings` / `settings`.
 
-**Non couvert** : `usage_reports.pdf` (rapports de la plateforme), fichiers présents sur disque mais référencés nulle part.
+**Non couvert** : fichiers présents sur disque mais référencés nulle part.
 
 ## Procédure (préproduction d'abord)
 1. Sauvegarde PostgreSQL vérifiée et copie du dossier `UPLOAD_DIR`.

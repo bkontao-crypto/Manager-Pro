@@ -90,13 +90,38 @@
   }
 
   async function vRhDocs() {
-    const rows = await G('/hr/v2/documents').catch(() => []);
-    return `<h2 style="margin-top:0">Documents RH</h2>
-      ${T(['Employé', 'Catégorie', 'Titre', 'Expiration'], (rows || []).map(d => [
-        esc(d.employee), esc(d.category), esc(d.title), esc(d.expires_on || '')
+    const canUpload = can('hr.documents.upload') || can('hr.employee.documents') || can('hr.manage');
+    const [rows, emps] = await Promise.all([
+      G('/hr/v2/documents').catch(() => []),
+      canUpload ? G('/employees').catch(() => []) : []
+    ]);
+    const formHtml = !canUpload ? '' : `<form class="card" onsubmit="rhDocAdd(event)">
+      <b>Ajouter un document</b>
+      <label>Employé<select name="employee_id" required>${(emps || []).map(e => `<option value="${Number(e.id)}">${esc(e.first_name + ' ' + e.last_name)}</option>`).join('')}</select></label>
+      <label>Catégorie<input name="category" required maxlength="40"></label>
+      <label>Titre<input name="title" required maxlength="200"></label>
+      <label>Expiration<input name="expires_on" type="date"></label>
+      <label>Fichier (PDF ou image, 2 Mo maximum)<input name="file" type="file" required accept="application/pdf,image/png,image/jpeg,image/webp"></label>
+      <button>Enregistrer</button></form>`;
+    return `<h2 style="margin-top:0">Documents RH</h2>${formHtml}
+      ${T(['Employé', 'Catégorie', 'Titre', 'Expiration', 'Fichier'], (rows || []).map(d => [
+        esc(d.employee), esc(d.category), esc(d.title), esc(d.expires_on || ''),
+        String(d.file_path || '').startsWith('stored_files:') ? `<button class="b2" onclick="dlFile('/hr/v2/documents/${Number(d.id)}/file','document-rh-${Number(d.id)}')">Télécharger</button>` : '—'
       ]))}
       <div class="bar"><button class="b2" onclick="go('rhdash')">Retour</button></div>`;
   }
+
+  window.rhDocAdd = async ev => {
+    ev.preventDefault();
+    const form = ev.target, f = form.file.files[0], button = form.querySelector('button');
+    if (!f || f.size > 2 * 1024 * 1024) return toast('Choisissez un fichier de 2 Mo maximum');
+    button.disabled = true;
+    try {
+      const data_url = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error('Lecture du fichier impossible')); r.readAsDataURL(f); });
+      await Po('/hr/v2/documents', { employee_id: Number(form.employee_id.value), category: form.category.value.trim(), title: form.title.value.trim(), expires_on: form.expires_on.value || null, data_url });
+      toast('Document enregistré'); go('rhdocs');
+    } catch (e) { toast(e.message); button.disabled = false; }
+  };
 
   async function vRhSched() {
     const from = new Date().toISOString().slice(0, 10);
