@@ -1,5 +1,5 @@
 # Numérotation des migrations (RG-09)
-> Vérification du dépôt le 2026-12-27 : la mention historique « dernière 103 » est dépassée ; `migrations/135_pointage_presences.sql` et `migrations/136_fcm_tokens.sql` existent. Les migrations Storage/RLS `137_supabase_storage.sql` et `138_stored_files_rls.sql` sont limitées à `feat/supabase-storage-test` et appliquées uniquement au projet de test isolé. Voir `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`.
+> Vérification du dépôt le 2026-12-27 : la mention historique « dernière 103 » est dépassée ; `migrations/135_pointage_presences.sql` et `migrations/136_fcm_tokens.sql` existent. Les migrations Storage/RLS `140_supabase_storage.sql` et `141_stored_files_rls.sql` sont limitées à `feat/supabase-storage-test` et appliquées uniquement au projet de test isolé. Voir `docs/MIGRATIONS_RECONCILIATION_2026-12-27.md`.
 
 
 Règle : une migration s'applique **une seule fois**, dans l'ordre du nom de fichier, sans exécution concurrente
@@ -32,7 +32,7 @@ L'ordre alphabétique entre fichiers de même numéro est stable (le nom complet
 
 ## Mise à jour 2026-12-29 — migration 139 (branche de test uniquement)
 
-- Ajout de `139_storage_attachments.sql` pour permettre aux pièces jointes achats et justificatifs dépenses d'utiliser les références `stored_files`.
+- Ajout de `142_storage_attachments.sql` pour permettre aux pièces jointes achats et justificatifs dépenses d'utiliser les références `stored_files`.
 - Migration 139 additive : les anciens octets BYTEA restent intacts ; nouvelles références externes stockées dans `storage_ref`.
 - Le test d'inventaire `test/supabase-storage-migration.js` a été mis à jour pour reconnaître 139 et vérifier ses deux contraintes de cohérence.
 - Cette migration n'a été exécutée que sur des tables synthétiques PostgreSQL jetables via le workflow de test ; aucune base réelle n'a été modifiée.
@@ -40,6 +40,6 @@ L'ordre alphabétique entre fichiers de même numéro est stable (le nom complet
 
 ## Mise à jour 2026-12-29 — migration 140 (branche de test uniquement)
 
-- Ajout de `140_messaging_storage.sql` pour le stockage central des pièces jointes de messagerie.
+- Ajout de `143_messaging_storage.sql` pour le stockage central des pièces jointes de messagerie.
 - Le numéro 140 suit les migrations 137 à 139 déjà présentes sur les branches de test ; aucun fichier historique n'a été renommé.
 - Validation attendue sur PostgreSQL jetable via le workflow Supabase Storage ; aucune base réelle n'est concernée.

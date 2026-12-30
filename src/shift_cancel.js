@@ -20,7 +20,15 @@ async function cancelShift(c, req, shiftId, reason) {
   const why = `Quart N° ${sh.number} annulé : ${reason}`;
 
   // 1. Dépenses (en premier : l'argent revient dans la caisse avant de retirer les ventes).
-  const { rows: exp } = await c.query('UPDATE expenses SET deleted_at = now() WHERE shift_id = $1 AND station_id = $2 AND deleted_at IS NULL RETURNING id, amount', [sh.id, req.sid]);
+  // Le salaire d'un bulletin payé reste une dépense : le paiement n'est pas annulé avec le quart. On le reconnaît à son
+  // libellé « Bulletin N° » et à l'absence de mouvement d'argent rattaché à la dépense (il est rattaché au bulletin).
+  const { rows: exp } = await c.query(
+    `UPDATE expenses e SET deleted_at = now() WHERE e.shift_id = $1 AND e.station_id = $2 AND e.deleted_at IS NULL
+        AND NOT (e.category = 'Salaires'
+          AND EXISTS (SELECT 1 FROM payslips p WHERE p.station_id = e.station_id AND p.status = 'paye' AND e.comment = 'Bulletin ' || p.number)
+          AND NOT EXISTS (SELECT 1 FROM cash_movements m WHERE m.ref_table = 'expenses' AND m.ref_id = e.id)
+          AND NOT EXISTS (SELECT 1 FROM money_movements m WHERE m.ref_table = 'expenses' AND m.ref_id = e.id))
+      RETURNING e.id, e.amount`, [sh.id, req.sid]);
   const expIds = exp.map(e => e.id);
   if (expIds.length) {
     const { rows: cash } = await c.query(
@@ -46,9 +54,15 @@ async function cancelShift(c, req, shiftId, reason) {
   if (net) await cashMove(c, { reg: sh.cash_register_id, shift: sh.id, kind: net > 0 ? 'decaissement' : 'encaissement', amount: -net, label: why, by: req.user.id });
 
   // 4. Compteurs : retour à l'index de clôture précédent, sauf si un quart plus récent existe.
+  // Les litres facturés hors quart depuis cette clôture ont bien été servis : ils restent ajoutés à l'index.
   await c.query(
-    `UPDATE pump_counters pc SET current_index = prev.index_end
-       FROM (SELECT DISTINCT ON (m.counter_id) m.counter_id, m.index_end
+    `UPDATE pump_counters pc SET current_index = prev.index_end + COALESCE((
+            SELECT SUM((a->>'liters')::numeric)
+              FROM invoices i CROSS JOIN LATERAL jsonb_array_elements(i.counter_advance) a
+             WHERE i.station_id = $1 AND i.status <> 'annulee' AND (a->>'counter_id')::bigint = pc.id
+               AND (a->>'last_reading_id')::bigint >= prev.id
+               AND (a->>'last_reading_id')::bigint < (SELECT MIN(id) FROM meter_readings WHERE shift_id = $3 AND counter_id = pc.id)), 0)
+       FROM (SELECT DISTINCT ON (m.counter_id) m.id, m.counter_id, m.index_end
                FROM meter_readings m JOIN shifts p ON p.id = m.shift_id
               WHERE p.station_id = $1 AND p.status = 'ferme' AND p.opened_at < $2 AND m.index_end IS NOT NULL
               ORDER BY m.counter_id, p.opened_at DESC) prev

@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        val start = intent?.data?.takeIf { it.host == host }?.toString() ?: BuildConfig.BASE_URL
+        val start = notificationTarget(intent)?.let { BuildConfig.BASE_URL + it } ?: intent?.data?.takeIf { it.host == host }?.toString() ?: BuildConfig.BASE_URL
         if (savedInstanceState == null) ui.web.loadUrl(start) else ui.web.restoreState(savedInstanceState)
 
         if (BuildConfig.ALERTS) scheduleAlerts()
@@ -324,7 +324,15 @@ class MainActivity : AppCompatActivity() {
         Snackbar.make(ui.root, R.string.file_saved, Snackbar.LENGTH_SHORT).show()
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (intent.action == ACTION_SETTINGS) ui.web.post { showSettings() }; intent.data?.takeIf { it.host == host }?.let { ui.web.loadUrl(it.toString()) } }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (intent.action == ACTION_SETTINGS) ui.web.post { showSettings() }; intent.data?.takeIf { it.host == host }?.let { ui.web.loadUrl(it.toString()) }
+        notificationTarget(intent)?.let { ui.web.evaluateJavascript("window.__smpOpen&&window.__smpOpen(${JSONObject.quote(it)})", null) }
+    }
+    /** Page demandée par la notification touchée (« conv » : message, « view » : alerte). Valeurs contrôlées. */
+    private fun notificationTarget(i: Intent?): String? {
+        i?.getStringExtra("conv")?.takeIf { it.matches(Regex("\\d{1,12}")) }?.let { return "?conv=$it" }
+        i?.getStringExtra("view")?.takeIf { it.matches(Regex("[a-z]{2,30}")) }?.let { return "?view=$it" }
+        return null
+    }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); ui.web.saveState(outState) }
     override fun onPause() { ui.web.onPause(); CookieManager.getInstance().flush(); super.onPause() }
     override fun onResume() { super.onResume(); ui.web.onResume() }

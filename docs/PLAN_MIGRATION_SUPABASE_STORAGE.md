@@ -19,7 +19,7 @@ Déplacer progressivement les fichiers de Manager PRO vers un bucket Supabase St
 - Le téléchargement d'un objet Supabase vérifie sa taille et son SHA-256 lorsqu'ils sont enregistrés.
 - Upload objet puis insertion DB ; si l'insertion échoue, tentative de nettoyage de l'objet.
 - Suppression de la référence DB puis nettoyage de l'objet. Un échec de nettoyage est journalisé et peut laisser un objet orphelin à traiter.
-- Migration `137_supabase_storage.sql` : colonnes `storage_provider` et `sha256`, contenu PostgreSQL nullable pour les nouveaux objets externes, contraintes de cohérence. Elle a été appliquée sur le projet de test isolé uniquement.
+- Migration `140_supabase_storage.sql` : colonnes `storage_provider` et `sha256`, contenu PostgreSQL nullable pour les nouveaux objets externes, contraintes de cohérence. Elle a été appliquée sur le projet de test isolé uniquement.
 
 ## Configuration serveur attendue (non configurée ici)
 

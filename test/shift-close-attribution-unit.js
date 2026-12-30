@@ -82,6 +82,7 @@ pool.query = async (sql, params) => {
   if (/^SELECT id, user_id FROM employees WHERE id = ANY/.test(q)) return { rows: DB.team.map(t => ({ id: t.id, user_id: t.user_id })) };
   if (/^SELECT name FROM stations/.test(q)) return { rows: [{ name: 'Station Test' }] };
   if (/^SELECT pr.id AS product_id/.test(q)) return { rows: [] };
+  if (/^SELECT cu\.name AS customer/.test(q)) return { rows: [] };   // dettes du quart : aucune dans ce scénario
   if (/^SELECT sa.kind, sa.description, sa.amount, sa.employee_id/.test(q)) return { rows: [] };
   if (/FROM expenses WHERE shift_id = \$1 AND deleted_at IS NULL AND method = 'especes' AND employee_id IS NOT NULL/.test(q)) return { rows: [] };
   if (/FROM expenses WHERE shift_id = \$1 AND deleted_at IS NULL AND method = 'especes' AND employee_id IS NULL/.test(q)) return { rows: [{ t: 0 }] };
@@ -180,11 +181,20 @@ const CLOSINGS = [
     assert(!r.err, r.err && r.err.message);
     assert.deepStrictEqual(DB.gaps.map(g => [g.employee_id, g.kind, g.amount]), [[null, 'caisse', -2000]], 'le manquant reste « non attribué »');
   });
-  await check('employé seul sur le quart : comportement historique (tout lui est imputé, aucune saisie individuelle requise)', async () => {
+  await check('employé seul : sans sa remise, la clôture est refusée', async () => {
     reset(); DB.team = [TEAM[0]]; DB.own = [];
     const { err } = await close({ ...BASE, counted_cash: 170000, employee_closings: [] });
+    assert(err && /Saisissez les espèces remises/.test(err.message), err && err.message);
+  });
+  await check('employé seul : il ne répond que de sa remise ; le manquant de la caisse reste « non attribué »', async () => {
+    reset(); DB.team = [TEAM[0]]; DB.own = [];
+    // attendu d'Awa : 40 000 d'espèces saisies + 121 000 de carburant non déclaré = 161 000, remis en totalité
+    const { out, err } = await close({ ...BASE, counted_cash: 170000, employee_closings: [{ employee_id: 1, counted_cash: 161000 }] });
     assert(!err, err && (err.stack || err.message));
-    assert(DB.gaps.length >= 1 && DB.gaps.every(g => g.employee_id === 1), JSON.stringify(DB.gaps));
+    const cash = DB.gaps.filter(g => g.kind === 'caisse');
+    assert(cash.length === 1 && cash[0].employee_id === null, JSON.stringify(cash));
+    assert.strictEqual(out.json.report.employees[0].cash_gap, 0);
+    assert(DB.gaps.filter(g => g.kind === 'stock').every(g => g.employee_id === 1));
   });
   await check('vérification à la clôture : une vente de la pompe de Moussa saisie au nom d\'Awa BLOQUE la clôture (409) et rien n\'est modifié', async () => {
     reset(); DB.fuelSales = [{ id: 901, pump_id: 3, employee_id: 1, total: 56000 }, { id: 902, pump_id: 1, employee_id: 1, total: 100 }];
@@ -223,5 +233,5 @@ const CLOSINGS = [
     DB.shiftStatus = 'ferme'; r = await fix(903); DB.shiftStatus = null; assert(r.err && r.err.status === 409 && /pas ouvert/.test(r.err.message));
     assert.deepStrictEqual(DB.reassigned, []);
   });
-  console.log(`\n${n}/16 contrôles réussis.`); process.exit(0);
+  console.log(`\n${n}/17 contrôles réussis.`); process.exit(0);
 })().catch(e => { console.error('✘', e); process.exit(1); });

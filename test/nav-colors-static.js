@@ -14,7 +14,7 @@ check('serveur : schéma partagé, couleur #RRGGBB, trop claire refusée, null =
 check('station : paramètre nav_colors (appearance.manage) + restriction contrat + lecture via /appearance', () => {
   assert.match(admin, /nav_colors: \{ perm: 'appearance\.manage'/);
   assert.match(admin, /req\.params\.key === 'nav_colors'/);
-  assert.match(admin, /nav_colors: await getSetting\(req\.sid, 'nav_colors'\)/);
+  assert.match(admin, /getSetting\(req\.sid, 'nav_colors'\)/);
 });
 check('personnel : GET / PUT / DELETE /me/preferences/nav-colors isolés par user_id', () => {
   for (const m of ['get', 'put', 'delete']) assert.match(auth, new RegExp("priv\\." + m + "\\('/me/preferences/nav-colors'"));

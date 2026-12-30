@@ -5,10 +5,10 @@
 - `migrations/135_pointage_presences.sql` existe.
 - `migrations/136_fcm_tokens.sql` existe déjà sur la branche synchronisée avec `main`.
 - La migration Storage avait été préparée temporairement sous le numéro 136 avant la synchronisation complète des fichiers ; le test CI a révélé le conflit de numérotation.
-- La migration Storage est nommée `migrations/137_supabase_storage.sql`.
-- La migration de sécurité de la table interne est `migrations/138_stored_files_rls.sql`.
+- La migration Storage est nommée `migrations/140_supabase_storage.sql`.
+- La migration de sécurité de la table interne est `migrations/141_stored_files_rls.sql`.
 - Le fichier temporaire `migrations/136_supabase_storage.sql` a été supprimé de la branche de test.
-- Le test de cohérence conserve les seuls doublons historiques confirmés (027, 040 et 059), vérifie la présence de `136_fcm_tokens.sql`, l'absence de `136_supabase_storage.sql` et la présence de `137_supabase_storage.sql`.
+- Le test de cohérence conserve les seuls doublons historiques confirmés (027, 040 et 059), vérifie la présence de `136_fcm_tokens.sql`, l'absence de `136_supabase_storage.sql` et la présence de `140_supabase_storage.sql`.
 
 ## Décision limitée à la branche
 
@@ -34,7 +34,7 @@ Les index historiques `docs/MIGRATIONS_INDEX.md` et `docs/MIGRATIONS_NUMEROTATIO
 
 ## Mise à jour 2026-12-29 — migration 139 (branche de test uniquement)
 
-- Ajout de `139_storage_attachments.sql` pour permettre aux pièces jointes achats et justificatifs dépenses d'utiliser les références `stored_files`.
+- Ajout de `142_storage_attachments.sql` pour permettre aux pièces jointes achats et justificatifs dépenses d'utiliser les références `stored_files`.
 - Migration 139 additive : les anciens octets BYTEA restent intacts ; nouvelles références externes stockées dans `storage_ref`.
 - Le test d'inventaire `test/supabase-storage-migration.js` a été mis à jour pour reconnaître 139 et vérifier ses deux contraintes de cohérence.
 - Cette migration n'a été exécutée que sur des tables synthétiques PostgreSQL jetables via le workflow de test ; aucune base réelle n'a été modifiée.

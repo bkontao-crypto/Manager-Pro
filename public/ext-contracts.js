@@ -187,7 +187,7 @@
     finance: { title: 'Finance et rapports', keys: ['can_access_finance', 'can_view_reports', 'can_export_reports', 'can_view_advanced_reports', 'can_use_billing'] },
     messagerie: { title: 'Messagerie', keys: ['can_use_messaging', 'messaging_attachments', 'messaging_groups', 'messaging_broadcast', 'messaging_support'] },
     onglets_client: { title: 'Onglets accessibles au compte client', keys: ['view_direction', 'view_moidash', 'view_consolidee', 'view_parstation', 'view_factures', 'view_prixjour', 'view_cuves', 'view_histcompteurs', 'view_previsions', 'view_transferts', 'view_bcommande', 'view_risque', 'view_periodlock', 'view_reconcile', 'view_flotte', 'view_fidelite', 'view_espaceclient', 'view_vendeurs', 'view_treso', 'view_mmcomm', 'view_finevents', 'view_profit', 'view_ctrlfin', 'view_archive', 'view_imports', 'view_teamroles', 'view_msgroles', 'view_carte', 'view_alertcfg', 'view_notifrules'] },
-    alertes_personnalisation: { title: 'Alertes et personnalisation', keys: ['module_auto_alerts', 'can_personalize', 'can_customize_signature', 'signature_mode', 'can_customize_report_exports'] },
+    alertes_personnalisation: { title: 'Alertes et personnalisation', keys: ['module_auto_alerts', 'debt_alert', 'can_personalize', 'can_customize_signature', 'signature_mode', 'can_customize_report_exports'] },
     comptabilite: { title: 'Comptabilité OHADA', keys: ['can_access_accounting', 'accounting_entries', 'accounting_assets', 'accounting_vat', 'accounting_closing', 'accounting_export'] },
     fiscalite: { title: 'Fiscalité', keys: ['can_access_fiscal', 'can_fiscal_estimates', 'can_fiscal_exports', 'can_fiscal_prepare', 'can_fiscal_deadlines', 'fiscal_storage_mb', 'fiscal_tva', 'fiscal_synthetique', 'fiscal_ibic', 'fiscal_is', 'fiscal_its', 'fiscal_cfe', 'fiscal_tfp', 'fiscal_logement', 'fiscal_retenues', 'fiscal_autres'] }
   };
@@ -312,6 +312,7 @@
       ['messaging_support', '⑥ Support SuperAdmin (client ↔ plateforme)', 's', YN],
       // ═══ ALERTES ═══
       ['module_auto_alerts', '⑦ Alertes automatiques + rapports programmés', 's', YN],
+      ['debt_alert', '⑦ Alerte dette (délai de paiement et relances)', 's', YN],
       // ═══ PERSONNALISATION ═══
       ['can_personalize', '⑧ Personnalisation du thème client', 's', YN],
       ['can_customize_signature', '⑧ Signatures des documents', 's', YN],
@@ -399,6 +400,7 @@
       messaging_broadcast: on(f.messaging_broadcast),
       messaging_support: on(f.messaging_support),
       module_auto_alerts: on(f.can_use_auto_alerts === false || m.auto_alerts === false ? false : true),
+      debt_alert: on(f.debt_alert !== false),
       can_personalize: on(f.can_access_personalization === false || m.personalization === false ? false : true),
       can_customize_signature: on(f.can_customize_signature),
       signature_mode: ['none', 'handwritten', 'image', 'both'].includes(f.signature_mode) ? f.signature_mode : 'none',
@@ -604,10 +606,8 @@
         <button class="b2" onclick="clWarningThresholds()">Seuils d'avertissement</button>
         <button class="b2" onclick="go('clients')">Actualiser</button>
       </div>
-      ${T(['Client', 'Licence', 'Début', 'Expiration', 'Jours', 'Users', 'Modules', ''], (rows || []).map(c => {
+      ${T(['Client', 'Licence', 'Début', 'Expiration', 'Jours', 'Users', ''], (rows || []).map(c => {
         const lic = c.license_status || c.contract_status;
-        const mods = c.modules || (c.features && c.features.modules) || {};
-        const modStr = DroitsContrat.liste(c.features || { modules: mods }).join(', ') || '—';
         return [
           `<a href="#" onclick="go('clientdetail',${c.client_id || c.id});return false"><strong>${esc(c.name)}</strong></a>${c.manager_name ? '<br><small>Contact : ' + esc(c.manager_name) + '</small>' : ''}`,
           licTag(lic),
@@ -615,7 +615,6 @@
           c.is_indefinite ? '∞' : (c.expires_at ? new Date(c.expires_at).toLocaleDateString() : (c.end_date || '—')),
           c.is_indefinite ? '∞' : (c.days_remaining != null ? String(c.days_remaining) : '—'),
           (c.users_count || 0) + (c.max_users != null ? ' / ' + c.max_users : ' / ∞'),
-          `<small>${esc(modStr)}</small>`,
           `<button class="b2" onclick="event.stopPropagation();go('clientdetail',${c.client_id || c.id})">Ouvrir la fiche</button>
            <button class="b2" onclick="event.stopPropagation();go('clientads',${c.client_id || c.id})">Configurer la publicité</button>
            <button class="b2" onclick="event.stopPropagation();clEdit(${c.client_id || c.id})">Gérer</button>
@@ -637,6 +636,9 @@
         ]))}
       ` : ''}`;
   }
+
+  const debtGet = (id) => G('/admin/clients/' + id + '/debt-alert').then(x => String(x.enabled)).catch(() => 'true');
+  const debtPut = (id, value) => api('PUT', '/admin/clients/' + id + '/debt-alert', { enabled: value !== 'false' });
 
   window.clNew = safe(async () => {
     const today = new Date().toISOString().slice(0, 10);
@@ -723,6 +725,7 @@
       if (!body.owner_login || body.owner_login.length < 3) { toast('Saisissez un identifiant d’administrateur local (3 caractères minimum).', 'error'); return; }
       if (!body.owner_password || body.owner_password.length < 12) { toast('Saisissez un mot de passe initial de 12 caractères minimum pour l’administrateur local.', 'error'); return; }
       const r = await api('POST', '/admin/clients', body);
+      await debtPut(r.id, d.debt_alert).catch(e => toast('Client créé, mais l’alerte dette n’a pas été réglée : ' + errMsg(e), 'error'));
       closeM();
       toast('Client créé' + (r.license ? ' — licence ' + (r.license.license_status || '') : '') + '. Les modules s’appliquent après reconnexion du compte client.', 'success');
       go('clients');
@@ -755,6 +758,7 @@
       { title: 'Signature et notes', keys: ['forced_signature', 'notes'] }
     ];
     const band = clLicenceBand(c, id, hist);
+    const debt = await debtGet(id);
     sectionedForm('Gérer client #' + id + ' — ' + (c.client_name || ''), [
       ['name', 'Nom du compte client *'],
       ['manager_name', 'Nom du responsable'],
@@ -781,6 +785,7 @@
       can_manage_users: c.can_manage_users ? 'true' : 'false',
       max_users: c.max_users == null ? '' : c.max_users,
       ...featureDefaultsFromContract(f),
+      debt_alert: debt,
       forced_signature: c.forced_signature || '',
       notes: c.notes || ''
     }, async d => {
@@ -802,6 +807,7 @@
         forced_signature: String(d.forced_signature || '').trim().slice(0, 200),
         features: featuresPayloadFromForm(d)
       });
+      await debtPut(id, d.debt_alert);
       if (d.status_client && d.status_client !== c.client_status) {
         await api('PATCH', '/admin/clients/' + id + '/status', { status: d.status_client });
       }
@@ -810,7 +816,8 @@
   });
 
     window.clRenew = safe(async (id) => {
-    form('Renouveler la licence', [
+    const debt = await debtGet(id);
+    sectionedForm('Réabonnement', [
       ['duration_unit', 'Durée', 's', [
         ['day', 'Jours'], ['month', 'Mois'], ['year', 'Années'], ['indefinite', 'Indéfinie']
       ]],
@@ -821,8 +828,9 @@
       ]],
       ['invoice_amount', 'Montant facture plateforme (FCFA)', 'number'],
       ['mark_invoice_paid', 'Marquer la facture comme encaissée', 's', [['0', 'Non — créance ouverte'], ['1', 'Oui — encaissement immédiat']]],
-      ['note', 'Note / justification']
-    ], { duration_unit: 'year', duration_value: 1, start_from: 'now', invoice_amount: 0, mark_invoice_paid: '0' }, async d => {
+      ['note', 'Note / justification'],
+      ['debt_alert', 'Alerte dette (délai de paiement et relances)', 'sw']
+    ], { duration_unit: 'year', duration_value: 1, start_from: 'now', invoice_amount: 0, mark_invoice_paid: '0', debt_alert: debt }, async d => {
       const indefinite = d.duration_unit === 'indefinite';
       const amt = +(d.invoice_amount || 0);
       const r = await api('POST', '/admin/clients/' + id + '/license/renew', {
@@ -835,10 +843,15 @@
         generate_invoice: amt > 0,
         mark_invoice_paid: d.mark_invoice_paid === '1' || d.mark_invoice_paid === 1
       });
+      await debtPut(id, d.debt_alert);
       closeM();
       toast(amt > 0 ? ('Licence renouvelée — facture plateforme ' + (r && r.invoice ? '#' + r.invoice.id : 'créée')) : 'Licence renouvelée', 'success');
       go('clients');
-    });
+    }, { icon: '🔁', hint: 'Nouvelle période de licence, facturation et options de suivi.', sections: [
+      { title: 'Durée', keys: ['duration_unit', 'duration_value', 'start_from'] },
+      { title: 'Facturation', keys: ['invoice_amount', 'mark_invoice_paid', 'note'] },
+      { title: 'Alertes et suivi', keys: ['debt_alert'] }
+    ] });
   });
 
     window.clExtend = safe(async (id) => {

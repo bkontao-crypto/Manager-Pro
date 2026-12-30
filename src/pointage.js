@@ -172,6 +172,21 @@ r.get('/hr/v2/pointage/day', canSee, moduleOn, wrap(async (req, res) => {
   res.json({ date: day, rows });
 }));
 
+// Liste détaillée entre deux dates (les présences enregistrées seulement).
+const RANGE_MAX = 2000;
+r.get('/hr/v2/pointage/list', canSee, moduleOn, wrap(async (req, res) => {
+  const to = ymd.safeParse(req.query.to).success ? req.query.to : today();
+  const from = ymd.safeParse(req.query.from).success ? req.query.from : to;
+  if (from > to) throw new HttpError(400, 'La date « Du » doit précéder la date « Au ».');
+  const { rows } = await pool.query(
+    `SELECT e.id AS employee_id, TRIM(e.first_name || ' ' || e.last_name) AS employee, e.position, to_char(a.work_date,'YYYY-MM-DD') AS work_date,
+            a.id, a.status, a.time_in, a.time_out, a.late_minutes, a.notes, a.source, a.correction_reason
+       FROM hr_attendance a JOIN employees e ON e.id = a.employee_id
+      WHERE a.station_id = $1 AND a.work_date BETWEEN $2::date AND $3::date
+      ORDER BY a.work_date DESC, e.last_name, e.first_name LIMIT ${RANGE_MAX + 1}`, [req.sid, from, to]);
+  res.json({ from, to, truncated: rows.length > RANGE_MAX, rows: rows.slice(0, RANGE_MAX) });
+}));
+
 r.get('/hr/v2/pointage/summary', canSee, moduleOn, wrap(async (req, res) => {
   const to = ymd.safeParse(req.query.to).success ? req.query.to : today();
   const from = ymd.safeParse(req.query.from).success ? req.query.from : to.slice(0, 8) + '01';

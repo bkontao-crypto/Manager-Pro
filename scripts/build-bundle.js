@@ -36,7 +36,7 @@ const STANDALONE = [
 
 // Modules ES chargés en type="module" (différés). Déclarés ici pour que rewriteHtml sache
 // lesquels doivent apparaître dans index.html et que verify() les couvre.
-const MODULES = ['/table-fit.js', '/responsive-v3.js', '/i18n.js'];
+const MODULES = ['/table-fit.js', '/responsive-v3.js', '/i18n.js', '/i18n-auto.js'];
 
 // Groupes, dans l'ordre de chargement. Chaque entrée : [nom du bundle, fichiers dans l'ordre].
 const BUNDLES = [
@@ -72,6 +72,7 @@ const BUNDLES = [
     '/ext-help.js', '/ext-sidebar-pub.js', '/ext-about.js', '/ext-aide-demo.js',
     '/ext-calc.js', '/ext-offline-sales.js', '/ext-offline-close.js', '/qr-decoder.js',
     '/ext-qr-scan.js', '/ext-quart-view.js', '/ext-pompiste-home.js', '/ext-pointage.js', '/ext-close-wizard.js',
+    '/ext-debt-due.js', '/ext-nav-icons.js', '/ext-back.js', '/ext-deeplink.js', '/ext-mobile-saisie.js',
     '/pwa.js', '/ext-vitals.js'
   ]]
 ];

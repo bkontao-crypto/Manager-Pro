@@ -1543,4 +1543,4 @@ r.post('/messaging/alert-health/run', need('settings.edit', 'user.manage'), wrap
   res.json({ ok: true, result });
 }));
 
-module.exports = { r, sendSystemAlert, deliverSystemMessage, clientAdminIds, disabledPayload, resolveUploadSource, safeStoredName, assertClientUploadScope };
+module.exports = { r, createSystemConversation, sendSystemAlert, deliverSystemMessage, clientAdminIds, disabledPayload, resolveUploadSource, safeStoredName, assertClientUploadScope };

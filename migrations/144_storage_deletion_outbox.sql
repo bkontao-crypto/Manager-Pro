@@ -1,4 +1,4 @@
--- 141 : file transactionnelle de nettoyage des objets Storage après suppression d'un client.
+-- 144 : file transactionnelle de nettoyage des objets Storage après suppression d'un client.
 -- Les lignes stored_files restent présentes tant que l'objet distant n'a pas été supprimé.
 CREATE TABLE IF NOT EXISTS storage_deletion_outbox (
   id BIGSERIAL PRIMARY KEY,

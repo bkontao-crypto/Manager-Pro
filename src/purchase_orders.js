@@ -213,7 +213,7 @@ r.post('/purchase-orders/:id/cancel', need('purchase.manage'), body(z.object({ r
 // ---------- Réception (stock + situation financière dans la même transaction) ----------
 r.post('/purchase-orders/:id/receive', need('purchase.manage'), body(z.object({
   lines: z.array(z.object({ detail_id: z.number().int(), quantity: z.number().min(0) })).min(1),
-  payment_mode: z.enum(['differe', 'immediat'], { errorMap: () => ({ message: 'Choisissez le mode de règlement (différé ou immédiat) avant de valider la réception.' }) }),
+  payment_mode: z.enum(['differe', 'immediat'], { error: () => 'Choisissez le mode de règlement (différé ou immédiat) avant de valider la réception.' }),
   method: z.string().trim().min(1).optional().nullable(),
   amount: z.number().positive().optional().nullable(),
   note: z.string().max(1000).optional().nullable(),
@@ -336,7 +336,7 @@ async function payOut(c, req, p, amount, method, receiptId, clientRef) {
 // ---------- Règlement ultérieur d'une dette ----------
 r.post('/purchase-orders/:id/pay', need('purchase.pay'), body(z.object({
   amount: z.number().positive(),
-  method: z.string({ required_error: 'Sélectionnez un mode de paiement.' }).trim().min(1, 'Sélectionnez un mode de paiement.'),
+  method: z.string({ error: 'Sélectionnez un mode de paiement.' }).trim().min(1, 'Sélectionnez un mode de paiement.'),
   client_ref: z.string().trim().min(1).max(128).optional().nullable()
 })), wrap(async (req, res) => {
   const b = req.body;

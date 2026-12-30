@@ -12,7 +12,7 @@ const checks=[
  ['situation financière calculée sur le mois précédent depuis ventes et dépenses réelles',/previousMonthWindow/.test(route)&&/FROM sales WHERE status='valide'/.test(route)&&/FROM expenses WHERE deleted_at IS NULL/.test(route)],
  ['rapport précise que CA moins dépenses ne certifie pas le bénéfice comptable',/n’est pas un bénéfice comptable certifié/.test(route)],
  ['envoi email passe par le service mail existant et SMTP configuré',/require\('\.\/mailer'\)/.test(route)&&/await sendMail\(/.test(route)&&/!process\.env\.SMTP_HOST/.test(route)],
- ['envoi interne conditionné au canal app',/delivery_channels\|\|\['app'\]\)\.includes\('app'\)/.test(route)],
+ ['envoi interne conditionné au canal app',/delivery_channels\|\|\['app'\]/.test(route)&&/channels\.includes\('app'\)/.test(route)],
  ['interface fournit une liste de sélection multiple des rapports',/id="report-types" multiple/.test(ui)&&/selectedOptions/.test(ui)],
  ['interface présente Email comme canal prioritaire',/Email \(prioritaire\)/.test(ui)],
  ['WhatsApp est clairement indisponible et désactivé',/WhatsApp — Pas dispo actuellement/.test(ui)&&/type="checkbox" disabled/.test(ui)],

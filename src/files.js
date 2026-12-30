@@ -137,7 +137,7 @@ async function read(rel) {
   try { return p ? fs.readFileSync(p) : null; } catch { return null; }
 }
 
-// Objet distant non supprimé : repris plus tard par la file de suppression (migration 141).
+// Objet distant non supprimé : repris plus tard par la file de suppression (migration 144).
 async function queueDeletion(id, key) {
   await pool.query(
     'INSERT INTO storage_deletion_outbox(file_id,storage_key,bucket_name,project_url) VALUES($1,$2,$3,$4) ON CONFLICT (file_id) DO NOTHING',

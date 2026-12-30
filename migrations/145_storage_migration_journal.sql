@@ -1,4 +1,4 @@
--- 142 : journal de la migration des anciens fichiers vers Supabase Storage.
+-- 145 : journal de la migration des anciens fichiers vers Supabase Storage.
 -- Conserve la source d'origine (octets ou chemin local) pour permettre le retour arrière.
 -- La ligne disparaît avec le fichier (ON DELETE CASCADE) : aucune copie ne survit à une suppression voulue.
 -- La purge des sources est une étape distincte, non automatisée.

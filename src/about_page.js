@@ -56,7 +56,7 @@ r.get('/me/about', wrap(async (req, res) => {
   });
 }));
 
-r.put('/admin/about', principal, body(z.object({ content: z.any() })), wrap(async (req, res) => {
+r.put('/admin/about', principal, body(z.object({ content: z.any().optional() })), wrap(async (req, res) => {
   const content = clean(req.body.content);
   await archiveCurrent(req.user.id);
   await writeStored(content, req.user.id);

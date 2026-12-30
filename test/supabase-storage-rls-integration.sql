@@ -1,4 +1,4 @@
--- Vérification RLS et permissions de stored_files après migration 138.
+-- Vérification RLS et permissions de stored_files après migration 141.
 DO $$
 DECLARE
   rls_enabled BOOLEAN;

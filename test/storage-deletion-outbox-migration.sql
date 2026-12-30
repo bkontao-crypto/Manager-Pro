@@ -1,7 +1,7 @@
 DO $$
 BEGIN
   IF to_regclass('public.storage_deletion_outbox') IS NULL THEN
-    RAISE EXCEPTION 'storage_deletion_outbox absente après migration 141';
+    RAISE EXCEPTION 'storage_deletion_outbox absente après migration 144';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns

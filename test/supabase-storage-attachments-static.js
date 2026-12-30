@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const purchase = fs.readFileSync('src/purchase_orders.js', 'utf8');
 const expenses = fs.readFileSync('src/manager_extras.js', 'utf8');
-const migration = fs.readFileSync('migrations/139_storage_attachments.sql', 'utf8');
+const migration = fs.readFileSync('migrations/142_storage_attachments.sql', 'utf8');
 assert.match(purchase, /files\.save\('purchase-orders\//);
 assert.match(purchase, /a\.storage_ref \? await files\.read\(a\.storage_ref\) : a\.data/);
 assert.match(purchase, /if \(storageRef\) await files\.remove\(storageRef\)/);

@@ -85,6 +85,7 @@ const saleSchema = z.object({
   pump_id: z.number().int().optional(),
   // Clé stable fournie par le client pour rendre les reprises réseau idempotentes.
   client_ref: z.string().trim().min(1).max(128).optional().nullable(),
+  payment_due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),   // délai de paiement promis (vente à crédit)
 });
 
 // VENTE de produits (le carburant se calcule par les compteurs à la clôture).
@@ -141,6 +142,7 @@ r.post('/sales', need('sale.create'), body(saleSchema), wrap(async (req, res) =>
     }
     const paid = fl(b.payments.reduce((a, x) => a + x.amount, 0));
     if (paid !== total) throw new HttpError(400, `Le total des paiements (${paid}) doit égaler le total de la vente (${total})`);
+    await require('./debt_due').saveDueDate(c, req.sid, sale.id, b.payment_due_date, b.payments.some(p => p.method === 'credit'));
     const reg = await defaultReg(c, req.sid);
     for (const p of b.payments) {
       const pm = await payMethod(c, req.sid, p.method);
@@ -196,12 +198,19 @@ r.post('/sales', need('sale.create'), body(saleSchema), wrap(async (req, res) =>
   res.status(replay ? 200 : 201).json(out);
 }));
 
+// Journal financier d'une vente annulée : la ligne reste, à zéro, pour ne plus compter dans les totaux.
+async function voidSaleEvents(c, station, saleId) {
+  await c.query(`UPDATE financial_events SET amount = 0, label = label || ' (vente annulée)'
+                  WHERE station_id = $1 AND ref_table = 'sales' AND ref_id = $2 AND event_type = 'VENTE' AND amount <> 0`, [station, saleId]);
+}
+
 // Annulation d'une vente d'un quart ouvert (utilisée ici et par l'annulation d'un quart).
 /** s : ligne de sales verrouillée, avec cash_register_id (celui du quart). */
 async function cancelSale(c, req, s, reason) {
   await c.query("UPDATE sales SET status = 'annule', cancelled_by = $2, cancel_reason = $3 WHERE id = $1 AND station_id = $4", [s.id, req.user.id, reason, req.sid]);
   const { rows: det } = await c.query('SELECT product_id, quantity FROM sale_details WHERE sale_id = $1', [s.id]);
   if (s.kind === 'produits') for (const d of det) await stockMove(c, { station: req.sid, product: d.product_id, kind: 'retour', qty: d.quantity, shift: s.shift_id, ref: ['sales', s.id], comment: 'Annulation', by: req.user.id });
+  await voidSaleEvents(c, req.sid, s.id);
   const { rows: pays } = await c.query('SELECT method, amount FROM payments WHERE sale_id = $1', [s.id]);
   for (const p of pays) {
     const { rows: [pm] } = await c.query('SELECT kind FROM payment_methods WHERE station_id = $1 AND code = $2', [req.sid, p.method]);
@@ -549,7 +558,7 @@ r.post('/stock/movements', need('stock.adjust'), body(z.object({
   kind: z.enum(MOVEMENT_REASONS),
   quantity: z.number().finite().min(-STOCK_QTY_MAX, 'Quantité hors limites (1 000 000 maximum)').max(STOCK_QTY_MAX, 'Quantité hors limites (1 000 000 maximum)')
     .refine(q => Math.abs(q * 1000 - Math.round(q * 1000)) < 1e-6, 'Quantité : 3 décimales au maximum'),
-  comment: z.string({ required_error: 'Motif obligatoire (3 caractères minimum)', invalid_type_error: 'Motif obligatoire (3 caractères minimum)' })
+  comment: z.string({ error: 'Motif obligatoire (3 caractères minimum)' })
     .trim().min(3, 'Motif obligatoire (3 caractères minimum)').max(300, 'Motif trop long (300 caractères maximum)'),
 }).strict()), wrap(async (req, res) => {
   const b = req.body;
@@ -674,7 +683,8 @@ r.post('/customers/:id/payments', need('cash.manage', 'sale.create'), body(z.obj
     const pm = await settle(c, { station: req.sid, method: b.method, amount: b.amount, label: 'Paiement client ' + cu.name, ref: ['customers', cu.id], shift: sh?.id, by: req.user.id, event_type: 'PAIEMENT_CLIENT', customer_id: cu.id });
     if (pm.kind === 'credit') throw new HttpError(400, 'Le crédit ne peut pas servir à régler une dette');
     await ledger(c, { customer: cu.id, station: req.sid, kind: 'paiement', amount: -b.amount, ref: ['customers', cu.id], by: req.user.id });
-    await audit(c, req, 'clients', `Paiement de ${cu.name} : ${b.amount}`, 'customers', cu.id, { solde: cu.balance }, { solde: n.balance });
+    const invoices = await require('./invoice_settle').settleInvoices(c, { station: req.sid, customerId: cu.id, amount: b.amount, saleId: b.sale_id || null });
+    await audit(c, req, 'clients', `Paiement de ${cu.name} : ${b.amount}`, 'customers', cu.id, { solde: cu.balance }, { solde: n.balance, factures: invoices });
     return n.balance;
   });
   res.status(201).json({ balance: bal });
@@ -682,3 +692,4 @@ r.post('/customers/:id/payments', need('cash.manage', 'sale.create'), body(z.obj
 
 module.exports = r;
 module.exports.cancelSale = cancelSale;
+module.exports.voidSaleEvents = voidSaleEvents;

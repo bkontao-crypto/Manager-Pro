@@ -76,6 +76,7 @@ async function notifyConversation(convId, extra) {
         const { rows: [m] } = await pool.query('SELECT is_system, body FROM messages WHERE conversation_id = $1 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1', [convId]);
         if (m && m.is_system && m.body) payload = { title: 'Alerte Manager PRO', body: String(m.body).replace(/\s+/g, ' ').slice(0, 140), url: '/' };
       } catch (_) { /* texte générique */ }
+      payload.url = '/?conv=' + Number(convId);   // toucher la notification ouvre cette conversation
       require('./push').pushToUsers(offline, payload);
       require('./fcm').sendToUsers(toPhones, payload);
     }

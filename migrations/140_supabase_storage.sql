@@ -1,4 +1,4 @@
--- 137 : stockage externe Supabase Storage pour le moteur central stored_files.
+-- 140 : stockage externe Supabase Storage pour le moteur central stored_files.
 -- Migration additive : aucune donnée ni référence existante n'est supprimée.
 -- Cette migration est destinée à être appliquée uniquement après validation sur une base de test isolée.
 
