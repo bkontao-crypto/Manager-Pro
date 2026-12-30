@@ -27,7 +27,8 @@ async function closeData(db, stationId, shiftId) {
   const { rows: debts } = await db.query(
     `SELECT cu.name AS customer, to_char(sa.payment_due_date, 'YYYY-MM-DD') AS due_date, SUM(p.amount) AS amount
        FROM payments p JOIN sales sa ON sa.id = p.sale_id JOIN customers cu ON cu.id = sa.customer_id
-      WHERE sa.shift_id = $1 AND sa.station_id = $2 AND sa.status = 'valide' AND p.method = 'credit'
+       LEFT JOIN payment_methods pm ON pm.station_id = sa.station_id AND pm.code = p.method
+      WHERE sa.shift_id = $1 AND sa.station_id = $2 AND sa.status = 'valide' AND COALESCE(pm.kind::text, p.method) = 'credit'
       GROUP BY cu.id, cu.name, sa.payment_due_date ORDER BY cu.name, sa.payment_due_date`, [shiftId, stationId]);
   return {
     debts: debts.map(x => ({ ...x, amount: fl(x.amount) })),
