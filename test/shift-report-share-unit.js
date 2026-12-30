@@ -45,6 +45,7 @@ pool.query = async (sql, params) => {
   if (/INSERT INTO audit_logs/.test(sql)) { DB.audits.push(params); return { rows: [] }; }
   // Relectures de repli du rapport (produits vendus, stock reconstitué, ventes par employé) : aucune donnée dans ces scénarios
   if (/FROM sale_details d JOIN sales sa/.test(sql) || /FROM products pr LEFT JOIN stock sk/.test(sql) || /FROM sales sa LEFT JOIN employees e/.test(sql)) return { rows: [] };
+  if (/FROM payments p JOIN sales sa/.test(sql)) return { rows: [] };
   throw new Error('requête inattendue : ' + sql.slice(0, 80));
 };
 const sent = [];
