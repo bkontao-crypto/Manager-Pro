@@ -24,11 +24,11 @@ async function verifyPassword(req, supplied) {
 }
 const ident = s => '"' + String(s).replace(/"/g,'""') + '"';
 async function schema(client) {
-  const { rows: cols } = await client.query(`SELECT c.table_name,c.column_name,c.ordinal_position,c.is_nullable FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema=c.table_schema AND t.table_name=c.table_name WHERE c.table_schema='public' AND t.table_type='BASE TABLE' ORDER BY c.table_name,c.ordinal_position`);
+  const { rows: cols } = await client.query(`SELECT c.table_name,c.column_name,c.ordinal_position,c.is_nullable,c.data_type FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema=c.table_schema AND t.table_name=c.table_name WHERE c.table_schema='public' AND t.table_type='BASE TABLE' ORDER BY c.table_name,c.ordinal_position`);
   const { rows: pks } = await client.query(`SELECT tc.table_name,kcu.column_name,kcu.ordinal_position FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON kcu.constraint_name=tc.constraint_name AND kcu.constraint_schema=tc.constraint_schema WHERE tc.constraint_type='PRIMARY KEY' AND tc.table_schema='public' ORDER BY tc.table_name,kcu.ordinal_position`);
   const { rows: fks } = await client.query(`SELECT tc.table_name AS child,kcu.column_name AS child_col,ccu.table_name AS parent,ccu.column_name AS parent_col FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON kcu.constraint_name=tc.constraint_name AND kcu.constraint_schema=tc.constraint_schema JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name=tc.constraint_name AND ccu.constraint_schema=tc.constraint_schema WHERE tc.constraint_type='FOREIGN KEY' AND tc.table_schema='public' AND ccu.table_schema='public'`);
   const tables = new Map();
-  for (const c of cols) { if (!tables.has(c.table_name)) tables.set(c.table_name,{name:c.table_name,cols:[],pk:[],fks:[],nullable:new Set()}); tables.get(c.table_name).cols.push(c.column_name); if(c.is_nullable==='YES')tables.get(c.table_name).nullable.add(c.column_name); }
+  for (const c of cols) { if (!tables.has(c.table_name)) tables.set(c.table_name,{name:c.table_name,cols:[],pk:[],fks:[],nullable:new Set(),types:new Map()}); tables.get(c.table_name).cols.push(c.column_name); tables.get(c.table_name).types.set(c.column_name,c.data_type); if(c.is_nullable==='YES')tables.get(c.table_name).nullable.add(c.column_name); }
   for (const p of pks) tables.get(p.table_name)?.pk.push(p.column_name);
   for (const f of fks) if (tables.has(f.child)&&tables.has(f.parent)) tables.get(f.child).fks.push(f);
   return tables;
@@ -114,6 +114,19 @@ function parsePackageBuffer(buf, expectedScope='client') {
 }
 const { planOrder } = require('./fk_order');
 const pkWhere = (t, startAt = 1) => t.pk.map((k, i) => `${ident(k)}=$${i + startAt}`).join(' AND ');
+const APPEND_ONLY = ['audit_logs', 'user_activity_log', 'qr_events'];
+// L'archive est du JSON : on rend aux fichiers leur forme binaire et aux colonnes JSON leur texte.
+const isBuffer = v => v && v.type === 'Buffer' && Array.isArray(v.data);
+function columnValue(value, t, col) {
+  const type = t.types.get(col);
+  // Un « null » JSON dans une colonne obligatoire reste un « null » JSON ; ailleurs, champ vide.
+  if (value === null || value === undefined) return (type === 'json' || type === 'jsonb') && !t.nullable.has(col) ? 'null' : null;
+  if (type === 'json' || type === 'jsonb') return JSON.stringify(value);
+  return type === 'bytea' && isBuffer(value) ? Buffer.from(value.data) : value;
+}
+const REWRITTEN_LAST = ['stock', 'hr_attendance'];
+// Présences créées automatiquement par la réinsertion des ventes : l'archive fait foi.
+const clearAutoAttendance = (client, clientId) => client.query('DELETE FROM public.hr_attendance WHERE station_id IN (SELECT id FROM public.stations WHERE client_id=$1)', [clientId]);
 async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
   if (pkg.scope !== 'client' || Number(pkg.client?.id)!==Number(targetId)) throw new HttpError(400, 'Cette sauvegarde n’appartient pas au client sélectionné.');
   const live = await schema(client), rowsByTable = pkg.tables, tableNames = Object.keys(rowsByTable);
@@ -123,6 +136,8 @@ async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
     if (cols.some(c => !live.get(name).cols.includes(c))) throw new HttpError(400, `Schéma incompatible pour la table ${name}.`);
   }
   const protectedTables = new Set(['clients','client_contracts','stations','users','roles','permissions','role_permissions','licenses','client_licenses','schema_migrations','migrations','app_migrations','app_settings','settings']);
+  // Journaux en ajout seul : jamais effacés ni réécrits ; une restauration ne fait qu'ajouter les lignes absentes.
+  for (const n of APPEND_ONLY) protectedTables.add(n);
   // Ordre sûr : les boucles de clés étrangères (A -> B -> A) sont résolues en différant une colonne optionnelle (NULL puis mise à jour).
   const fkList = tableNames.flatMap(n => live.get(n).fks);
   const plan = planOrder(tableNames, fkList, (t, c) => !!live.get(t)?.nullable.has(c));
@@ -144,20 +159,31 @@ async function applyPackage(client, pkg, targetId, { reset = false } = {}) {
   }
   if (reset) return { restored: false, deleted_tables: currentTables.length };
   // 2. Réinsertion parent -> enfant ; colonnes différées écrites à NULL puis mises à jour une fois toutes les lignes présentes.
-  const later = [];
-  for (const name of [...plan.order].reverse()) {
+  const later = [], closings = [];
+  // Colonnes calculées par la base (ex. litres d'un index) : elles ne se réinsèrent pas.
+  const { rows: gen } = await client.query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public' AND is_generated='ALWAYS'");
+  const generated = new Set(gen.map(g => `${g.table_name}.${g.column_name}`));
+  // Des déclencheurs modifient le stock et les présences pendant la réinsertion : ces deux tables passent en dernier.
+  const order = [...plan.order].reverse().sort((x, y) => REWRITTEN_LAST.includes(x) - REWRITTEN_LAST.includes(y));
+  let cleared = false;
+  for (const name of order) {
+    if (!cleared && REWRITTEN_LAST.includes(name)) { await clearAutoAttendance(client, targetId); cleared = true; }
     const pkgTable = rowsByTable[name]; if (!pkgTable || !pkgTable.rows.length) continue;
-    const t = live.get(name), cols = pkgTable.columns.filter(c => t.cols.includes(c)), def = deferredBy.get(name) || new Set();
+    const t = live.get(name), cols = pkgTable.columns.filter(c => t.cols.includes(c) && !generated.has(`${name}.${c}`)), def = deferredBy.get(name) || new Set();
     const updates = cols.filter(c => !t.pk.includes(c)).map(c => `${ident(c)}=EXCLUDED.${ident(c)}`);
     const placeholders = cols.map((_, i) => `$${i + 1}`).join(',');
-    const conflict = t.pk.length ? `ON CONFLICT (${t.pk.map(ident).join(',')}) ${updates.length ? 'DO UPDATE SET ' + updates.join(',') : 'DO NOTHING'}` : '';
+    const conflict = t.pk.length ? `ON CONFLICT (${t.pk.map(ident).join(',')}) ${updates.length && !APPEND_ONLY.includes(name) ? 'DO UPDATE SET ' + updates.join(',') : 'DO NOTHING'}` : '';
     for (const row of pkgTable.rows) {
-      const vals = cols.map(c => (def.has(c) || row[c] === undefined ? null : row[c]));
+      const vals = cols.map(c => (def.has(c) ? null : columnValue(row[c], t, c)));
+      // Un quart clôturé refuse ventes et index : il est réinséré non clôturé, puis reclôturé à la fin, dans la même transaction.
+      if (name === 'shifts' && row.status === 'ferme') { vals[cols.indexOf('status')] = 'planifie'; closings.push(row.id); }
       await client.query(`INSERT INTO public.${ident(name)} (${cols.map(ident).join(',')}) VALUES (${placeholders}) ${conflict}`, vals);
-      for (const c of def) if (cols.includes(c) && row[c] != null && !t.pk.includes(c)) later.push({ name, t, col: c, val: row[c], pk: t.pk.map(k => row[k]) });
+      for (const c of def) if (cols.includes(c) && row[c] != null && !t.pk.includes(c)) later.push({ name, t, col: c, val: columnValue(row[c], t, c), pk: t.pk.map(k => row[k]) });
     }
   }
+  if (!cleared) await clearAutoAttendance(client, targetId);
   for (const u of later) await client.query(`UPDATE public.${ident(u.name)} SET ${ident(u.col)}=$1 WHERE ${pkWhere(u.t, 2)}`, [u.val, ...u.pk]);
+  if (closings.length) await client.query("UPDATE public.shifts SET status='ferme' WHERE id = ANY($1::bigint[])", [closings]);
   // 3. Réaligner les séquences des tables restaurées pour éviter les collisions d'identifiants.
   for (const name of [...plan.order].reverse()) {
     const t = live.get(name); if (!t || t.pk.length !== 1) continue; const pk = t.pk[0];
