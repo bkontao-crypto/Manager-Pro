@@ -765,7 +765,8 @@ async function shiftShareEmail(id, mode, btn) {
     finally { if (btn) btn.disabled = false; }
   });
 }
-const waLink = (num, text) => 'https://wa.me/' + String(num).replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
+// api.whatsapp.com directement : la redirection de wa.me remplace les emojis par « � ».
+const waLink = (num, text) => 'https://api.whatsapp.com/send?phone=' + String(num).replace(/\D/g, '') + '&text=' + encodeURIComponent(text);
 async function shiftShareWa(id, mode) {
   try {
     const j = await G(`/shifts/${Number(id)}/report-contacts`);

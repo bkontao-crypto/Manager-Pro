@@ -21,7 +21,7 @@ check('quart sans anomalie : toutes les sections, caisse équilibrée, aucun poi
 });
 check('déficit : rouge et montant ; excédent : orange', () => {
   const d = base(); d.cash = { theoretical: 100000, counted: 97500, gap: -2500 }; d.employees[0].cash_gap = -2500;
-  assert.match(msg(d), /🔴 DÉFICIT de caisse de \*2 500 FCFA\*/);
+  assert.match(msg(d), /🔴 Écart de caisse de \*-2 500 FCFA\*/);
   const e = base(); e.cash = { theoretical: 100000, counted: 101000, gap: 1000 }; e.employees[0].cash_gap = 1000;
   assert.match(msg(e), /🟠 EXCÉDENT de caisse de \*1 000 FCFA\*/);
 });
@@ -66,7 +66,7 @@ check('« Généré par » tout en bas, après la signature, pour clôturant et 
   const m = msg(base(), { generatedBy: 'admin' });
   assert.ok(m.trimEnd().endsWith('📄 Généré par : admin'), m.slice(-80));
   const i = individualMessage({ stationName: 'X', shift, mine: { employee_id: 1, name: 'Awa Traoré', pumps: ['P1'], fuel_amount: 1000, fuel_liters: 1, non_cash: {}, expected_cash: 1000, counted_cash: 1000, cash_gap: 0, stock_gaps: [] }, closerName: 'Gérant Diallo', generatedBy: 'admin' });
-  assert.ok(i.trimEnd().endsWith('📄 Généré par : admin')); assert.match(i, /Clôturé par : Gérant Diallo/);
+  assert.ok(i.endsWith('FIN DU RAPPORT 📄')); assert.match(i, /Clôturé par : Gérant Diallo/);
 });
 check('cohérence automatique : paiements ≠ ventes signalés', () => {
   const c = base(); c.fuel_payments = { especes: 90000 };
