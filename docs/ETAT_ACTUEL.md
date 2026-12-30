@@ -5,6 +5,8 @@
 - À la réconciliation avec la branche Storage (#119) : conflit attendu dans `src/tenant-backups.js`.
 
 
+> Ajout 2026-12-30 (APK 1.3.0) : mis en téléchargement sur la page « À propos » (`Dossier CHANGELOG/APK_1.3.0_EN_TELECHARGEMENT_2026-12-30.md`).
+
 > Ajout 2026-12-29 (fichiers) : refus des chemins envoyés par le navigateur (`Dossier CHANGELOG/REFUS_CHEMINS_CLIENT_2026-12-29.md`). Branche `fix/refus-chemins-client`, PR vers `main`, non fusionnée. **Prochaine tâche** : accord du propriétaire pour la fusion (elle déclenche le déploiement Render).
 
 Mis à jour le 2026-11-24. Fusionne l'ancien état actuel et le suivi d'exécution. Référence technique : `docs/REFERENCE.md`.

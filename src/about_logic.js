@@ -101,7 +101,7 @@ function defaultDoc() {
     downloads: {
       title: 'MANAGER PRO VOUS ACCOMPAGNE PARTOUT',
       subtitle: 'Retrouvez nos solutions sur vos appareils mobiles et profitez d’une expérience de gestion adaptée à votre environnement de travail.',
-      android_url: '/downloads/Manager_Pro-debug-2026-12-27.apk', ios_url: ''
+      android_url: '/downloads/Manager_Pro-debug-2026-12-30.apk', ios_url: ''
     },
     contact: { email: '', phone: '', website: '', address: '' },
     signature: { name: 'MANAGER PRO', tagline: 'Des solutions intelligentes pour chaque métier.', slogan: '« Votre gestion, notre priorité ! »' }
