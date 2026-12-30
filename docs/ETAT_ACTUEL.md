@@ -12,7 +12,9 @@ Voir `Dossier CHANGELOG/CORRECTIONS_COHERENCE_2026-12-28.md`. Branche `fix/audit
 - Procédure de mise à jour : voir `docs/REFERENCE.md`, section 0.
 
 ## 1. Dernière tâche effectuée (2026-11-26)
-> Ajout 2026-12-30 (compteur) : facture de carburant hors quart, l'index du compteur choisi avance, et « qui a servi » est enregistré (`Dossier CHANGELOG/FACTURE_CARBURANT_COMPTEUR_2026-12-30.md`). Branche `correctif/compteur`, **mise en ligne en attente d'accord**.
+> Ajout 2026-12-30 (validation) : fenêtre de validation toujours affichée, client au choix, explication si aucune pompe (`Dossier CHANGELOG/VALIDATION_FACTURE_CHAMPS_VISIBLES_2026-12-30.md`). Branche `correctif/validation-facture`, **mise en ligne en attente d'accord**.
+
+> Ajout 2026-12-30 (compteur) : facture de carburant hors quart, l'index du compteur choisi avance, et « qui a servi » est enregistré (`Dossier CHANGELOG/FACTURE_CARBURANT_COMPTEUR_2026-12-30.md`). Fusionné (PR #116), en ligne sur Render le 2026-12-30 00:11 UTC (déploiement automatique ; base : Supabase `Station_Manager_Pro`, migration 139 appliquée).
 
 > Ajout 2026-12-29 (factures) : un règlement depuis la fiche client solde les factures du client (`Dossier CHANGELOG/FACTURES_REGLEMENT_FICHE_CLIENT_2026-12-29.md`). Fusionné (PR #111), en ligne le 2026-12-29.
 

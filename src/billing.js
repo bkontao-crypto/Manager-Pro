@@ -286,8 +286,13 @@ r.get('/invoices/:id/issue-context', need(...EDIT), wrap(async (req, res) => {
   const prods = await lineProducts(pool, inv.lines, req.sid);
   const fuelIds = [...new Set(inv.lines.filter(l => l.product_id && prods.get(Number(l.product_id)).cat === 'CARBURANT').map(l => Number(l.product_id)))];
   const { rows: [sh] } = await pool.query("SELECT id, number FROM shifts WHERE station_id = $1 AND status = 'ouvert' ORDER BY opened_at DESC LIMIT 1", [req.sid]);
-  let pumps = [], counters = [];
+  let pumps = [], counters = [], stationPumps = [];
   if (fuelIds.length) {
+    // Toutes les pompes de la station, pour expliquer à l'écran pourquoi aucune ne convient
+    ({ rows: stationPumps } = await pool.query(
+      `SELECT pu.name, pu.status, COALESCE(array_agg(DISTINCT pr.name) FILTER (WHERE pr.name IS NOT NULL), '{}') AS products
+         FROM pumps pu LEFT JOIN pump_counters pc ON pc.pump_id = pu.id LEFT JOIN products pr ON pr.id = pc.product_id
+        WHERE pu.station_id = $1 AND pu.deleted_at IS NULL GROUP BY pu.id, pu.name, pu.status ORDER BY pu.name`, [req.sid]));
     ({ rows: pumps } = await pool.query(
       `SELECT pu.id, pu.name, array_agg(DISTINCT pr.name ORDER BY pr.name) AS products
          FROM pumps pu JOIN pump_counters pc ON pc.pump_id = pu.id JOIN products pr ON pr.id = pc.product_id
@@ -303,7 +308,7 @@ r.get('/invoices/:id/issue-context', need(...EDIT), wrap(async (req, res) => {
   const { rows: [me] } = await pool.query('SELECT id FROM employees WHERE user_id = $1 AND station_id = $2 AND deleted_at IS NULL', [req.user.id, req.sid]);
   const servers = await serversOf(pool, req.sid);
   const mine = servers.find(x => Number(x.user_id) === Number(req.user.id));
-  res.json({ servers: servers.map(({ key, name, role }) => ({ key, name, role })), default_server: mine?.key || null, shift_open: !!sh, shift: sh || null, has_fuel: fuelIds.length > 0, needs_pump: fuelIds.length > 0, pumps, has_employee: !!me, customer_id: inv.customer_id || null });
+  res.json({ servers: servers.map(({ key, name, role }) => ({ key, name, role })), default_server: mine?.key || null, shift_open: !!sh, shift: sh || null, has_fuel: fuelIds.length > 0, needs_pump: fuelIds.length > 0, pumps, station_pumps: stationPumps, fuels: fuelIds.map(i => prods.get(i).name), has_employee: !!me, customer_id: inv.customer_id || null });
 }));
 
 /**
