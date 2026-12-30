@@ -5,7 +5,7 @@
 - À la réconciliation avec la branche Storage (#119) : conflit attendu dans `src/tenant-backups.js`.
 
 
-> Ajout 2026-12-30 (anciens APK) : supprimés à la demande du propriétaire (`Dossier CHANGELOG/SUPPRESSION_ANCIENS_APK_2026-12-30.md`).
+> Ajout 2026-12-30 (anciens APK) : supprimés à la demande du propriétaire (`Dossier CHANGELOG/SUPPRESSION_ANCIENS_APK_2026-12-30.md`). Fusionné (PR #124, 2255402), déployé le 2026-12-30.
 
 > Ajout 2026-12-30 (APK 1.3.0) : mis en téléchargement sur la page « À propos » (`Dossier CHANGELOG/APK_1.3.0_EN_TELECHARGEMENT_2026-12-30.md`). Fusionné (PR #123, 36279b9), déployé le 2026-12-30.
 
