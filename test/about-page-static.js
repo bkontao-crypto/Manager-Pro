@@ -26,8 +26,8 @@ check('modèle par défaut valide et stable après validation (10 solutions, 3 r
   assert.strictEqual(d.approach.commitments.length, 4); assert.strictEqual(d.why.items.length, 7);
 });
 check('téléchargement : Android = APK hébergé (fichier réel), iOS vide, aucune adresse de store inventée, seul https:// ou /downloads/ accepté', () => {
-  const d = About.defaultDoc(); assert.strictEqual(d.downloads.android_url, '/downloads/Manager_Pro-debug-2026-12-27.apk'); assert.strictEqual(d.downloads.ios_url, '');
-  assert(fs.existsSync('public/downloads/Manager_Pro-debug-2026-12-27.apk') && fs.statSync('public/downloads/Manager_Pro-debug-2026-12-27.apk').size > 1e6, 'le fichier APK existe');
+  const d = About.defaultDoc(); assert.strictEqual(d.downloads.android_url, '/downloads/Manager_Pro-debug-2026-12-30.apk'); assert.strictEqual(d.downloads.ios_url, '');
+  assert(fs.existsSync('public/downloads/Manager_Pro-debug-2026-12-30.apk') && fs.statSync('public/downloads/Manager_Pro-debug-2026-12-30.apk').size > 1e6, 'le fichier APK existe');
   assert(!/play\.google|apps\.apple/i.test(JSON.stringify(d)), 'aucune adresse de store dans le modèle');
   assert.throws(() => About.sanitize({ header: { title: 'x' }, downloads: { android_url: '/autre/a.apk' } }), /https/);
   assert.throws(() => About.sanitize({ header: { title: 'x' }, downloads: { android_url: '/downloads/../src/server.js' } }), /https/);
@@ -39,7 +39,7 @@ check('téléchargement : Android = APK hébergé (fichier réel), iOS vide, auc
 });
 check('compatibilité : contenu enregistré en v1 (ancienne page) reste valide, nouveaux blocs repris du modèle', () => {
   const m = About.sanitize({ v: 1, header: { title: 'T', tagline: '', intro: '' }, sections: [{ id: 'abcd', title: 'X', body: 'y' }], contact: {} });
-  assert.strictEqual(m.v, 2); assert.strictEqual(m.solutions.length, 10); assert.strictEqual(m.sections.length, 1); assert.strictEqual(m.downloads.android_url, '/downloads/Manager_Pro-debug-2026-12-27.apk');
+  assert.strictEqual(m.v, 2); assert.strictEqual(m.solutions.length, 10); assert.strictEqual(m.sections.length, 1); assert.strictEqual(m.downloads.android_url, '/downloads/Manager_Pro-debug-2026-12-30.apk');
 });
 check('solutions : statut contrôlé, listes et limites vérifiées', () => {
   assert.throws(() => About.sanitize({ header: { title: 'x' }, solutions: [{ name: 'a', status: 'zzz' }] }), /Statut/);
