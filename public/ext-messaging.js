@@ -9,6 +9,7 @@
   // Permission affichage : tout utilisateur authentifié non-global ; le backend enforce le contrat
 
   const state = { presence: {}, conversations: [], current: null, status: null, users: [], systemAlerts: [], pendingFiles: [], selecting: false, selected: new Set() };
+  let sendingFiles = false;   // évite un double envoi des pièces jointes
 
   /* Styles propres à la messagerie (miniatures photo, sélection de discussions, visionneuse) */
   function ensureMsgStyle() {
@@ -409,6 +410,7 @@
   async function renderThread(convId) {
     convId = Number(convId);
     const msgs = await G('/messaging/conversations/' + convId + '/messages');
+    if (state.current !== convId) state.pendingFiles = [];
     state.current = convId;
     state.lastSig = sigOf(msgs);
     let c = state.conversations.find(x => Number(x.id) === convId);
@@ -665,7 +667,10 @@
 
   window.msgSend = async function () {
     const input = document.getElementById('msg-input');
-    if (!input || !input.value.trim() || !state.current) return;
+    if (!input || !state.current) return;
+    // Des fichiers attendent : le même bouton les envoie (le texte saisi les accompagne).
+    if (state.pendingFiles.length) return msgSendAttachments();
+    if (!input.value.trim()) return;
     const body = input.value.trim(), convId = state.current;
     input.value = '';
     try {
@@ -921,7 +926,8 @@
   window.msgRemovePendingFile = function (index) { state.pendingFiles.splice(index, 1); renderPendingFiles(); };
 
   window.msgSendAttachments = async function () {
-    if (!state.current || !state.pendingFiles.length) return;
+    if (sendingFiles || !state.current || !state.pendingFiles.length) return;
+    sendingFiles = true;
     const convId = state.current, files = state.pendingFiles.slice();
     try {
       for (const file of files) {
@@ -933,6 +939,7 @@
       toast('Pièce(s) jointe(s) envoyée(s).', 'success');
       await openConv(convId);
     } catch (e) { toast(e.message || 'Échec de l’envoi de la pièce jointe.', 'err'); }
+    finally { sendingFiles = false; }
   };
 
   window.msgDownloadAttachment = async function (id, fileName) {
