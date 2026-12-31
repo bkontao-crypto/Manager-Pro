@@ -884,17 +884,56 @@ async function pickSystemSender(c, clientId, recipientIds) {
   return u ? Number(u.id) : null;
 }
 async function createSystemConversation({ clientId, title, body, kind, refTable = null, refId = null, recipientIds, preferredSenderId = null }) {
+  // Une discussion système stable par client, type et cohorte exacte de destinataires.
+  // Le verrou transactionnel empêche deux événements simultanés de créer deux discussions.
+  const recipients = [...new Set(recipientIds.map(Number).filter(Number.isSafeInteger))].sort((a, b) => a - b);
+  if (!recipients.length) throw new Error('Une notification système exige au moins un destinataire valide.');
   const result = await tx(async c => {
-    const { rows: [cv] } = await c.query(
-      `INSERT INTO conversations(client_id, title, is_group, created_by) VALUES ($1,$2,TRUE,NULL) RETURNING id`, [clientId, title]);
-    for (const uid of recipientIds) await c.query(`INSERT INTO conversation_members(conversation_id, user_id) VALUES ($1,$2)`, [cv.id, uid]);
-    const picked = await pickSystemSender(c, clientId, recipientIds);
-    const senderId = picked || (preferredSenderId && recipientIds.includes(Number(preferredSenderId)) ? Number(preferredSenderId) : recipientIds[0]);
+    const recipientKey = recipients.join(',');
+    await c.query(
+      'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+      [String(clientId), 'system-conversation:' + String(kind) + ':' + recipientKey]
+    );
+    const { rows: [existing] } = await c.query(
+      `SELECT cv.id
+         FROM conversations cv
+        WHERE cv.client_id = $1 AND cv.title = $2 AND cv.is_group = TRUE
+          AND cv.created_by IS NULL AND cv.deleted_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM messages sm
+             WHERE sm.conversation_id = cv.id AND sm.is_system = TRUE
+               AND sm.system_kind = $3 AND sm.deleted_at IS NULL
+          )
+          AND (SELECT COUNT(*) FROM conversation_members cm WHERE cm.conversation_id = cv.id) = cardinality($4::bigint[])
+          AND NOT EXISTS (
+            SELECT 1 FROM conversation_members cm
+             WHERE cm.conversation_id = cv.id AND NOT (cm.user_id = ANY($4::bigint[]))
+          )
+        ORDER BY cv.id LIMIT 1`,
+      [clientId, title, kind, recipients]
+    );
+    let conversationId = existing?.id;
+    if (!conversationId) {
+      const { rows: [cv] } = await c.query(
+        `INSERT INTO conversations(client_id, title, is_group, created_by) VALUES ($1,$2,TRUE,NULL) RETURNING id`,
+        [clientId, title]
+      );
+      conversationId = cv.id;
+      for (const uid of recipients) {
+        await c.query('INSERT INTO conversation_members(conversation_id, user_id) VALUES ($1,$2)', [conversationId, uid]);
+      }
+    }
+    const picked = await pickSystemSender(c, clientId, recipients);
+    const senderId = picked || (preferredSenderId && recipients.includes(Number(preferredSenderId)) ? Number(preferredSenderId) : recipients[0]);
     const { rows: [m] } = await c.query(
       `INSERT INTO messages(client_id, conversation_id, sender_id, body, is_system, system_kind, ref_table, ref_id)
-       VALUES ($1,$2,$3,$4,TRUE,$5,$6,$7) RETURNING id`, [clientId, cv.id, senderId, body, kind, refTable, refId]);
-    for (const uid of recipientIds) await c.query(`INSERT INTO message_states(message_id, user_id) VALUES ($1,$2)`, [m.id, uid]);
-    return { conversation_id: cv.id, message_id: m.id, recipients: recipientIds.length };
+       VALUES ($1,$2,$3,$4,TRUE,$5,$6,$7) RETURNING id`,
+      [clientId, conversationId, senderId, body, kind, refTable, refId]
+    );
+    for (const uid of recipients) {
+      await c.query('INSERT INTO message_states(message_id, user_id) VALUES ($1,$2)', [m.id, uid]);
+    }
+    return { conversation_id: conversationId, message_id: m.id, recipients: recipients.length, reused_conversation: !!existing };
   });
   realtime.notifyConversation(result.conversation_id, { message_id: result.message_id, system: true });
   return result;
@@ -965,7 +1004,6 @@ async function sendSystemAlert({ clientId, employeeUserId = null, actorUserId = 
   if (!validIds.length) return { sent: false, reason: 'no_valid_recipients' };
 
   const result = await createSystemConversation({ clientId, title: 'Alerte : ' + kind, body, kind, refTable, refId, recipientIds: validIds, preferredSenderId: employeeUserId });
-  realtime.notifyConversation(result.conversation_id, { message_id: result.message_id, system: true });
   // Canaux externes choisis dans la configuration (e-mail, SMS, WhatsApp) : l'échec d'un canal n'annule jamais l'alerte interne.
   let external = [];
   const extChannels = (cfg.channels || ['app']).filter(c => c !== 'app');
