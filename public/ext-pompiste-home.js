@@ -292,7 +292,7 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     const ouvert = quartOuvert(cu);
     const station = (ME.stations || []).find(s => String(s.id) === String(SID))?.name || '';
     const now = new Date();
-    const date = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const date = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     const salut = now.getHours() >= 18 || now.getHours() < 4 ? 'Bonsoir' : 'Bonjour';
     const peutClore = ouvert && can('shift.close') && typeof VM.clot === 'function';
     const statut = ouvert
@@ -305,23 +305,8 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     const lock = ouvert ? '' : ' is-locked';
     const carte = (cls, icone, texte, action) => `<button type="button" class="pp-c ${cls}" onclick="${action}"><span class="pp-ic">${ICON[icone]}</span><span>${texte}</span></button>`;
     return `<div class="pp">
-      <div class="pp-hero">
-        <div class="pp-top">
-          <div class="pp-av">${esc((ME.full_name || ME.login || '?').split(' ').map(w => w[0] || '').slice(0, 2).join('').toUpperCase())}</div>
-          <div style="min-width:0">
-            <div class="pp-name">${salut} ${esc(ME.full_name || ME.login || '')}</div>
-            <div class="pp-st">${esc(station)}</div>
-          </div>
-        </div>
-        <span class="pp-date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</span>
-        ${statut}
-        <div class="pp-kpis">
-          <div class="pp-k rec"><div class="lbl">Recette globale</div><b>${esc(nfr(recette(cu || {}) + boutique(cu || {})))}</b><small>FCFA</small></div>
-          ${ouvert && detailRecettes(cu) ? `<div class="pp-fuels">${detailRecettes(cu)}</div>` : ''}
-          <div class="pp-k det"><div class="lbl">Dettes</div><b>${esc(nfr(dettes(cu || {})))}</b><small>FCFA</small></div>
-        </div>
-        ${actions}
-      </div>
+      ${window.quartMesCartesHtml(cu, ME.full_name || ME.login || '')}
+      <div class="pp-card"><div class="pp-name">${salut} ${esc(ME.full_name || ME.login || '')}</div><div class="pp-st">${esc(station)} · ${esc(date)}</div>${statut}${actions}</div>
       ${ouvert ? '' : `<div class="pp-note-lock"><span aria-hidden="true">🔒</span><span>Vente, scan et anomalie s’activent dès l’ouverture d’un quart.</span></div>`}
       <div class="pp-main">
         <button type="button" class="pp-t vente${lock}" onclick="pompisteAction('vente')">${ICON.vente}<span>Vente</span><small>Carburant ou produit</small></button>
@@ -394,7 +379,7 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     VM.pompiste = async function () {
       injectCss();
       let cu = null;
-      try { cu = await G('/shifts/current'); } catch (e) { cu = null; }
+      try { cu = await G('/shifts/current?own=1'); } catch (e) { cu = null; }
       SH = cu; LAST = cu; if (!quartOuvert(cu)) SEL = null;
       const ventes = quartOuvert(cu) ? await ventesDuQuart(cu) : [];
       if (TICK) { clearInterval(TICK); TICK = null; }

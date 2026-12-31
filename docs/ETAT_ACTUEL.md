@@ -1,6 +1,9 @@
 # État actuel et suivi — Station Manager Pro
 
 feat/supabase-storage-test
+## 2026-12-31 — pointage de sortie et accueil employé (`feat/pointage-sortie-accueil-employe`)
+- Détail : `Dossier CHANGELOG/POINTAGE_SORTIE_ACCUEIL_EMPLOYE_2026-12-31.md`. Migration 147. **Non fusionnée, non déployée** : accord du propriétaire attendu (la fusion déclenche le déploiement Render).
+
 ## 2026-12-30 — Storage remis à jour avec `main` (`chore/storage-reconciliation-main-2`)
 - Intègre la correction de la réinitialisation/restauration client (#121). Aucune nouvelle migration. Non fusionnée, non déployée.
 - Restent en échec : `test/links-audit-static.js` (relance des suppressions sans écran) ; `test/shift-report-share-unit.js` et `test/excel.js` (échouent aussi sur `main`).

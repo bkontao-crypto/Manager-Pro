@@ -125,6 +125,26 @@
     };
   };
 
+  // Accueil employé : la même carte que l'écran du quart, avec les seuls chiffres du compte (GET /shifts/current?own=1).
+  window.quartMesCartesHtml = function (cu, nom) {
+    const q = cu || {}, team = q.team || [], pumps = q.pumps || [], seen = new Set();
+    const fuel = pumps.reduce((a, p) => a + Number(p.recette || 0), 0);
+    const orphan = Math.max(0, Number((q.fuel_declared || {}).total || 0) - fuel);
+    const shop = Number((q.sales || {}).total || 0);
+    const cards = pumps.map(p => pumpCard(p, team, q, seen));
+    if (!pumps.length) {
+      const debt = Number((q.credit || {}).total || 0), n = Number((q.sales || {}).n || 0) + Number((q.fuel_declared || {}).n || 0);
+      const li = (icon, label, v) => '<li><span>' + icon + ' ' + label + '</span><b>' + v + '</b></li>';
+      cards.push('<article class="qv-pump"><header><span class="qv-pico">' + ICON.pump + '</span><b>Mes ventes</b><span class="qv-chip off">' + (q.id ? 'Sans pompe' : 'Aucun quart') + '</span></header>' +
+        '<div class="qv-pbody"><div class="qv-av">' + esc(ini(nom)) + '</div><div class="qv-pname"><b>' + esc(nom) + '</b><small>Employé</small></div><ul class="qv-pstats">' +
+        li(ICON.drop, 'Recette', money(orphan)) + li(ICON.receipt, 'Nombre de ventes', num(n)) + li(ICON.cart, 'Produits vendus', money(shop)) + li(ICON.card, 'Dettes accordées', money(debt)) +
+        '</ul></div><footer><span>Total recette</span><b>' + money(orphan + shop) + '</b></footer></article>');
+    } else if (orphan || pumps.length > 1) {
+      cards.push('<article class="qv-pump"><footer><span>Ma recette totale' + (orphan ? ' (dont ' + money(orphan) + ' sans pompe)' : '') + '</span><b>' + money(fuel + orphan + shop) + '</b></footer></article>');
+    }
+    return '<section class="qv qv-mine" aria-label="Mes ventes"><div class="qv-pumps">' + cards.join('') + '</div></section>';
+  };
+
   window.quartPanelHtml = function (cu, opts) {
     current = cu;
     const idle = (cu.idle_pump_ids || []).map(Number);

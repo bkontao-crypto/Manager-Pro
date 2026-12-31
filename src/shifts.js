@@ -414,7 +414,8 @@ r.get('/current', wrap(async (req, res) => {
   ]);
   const data = { ...s, sold_products: soldProducts, sold_counts: soldCounts, debts, counters: rd.rows, sales: sales.rows[0], fuel_declared: fd.rows[0], anomalies: an.rows,
     expenses: ex.rows[0], credit: cr.rows[0], chief: ch.rows[0]?.name || null, team: teamRows, pumps, idle_pump_ids: idlePumpIds };
-  res.json(broadShiftRead(req) ? data : await ownCurrent(pool, req, data));
+  // ?own=1 (accueil employé) : toujours les seuls chiffres du compte connecté.
+  res.json(broadShiftRead(req) && req.query.own !== '1' ? data : await ownCurrent(pool, req, data));
 }));
 
 // Rapports en lecture seule des quarts auxquels l'employé connecté a été affecté.

@@ -49,8 +49,11 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   r = await call('POST', '/hr/v2/me/pointage', { action: 'arrivee', code: code(2, 0) }, P); ok(r.s === 200, 'bon code : arrivée', r);
   let a = await att(empA); ok(a.source === 'qr' && a.time_in && (new Date().getUTCHours() + new Date().getUTCMinutes() === 0 || a.status === 'retard'), 'origine QR et retard calculé');
   r = await call('POST', '/hr/v2/me/pointage', { action: 'arrivee', code: code(2, 0) }, P); ok(r.s === 409, 'double arrivée : refusée', r);
-  r = await call('POST', '/hr/v2/me/pointage', { action: 'depart', code: code(2, 0) }, P); ok(r.s === 200 && (await att(empA)).time_out, 'départ', r);
-  r = await call('POST', '/hr/v2/me/pointage', { action: 'depart', code: code(2, 0) }, P); ok(r.s === 409, 'double départ : refusé', r);
+  const dep = () => ({ action: 'depart', date: new Date().toISOString().slice(0, 10), time: new Date().toISOString().slice(11, 16) });
+  r = await call('POST', '/hr/v2/me/pointage', { action: 'depart' }, P); ok(r.s === 400, 'départ sans date ni heure : refusé', r);
+  r = await call('POST', '/hr/v2/me/pointage', { ...dep(), date: '2999-01-01' }, P); ok(r.s === 400, 'départ futur : refusé', r);
+  r = await call('POST', '/hr/v2/me/pointage', dep(), P); ok(r.s === 200 && (await att(empA)).time_out_source === 'manuel_employe', 'départ saisi sans scan', r);
+  r = await call('POST', '/hr/v2/me/pointage', dep(), P); ok(r.s === 409, 'double départ : refusé', r);
   await conf({ qr_dynamic: true });
   await db.query('DELETE FROM hr_attendance WHERE employee_id=$1', [empA]);
   const w = Math.floor(Date.now() / 60000);
@@ -63,6 +66,16 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   r = await call('POST', '/hr/v2/me/pointage', { action: 'arrivee' }, P); ok(r.s === 200 && (await att(empA)).source === 'manuel_employe', 'arrivée manuelle', r);
   await conf({ employee_pointing: false });
   r = await call('POST', '/hr/v2/me/pointage', { action: 'depart' }, P); ok(r.s === 403, 'pointage employé désactivé : refusé', r);
+
+  console.log('Départ à la déconnexion');
+  await conf({ mode: 'manuel' });
+  const login2 = async () => (await call('POST', '/auth/login', { login: 'pomp' + t, password: 'PompTest#2026x' }, { token: null, sid: null })).j.token;
+  let tk = await login2();
+  r = await call('POST', '/auth/logout', {}, { token: tk }); a = await att(empA); ok(r.s === 200 && a.time_out && a.time_out_source === 'deconnexion', 'déconnexion → départ', r);
+  P.token = await login2();
+  r = await call('GET', '/hr/v2/me/pointage', null, P); ok(r.j.can_depart, 'heure de déconnexion modifiable', r);
+  r = await call('POST', '/hr/v2/me/pointage', dep(), P); ok(r.s === 200 && (await att(empA)).time_out_source === 'manuel_employe', 'correction par l’employé', r);
+  r = await call('GET', '/shifts/current?own=1', null, P); ok(r.s === 200, 'accueil employé : quart du compte', r);
 
   console.log('Saisie du gérant');
   r = await call('POST', '/hr/v2/pointage/mark', { employee_id: empB, work_date: today, status: 'present', time_in: '07:55' }); ok(r.s === 200, 'gérant : présent', r);
