@@ -1,5 +1,10 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2026-12-31 — notifications et discussions système centralisées
+
+Branche `fix/messaging-notification-deduplication`, basée sur `feat/supabase-storage-test`. Les notifications système réutilisent une discussion par client/type/cohorte exacte de destinataires ; verrou PostgreSQL transactionnel contre les créations concurrentes ; fermeture d'un toast de message = marquage lu via l'API ; anti-répétition temps réel renforcé. Pas de fusion des anciennes discussions, pas de migration SQL, pas de déploiement. Test statique ajouté mais non encore exécuté ; tests PostgreSQL jetables, navigateur et CI à valider avant fusion. Détail : `Dossier CHANGELOG/NOTIFICATIONS_MESSAGERIE_CENTRALISEE_2026-12-31.md`.
+
+
 feat/supabase-storage-test
 ## 2026-12-30 — Storage remis à jour avec `main` (`chore/storage-reconciliation-main-2`)
 - Intègre la correction de la réinitialisation/restauration client (#121). Aucune nouvelle migration. Non fusionnée, non déployée.
