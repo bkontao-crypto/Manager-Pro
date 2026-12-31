@@ -97,10 +97,9 @@ const myOpenRecord = async (db, empId) => (await db.query(
     ORDER BY time_in DESC LIMIT 1`, [empId])).rows[0] || null;
 
 function state(rec) {
-  const auto = rec && (rec.source === 'vente' || rec.source === 'quart');
   const worked = !rec || rec.status === 'present' || rec.status === 'retard';
   return {
-    can_arrive: !rec || (auto && !rec.time_out),   // un vrai pointage peut remplacer une présence automatique
+    can_arrive: !rec,   // déjà pointé, même automatiquement (vente, quart) : il ne reste que le départ
     locked: !!(rec && !worked)
   };
 }
@@ -111,7 +110,7 @@ r.get('/hr/v2/me/pointage', wrap(async (req, res) => {
     pool.query('SELECT pointage_module_actif($1) AS on', [req.sid])]);
   if (!emp || emp.status !== 'actif' || !m.rows[0].on || !cfg.employee_pointing) return res.json({ enabled: false, linked: !!emp });
   const [rec, open] = await Promise.all([myRecord(pool, emp.id), myOpenRecord(pool, emp.id)]);
-  res.json({ enabled: true, linked: true, mode: cfg.mode, record: rec, ...state(rec), can_depart: !!open, departure: open });
+  res.json({ enabled: true, linked: true, mode: cfg.mode, record: rec, ...state(rec), can_depart: !!rec && !!open, departure: open });
 }));
 
 r.post('/hr/v2/me/pointage', moduleOn, body(z.object({
@@ -146,11 +145,8 @@ r.post('/hr/v2/me/pointage', moduleOn, body(z.object({
     const rec = await myRecord(c, emp.id), st = state(rec), source = cfg.mode === 'qr' ? 'qr' : 'manuel_employe';
     if (st.locked) throw new HttpError(409, `Votre gérant a déjà enregistré « ${rec.status} » aujourd’hui. Adressez-vous à lui.`);
     if (!st.can_arrive) throw new HttpError(409, 'Votre arrivée est déjà enregistrée.');
-    // Heure d'arrivée : la plus ancienne entre maintenant et la première activité automatique.
     const { rows: [t] } = await c.query(
-      `SELECT at, pointage_retard($1,$2,day,at) AS late, to_char(day,'YYYY-MM-DD') AS day FROM (
-         SELECT LEAST(now(), COALESCE($3::timestamptz, now())) AS at, COALESCE($4::date, $5::date) AS day) x`,
-      [req.sid, emp.id, rec?.time_in || null, rec?.work_date || null, today()]);
+      `SELECT now() AS at, pointage_retard($1,$2,$3::date,now()) AS late, $3::text AS day`, [req.sid, emp.id, today()]);
     const status = t.late > 0 ? 'retard' : 'present';
     const { rows: [x] } = await c.query(
       `INSERT INTO hr_attendance(station_id, employee_id, work_date, status, time_in, late_minutes, source, created_by)

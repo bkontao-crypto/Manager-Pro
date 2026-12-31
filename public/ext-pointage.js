@@ -25,6 +25,9 @@
     const f = c.features || {}, on = v => v === true || v === 'true' || v === 1;
     return !on(f.can_access_hr) && !on(f.modules && f.modules.hr);
   };
+  // Rappel du jour concerné quand le départ attendu n'est pas celui de la présence affichée.
+  const departure = d => d.departure && (!d.record || d.departure.id !== d.record.id)
+    ? '<p class="muted" style="margin:8px 0 0">Départ à saisir pour le ' + esc(dayFr(d.departure.work_date)) + '.</p>' : '';
   async function card() {
     if (horsContrat() || ['ADMIN', 'GERANT'].includes(ME && ME.role)) return '';
     let d; try { d = await G('/hr/v2/me/pointage'); } catch (_) { return ''; }
@@ -37,8 +40,9 @@
     const btn = (action, label) => '<button type="button" style="width:100%;margin:8px 0 0;padding:14px;font-size:15px;font-weight:700" onclick="smpPointer(\'' + action + '\')">' + (qr && action === 'arrivee' ? '📷 ' : '✅ ') + label + '</button>';
     return '<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Mon pointage</b>' + (r ? tag(r.status) : tag(null)) + '</div>' +
       '<p class="muted" style="margin:6px 0 0">' + esc(info) + '</p>' +
-      (d.can_arrive ? btn('arrivee', qr ? 'Pointage d’arrivée (scanner le QR code)' : 'Pointage d’arrivée') : '') +
-      (d.can_depart ? (d.departure && (!r || d.departure.id !== r.id) ? '<p class="muted" style="margin:8px 0 0">Départ à saisir pour le ' + esc(dayFr(d.departure.work_date)) + '.</p>' : '') + btn('depart', 'Saisir mon départ') : '') + '</div>';
+      // Un seul bouton à la fois : arrivée tant que l'employé n'a pas pointé, départ ensuite.
+      (d.can_arrive ? btn('arrivee', qr ? 'Pointage d’arrivée (scanner le QR code)' : 'Pointage d’arrivée')
+        : d.can_depart ? departure(d) + btn('depart', 'Saisir mon départ') : '') + '</div>';
   }
 
   const send = run(async function (action, data) {
