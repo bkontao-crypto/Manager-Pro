@@ -145,6 +145,7 @@ priv.put('/me/preferences/motion', body(z.object({ mode: z.enum(['off','subtle',
 
 priv.post('/auth/logout', wrap(async (req, res) => {
   await pool.query('UPDATE user_sessions SET revoked_at = now() WHERE id = $1', [req.sessionId]);
+  await require('./pointage_logout').departAtLogout(pool, req.user.id);
   await audit(pool, req, 'auth', 'Déconnexion de ' + req.user.login);
   res.json({ ok: true });
 }));

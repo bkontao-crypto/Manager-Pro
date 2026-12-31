@@ -88,12 +88,18 @@ const myRecord = async (db, empId) => (await db.query(
     WHERE employee_id=$1 AND ((time_out IS NULL AND time_in > now() - interval '12 hours') OR work_date=$2::date)
     ORDER BY (time_out IS NULL AND time_in IS NOT NULL) DESC, work_date DESC LIMIT 1`, [empId, today()])).rows[0] || null;
 
+// Arrivée dont le départ reste à saisir (7 jours au plus) : départ vide, ou noté automatiquement à la déconnexion.
+const myOpenRecord = async (db, empId) => (await db.query(
+  `SELECT id, status, time_in, time_out, to_char(work_date,'YYYY-MM-DD') AS work_date FROM hr_attendance
+    WHERE employee_id=$1 AND status IN ('present','retard') AND time_in > now() - interval '7 days'
+      AND (time_out IS NULL OR time_out_source = 'deconnexion')
+    ORDER BY time_in DESC LIMIT 1`, [empId])).rows[0] || null;
+
 function state(rec) {
   const auto = rec && (rec.source === 'vente' || rec.source === 'quart');
   const worked = !rec || rec.status === 'present' || rec.status === 'retard';
   return {
     can_arrive: !rec || (auto && !rec.time_out),   // un vrai pointage peut remplacer une présence automatique
-    can_depart: !!(rec && worked && rec.time_in && !rec.time_out),
     locked: !!(rec && !worked)
   };
 }
@@ -102,12 +108,13 @@ r.get('/hr/v2/me/pointage', wrap(async (req, res) => {
   const [cfg, emp, m] = await Promise.all([config(pool, req.sid), myEmployee(pool, req),
     pool.query('SELECT pointage_module_actif($1) AS on', [req.sid])]);
   if (!emp || emp.status !== 'actif' || !m.rows[0].on || !cfg.employee_pointing) return res.json({ enabled: false, linked: !!emp });
-  const rec = await myRecord(pool, emp.id);
-  res.json({ enabled: true, linked: true, mode: cfg.mode, record: rec, ...state(rec) });
+  const [rec, open] = await Promise.all([myRecord(pool, emp.id), myOpenRecord(pool, emp.id)]);
+  res.json({ enabled: true, linked: true, mode: cfg.mode, record: rec, ...state(rec), can_depart: !!open, departure: open });
 }));
 
 r.post('/hr/v2/me/pointage', moduleOn, body(z.object({
-  action: z.enum(['arrivee', 'depart']), code: z.string().max(200).optional()
+  action: z.enum(['arrivee', 'depart']), code: z.string().max(200).optional(),
+  date: ymd.optional(), time: hm.optional()   // départ : saisis par l'employé, sans scan
 })), wrap(async (req, res) => {
   const out = await tx(async c => {
     const emp = await myEmployee(c, req, 'FOR UPDATE');   // verrou : deux clics ne créent pas deux pointages
@@ -115,18 +122,26 @@ r.post('/hr/v2/me/pointage', moduleOn, body(z.object({
     if (emp.status !== 'actif') throw new HttpError(403, 'Fiche employé inactive ou suspendue.');
     const cfg = await config(c, req.sid);
     if (!cfg.employee_pointing) throw new HttpError(403, 'Le pointage par les employés est désactivé dans cette station.');
-    if (cfg.mode === 'qr') {
+    if (cfg.mode === 'qr' && req.body.action === 'arrivee') {
       if (!req.body.code) throw new HttpError(400, 'Scannez le QR code de présence de la station.');
       await checkCode(c, req.sid, req.body.code, cfg);
     }
+    if (req.body.action === 'depart') {
+      const { date, time } = req.body;
+      if (!date || !time) throw new HttpError(400, 'Indiquez la date et l’heure de votre descente.');
+      const open = await myOpenRecord(c, emp.id);
+      if (!open) throw new HttpError(409, 'Aucune arrivée en attente de départ : pointez d’abord votre arrivée.');
+      const out = new Date(`${date}T${time}:00Z`);   // GMT = heure du Mali
+      const tin = new Date(open.time_in); tin.setUTCSeconds(0, 0);
+      if (isNaN(out) || out < tin) throw new HttpError(400, 'La descente ne peut pas précéder votre arrivée.');
+      if (out > Date.now() + 60000) throw new HttpError(400, 'La descente ne peut pas être dans le futur.');
+      if (out - tin > 86400000) throw new HttpError(400, 'Plus de 24 h après l’arrivée : demandez à votre gérant de corriger.');
+      await c.query("UPDATE hr_attendance SET time_out=GREATEST($2::timestamptz, time_in), time_out_source='manuel_employe', updated_at=now() WHERE id=$1", [open.id, out]);
+      await audit(c, req, 'rh', 'Pointage de départ', 'hr_attendance', open.id, { time_out: open.time_out }, { source: 'manuel_employe', date, time });
+      return { id: open.id, emp, late: 0 };
+    }
     const rec = await myRecord(c, emp.id), st = state(rec), source = cfg.mode === 'qr' ? 'qr' : 'manuel_employe';
     if (st.locked) throw new HttpError(409, `Votre gérant a déjà enregistré « ${rec.status} » aujourd’hui. Adressez-vous à lui.`);
-    if (req.body.action === 'depart') {
-      if (!st.can_depart) throw new HttpError(409, rec?.time_out ? 'Votre départ est déjà enregistré.' : 'Pointez d’abord votre arrivée.');
-      await c.query('UPDATE hr_attendance SET time_out=now(), updated_at=now() WHERE id=$1', [rec.id]);
-      await audit(c, req, 'rh', 'Pointage de départ', 'hr_attendance', rec.id, null, { source });
-      return { id: rec.id, emp, late: 0 };
-    }
     if (!st.can_arrive) throw new HttpError(409, 'Votre arrivée est déjà enregistrée.');
     // Heure d'arrivée : la plus ancienne entre maintenant et la première activité automatique.
     const { rows: [t] } = await c.query(
@@ -231,7 +246,7 @@ r.post('/hr/v2/pointage/mark', moduleOn, body(z.object({
     const late = b.status !== 'retard' ? 0 : b.late_minutes ?? old?.late_minutes ?? 0;
     const notes = b.notes === undefined ? old?.notes || null : b.notes || null;
     const { rows: [x] } = old
-      ? await c.query(`UPDATE hr_attendance SET status=$2, time_in=$3, time_out=$4, late_minutes=$5, notes=$6, source='manuel_gerant',
+      ? await c.query(`UPDATE hr_attendance SET status=$2, time_in=$3, time_out=$4, late_minutes=$5, notes=$6, source='manuel_gerant', time_out_source=NULL,
            corrected_by=$7, correction_reason=$8, previous_values=$9::jsonb, updated_at=now() WHERE id=$1 RETURNING id`,
         [old.id, b.status, tin, tout, late, notes, req.user.id, b.reason,
           JSON.stringify({ status: old.status, time_in: old.time_in, time_out: old.time_out, late_minutes: old.late_minutes, source: old.source })])

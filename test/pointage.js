@@ -49,8 +49,11 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   r = await call('POST', '/hr/v2/me/pointage', { action: 'arrivee', code: code(2, 0) }, P); ok(r.s === 200, 'bon code : arrivée', r);
   let a = await att(empA); ok(a.source === 'qr' && a.time_in && (new Date().getUTCHours() + new Date().getUTCMinutes() === 0 || a.status === 'retard'), 'origine QR et retard calculé');
   r = await call('POST', '/hr/v2/me/pointage', { action: 'arrivee', code: code(2, 0) }, P); ok(r.s === 409, 'double arrivée : refusée', r);
-  r = await call('POST', '/hr/v2/me/pointage', { action: 'depart', code: code(2, 0) }, P); ok(r.s === 200 && (await att(empA)).time_out, 'départ', r);
-  r = await call('POST', '/hr/v2/me/pointage', { action: 'depart', code: code(2, 0) }, P); ok(r.s === 409, 'double départ : refusé', r);
+  const dep = () => ({ action: 'depart', date: new Date().toISOString().slice(0, 10), time: new Date().toISOString().slice(11, 16) });
+  r = await call('POST', '/hr/v2/me/pointage', { action: 'depart' }, P); ok(r.s === 400, 'départ sans date ni heure : refusé', r);
+  r = await call('POST', '/hr/v2/me/pointage', { ...dep(), date: '2999-01-01' }, P); ok(r.s === 400, 'départ futur : refusé', r);
+  r = await call('POST', '/hr/v2/me/pointage', dep(), P); ok(r.s === 200 && (await att(empA)).time_out_source === 'manuel_employe', 'départ saisi sans scan', r);
+  r = await call('POST', '/hr/v2/me/pointage', dep(), P); ok(r.s === 409, 'double départ : refusé', r);
   await conf({ qr_dynamic: true });
   await db.query('DELETE FROM hr_attendance WHERE employee_id=$1', [empA]);
   const w = Math.floor(Date.now() / 60000);
@@ -63,6 +66,16 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   r = await call('POST', '/hr/v2/me/pointage', { action: 'arrivee' }, P); ok(r.s === 200 && (await att(empA)).source === 'manuel_employe', 'arrivée manuelle', r);
   await conf({ employee_pointing: false });
   r = await call('POST', '/hr/v2/me/pointage', { action: 'depart' }, P); ok(r.s === 403, 'pointage employé désactivé : refusé', r);
+
+  console.log('Départ à la déconnexion');
+  await conf({ mode: 'manuel' });
+  const login2 = async () => (await call('POST', '/auth/login', { login: 'pomp' + t, password: 'PompTest#2026x' }, { token: null, sid: null })).j.token;
+  let tk = await login2();
+  r = await call('POST', '/auth/logout', {}, { token: tk }); a = await att(empA); ok(r.s === 200 && a.time_out && a.time_out_source === 'deconnexion', 'déconnexion → départ', r);
+  P.token = await login2();
+  r = await call('GET', '/hr/v2/me/pointage', null, P); ok(r.j.can_depart, 'heure de déconnexion modifiable', r);
+  r = await call('POST', '/hr/v2/me/pointage', dep(), P); ok(r.s === 200 && (await att(empA)).time_out_source === 'manuel_employe', 'correction par l’employé', r);
+  r = await call('GET', '/shifts/current?own=1', null, P); ok(r.s === 200, 'accueil employé : quart du compte', r);
 
   console.log('Saisie du gérant');
   r = await call('POST', '/hr/v2/pointage/mark', { employee_id: empB, work_date: today, status: 'present', time_in: '07:55' }); ok(r.s === 200, 'gérant : présent', r);
@@ -100,6 +113,12 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   await call('POST', '/hr/v2/pointage/mark', { employee_id: empB, work_date: today, status: 'absent' });
   await sale(empB); ok((await att(empB)).status === 'absent', 'la saisie du gérant n’est jamais écrasée');
   await db.query("UPDATE shifts SET status='ferme', closed_at=now() WHERE id=$1", [sh]); ok((await att(empC)).time_out, 'clôture du quart → départ');
+  // Sans la présence par les quarts, et après un départ de déconnexion : la clôture reste la référence.
+  await conf({ auto_shift: false });
+  await db.query("UPDATE shifts SET status='ouvert', closed_at=NULL WHERE id=$1", [sh]);
+  await db.query("UPDATE hr_attendance SET time_in=now() - interval '1 hour', time_out=now() - interval '30 minutes', time_out_source='deconnexion' WHERE employee_id=$1", [empC]);
+  await db.query("UPDATE shifts SET status='ferme', closed_at=now() WHERE id=$1", [sh]);
+  ok((await att(empC)).time_out_source === 'quart', 'clôture → départ sans réglage, remplace la déconnexion');
   await conf({ auto_sales: false });
   await db.query('DELETE FROM hr_attendance WHERE employee_id=$1', [empD]);
   await db.query("UPDATE shifts SET status='ouvert', closed_at=NULL WHERE id=$1", [sh]);

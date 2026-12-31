@@ -94,3 +94,7 @@
 .qv-tile b{white-space:normal;overflow-wrap:anywhere}
 @container (min-width:1500px){.qv-id{flex-basis:250px}.qv-kpis{flex:1 1 0;grid-template-columns:repeat(6,minmax(0,1fr))}}
 @container (max-width:640px){.qv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.qv-tico{display:none}}
+
+/* Accueil employé : la carte seule, une par ligne. */
+.qv.qv-mine{background:transparent;padding:0;border-radius:0}
+.qv-mine .qv-pumps{grid-template-columns:1fr;margin:0}

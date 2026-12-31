@@ -34,22 +34,36 @@
     let info = 'Vous n’avez pas encore pointé aujourd’hui.';
     if (r) info = d.locked ? 'Votre gérant a enregistré : ' + (LABEL[r.status] || r.status) + '.'
       : 'Arrivée ' + (hour(r.time_in) || '—') + (r.time_out ? ' · Départ ' + hour(r.time_out) : '') + (r.late_minutes ? ' · Retard ' + r.late_minutes + ' min' : '') + ' (' + (SOURCE[r.source] || r.source) + ')';
-    const btn = (action, label) => '<button type="button" style="width:100%;margin:8px 0 0;padding:14px;font-size:15px;font-weight:700" onclick="smpPointer(\'' + action + '\')">' + (qr ? '📷 ' : '✅ ') + label + '</button>';
+    const btn = (action, label) => '<button type="button" style="width:100%;margin:8px 0 0;padding:14px;font-size:15px;font-weight:700" onclick="smpPointer(\'' + action + '\')">' + (qr && action === 'arrivee' ? '📷 ' : '✅ ') + label + '</button>';
     return '<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Mon pointage</b>' + (r ? tag(r.status) : tag(null)) + '</div>' +
       '<p class="muted" style="margin:6px 0 0">' + esc(info) + '</p>' +
       (d.can_arrive ? btn('arrivee', qr ? 'Pointage d’arrivée (scanner le QR code)' : 'Pointage d’arrivée') : '') +
-      (d.can_depart ? btn('depart', qr ? 'Pointage de départ (scanner le QR code)' : 'Pointage de départ') : '') + '</div>';
+      (d.can_depart ? (d.departure && (!r || d.departure.id !== r.id) ? '<p class="muted" style="margin:8px 0 0">Départ à saisir pour le ' + esc(dayFr(d.departure.work_date)) + '.</p>' : '') + btn('depart', 'Saisir mon départ') : '') + '</div>';
   }
 
-  const send = run(async function (action, code) {
-    const r = await Po('/hr/v2/me/pointage', code ? { action, code } : { action });
-    say(action === 'depart' ? 'Départ enregistré.' : r.late_minutes ? 'Arrivée enregistrée avec ' + r.late_minutes + ' min de retard.' : 'Arrivée enregistrée.', 'success');
+  const send = run(async function (action, data) {
+    const r = await Po('/hr/v2/me/pointage', Object.assign({ action }, data));
+    say(r.late_minutes ? 'Arrivée enregistrée avec ' + r.late_minutes + ' min de retard.' : 'Arrivée enregistrée.', 'success');
     go(cur, arg);
   });
+  // Départ : date et heure saisies par l'employé, sans scan.
+  function departForm() {
+    const now = new Date().toISOString(), min = ((ME_STATE.departure && ME_STATE.departure.time_in) || now).slice(0, 10);
+    modal('<h3>Mon départ</h3><label>Date de descente<input id="pt-dd" type="date" min="' + min + '" max="' + now.slice(0, 10) + '" value="' + now.slice(0, 10) + '"></label>' +
+      '<label>Heure de descente<input id="pt-dh" type="time" value="' + now.slice(11, 16) + '"></label>' +
+      '<div class="r"><button class="b2" type="button" onclick="closeM()">Annuler</button><button type="button" onclick="smpDepart()">Enregistrer</button></div>');
+  }
+  window.smpDepart = run(async function () {
+    const date = document.getElementById('pt-dd').value, time = document.getElementById('pt-dh').value;
+    if (!date || !time) return say('Indiquez la date et l’heure.', 'error');
+    await Po('/hr/v2/me/pointage', { action: 'depart', date, time });
+    closeM(); say('Départ enregistré.', 'success'); go(cur, arg);
+  });
   window.smpPointer = function (action) {
+    if (action === 'depart') return departForm();
     if (!ME_STATE || ME_STATE.mode !== 'qr') return send(action);
     if (typeof window.smpScanQr !== 'function') return say('Scanner indisponible.', 'error');
-    window.smpScanQr(p => send(action, p.code), { title: action === 'depart' ? 'Pointage de départ' : 'Pointage d’arrivée',
+    window.smpScanQr(p => send(action, { code: p.code }), { title: 'Pointage d’arrivée',
       hint: 'Placez le QR code de présence de la station dans le cadre.', closeLabel: 'Annuler', noRef: true });
   };
 
