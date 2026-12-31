@@ -421,6 +421,8 @@ const canView = k => {
   }
   // Compte client : jamais les vues réservées à la plateforme
   if (GLOBAL_ONLY_VIEWS.has(k) && !SHARED_VIEWS.has(k)) return false;
+  // L'administrateur et le gérant ne pointent pas : pas d'onglet « Mon pointage » pour eux.
+  if (k === 'pointage' && ['ADMIN', 'GERANT'].includes(ME?.role)) return false;
   return can(v[1]) && contractAllowsView(k);
 };
 /* ---------- tableau de bord ---------- */

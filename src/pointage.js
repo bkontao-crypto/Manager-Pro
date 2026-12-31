@@ -16,6 +16,7 @@ const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const today = () => new Date().toISOString().slice(0, 10);   // GMT = heure du Mali
 const canSee = need('hr.attendance.view', 'hr.view', 'hr.manage');
 const canConfig = need('hr.attendance.manage', 'hr.manage');
+const NO_POINTING = ['ADMIN', 'GERANT'];   // ces rôles gèrent les présences mais ne pointent pas
 const has = (req, ...codes) => codes.some(c => req.user.perms.has(c));
 
 const moduleOn = wrap(async (req, res, next) => {
@@ -105,6 +106,7 @@ function state(rec) {
 }
 
 r.get('/hr/v2/me/pointage', wrap(async (req, res) => {
+  if (NO_POINTING.includes(req.user.role)) return res.json({ enabled: false });
   const [cfg, emp, m] = await Promise.all([config(pool, req.sid), myEmployee(pool, req),
     pool.query('SELECT pointage_module_actif($1) AS on', [req.sid])]);
   if (!emp || emp.status !== 'actif' || !m.rows[0].on || !cfg.employee_pointing) return res.json({ enabled: false, linked: !!emp });
@@ -116,6 +118,7 @@ r.post('/hr/v2/me/pointage', moduleOn, body(z.object({
   action: z.enum(['arrivee', 'depart']), code: z.string().max(200).optional(),
   date: ymd.optional(), time: hm.optional()   // départ : saisis par l'employé, sans scan
 })), wrap(async (req, res) => {
+  if (NO_POINTING.includes(req.user.role)) throw new HttpError(403, 'L’administrateur et le gérant ne pointent pas.');
   const out = await tx(async c => {
     const emp = await myEmployee(c, req, 'FOR UPDATE');   // verrou : deux clics ne créent pas deux pointages
     if (!emp) throw new HttpError(409, 'Votre compte n’est pas rattaché à une fiche employé. Demandez à votre gérant de faire le lien.');

@@ -1,6 +1,9 @@
 # État actuel et suivi — Station Manager Pro
 
 feat/supabase-storage-test
+## 2026-12-31 — « Mon pointage » masqué pour l'administrateur et le gérant (`fix/mon-pointage-masque-gerant`)
+- Ils ne pointent pas (demande du propriétaire). Aucune migration. **Non fusionné, non déployé**.
+
 ## 2026-12-31 — pointage de sortie et accueil employé (`feat/pointage-sortie-accueil-employe`)
 - Détail : `Dossier CHANGELOG/POINTAGE_SORTIE_ACCUEIL_EMPLOYE_2026-12-31.md`. Migration 147. Départ aussi noté à la clôture du quart. Fusion et déploiement demandés par le propriétaire le 2026-12-31.
 

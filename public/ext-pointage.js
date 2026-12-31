@@ -26,7 +26,7 @@
     return !on(f.can_access_hr) && !on(f.modules && f.modules.hr);
   };
   async function card() {
-    if (horsContrat()) return '';
+    if (horsContrat() || ['ADMIN', 'GERANT'].includes(ME && ME.role)) return '';
     let d; try { d = await G('/hr/v2/me/pointage'); } catch (_) { return ''; }
     ME_STATE = d;
     if (!d || !d.enabled) return '';

@@ -36,6 +36,9 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   r = await call('POST', '/hr/v2/pointage/mark', { employee_id: empA, work_date: today, status: 'present' }, P); ok(r.s === 403, 'pompiste : saisie refusée', r);
   r = await call('PUT', '/hr/v2/pointage/config', {}, P); ok(r.s === 403, 'pompiste : réglages refusés', r);
 
+  r = await call('GET', '/hr/v2/me/pointage'); ok(r.s === 200 && !r.j.enabled, 'administrateur : pas de pointage', r);
+  r = await call('POST', '/hr/v2/me/pointage', { action: 'arrivee' }); ok(r.s === 403, 'administrateur : pointage refusé', r);
+
   console.log('QR code');
   r = await call('GET', '/hr/v2/me/pointage', null, P); ok(r.s === 200 && r.j.enabled && r.j.mode === 'qr' && r.j.can_arrive, 'état : arrivée possible', r);
   r = await call('POST', '/hr/v2/me/pointage', { action: 'arrivee' }, P); ok(r.s === 400, 'sans scan : refusé', r);
