@@ -80,6 +80,15 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   r = await call('POST', '/hr/v2/me/pointage', dep(), P); ok(r.s === 200 && (await att(empA)).time_out_source === 'manuel_employe', 'correction par l’employé', r);
   r = await call('GET', '/shifts/current?own=1', null, P); ok(r.s === 200, 'accueil employé : quart du compte', r);
 
+  console.log('Un seul bouton à la fois');
+  const me = async () => (await call('GET', '/hr/v2/me/pointage', null, P)).j;
+  await db.query('DELETE FROM hr_attendance WHERE employee_id=$1', [empA]);
+  await db.query("INSERT INTO hr_attendance(station_id, employee_id, work_date, status, time_in, source) VALUES ($1,$2,CURRENT_DATE - 2,'present',now() - interval '2 days','manuel_employe')", [sid, empA]);
+  let m = await me(); ok(m.can_arrive && !m.can_depart, 'non pointé : arrivée seule, même avec un ancien départ manquant');
+  await call('POST', '/hr/v2/me/pointage', { action: 'arrivee' }, P); m = await me(); ok(!m.can_arrive && m.can_depart, 'pointé : départ seul');
+  await db.query("UPDATE hr_attendance SET source='vente' WHERE employee_id=$1 AND work_date=CURRENT_DATE", [empA]);
+  m = await me(); ok(!m.can_arrive && m.can_depart, 'présence automatique : départ seul');
+
   console.log('Saisie du gérant');
   r = await call('POST', '/hr/v2/pointage/mark', { employee_id: empB, work_date: today, status: 'present', time_in: '07:55' }); ok(r.s === 200, 'gérant : présent', r);
   r = await call('POST', '/hr/v2/pointage/mark', { employee_id: empB, work_date: today, status: 'absent' }); ok(r.s === 400, 'modification sans motif : refusée', r);

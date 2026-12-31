@@ -305,8 +305,8 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     const lock = ouvert ? '' : ' is-locked';
     const carte = (cls, icone, texte, action) => `<button type="button" class="pp-c ${cls}" onclick="${action}"><span class="pp-ic">${ICON[icone]}</span><span>${texte}</span></button>`;
     return `<div class="pp">
-      ${window.quartMesCartesHtml(cu, ME.full_name || ME.login || '')}
       <div class="pp-card"><div class="pp-name">${salut} ${esc(ME.full_name || ME.login || '')}</div><div class="pp-st">${esc(station)} · ${esc(date)}</div>${statut}${actions}</div>
+      ${window.quartMesCartesHtml(cu, ME.full_name || ME.login || '')}
       ${ouvert ? '' : `<div class="pp-note-lock"><span aria-hidden="true">🔒</span><span>Vente, scan et anomalie s’activent dès l’ouverture d’un quart.</span></div>`}
       <div class="pp-main">
         <button type="button" class="pp-t vente${lock}" onclick="pompisteAction('vente')">${ICON.vente}<span>Vente</span><small>Carburant ou produit</small></button>
