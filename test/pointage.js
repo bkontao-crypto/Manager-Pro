@@ -113,6 +113,12 @@ const ok = (c, m, r) => { if (c) console.log('  ✔ ' + m); else { fails++; cons
   await call('POST', '/hr/v2/pointage/mark', { employee_id: empB, work_date: today, status: 'absent' });
   await sale(empB); ok((await att(empB)).status === 'absent', 'la saisie du gérant n’est jamais écrasée');
   await db.query("UPDATE shifts SET status='ferme', closed_at=now() WHERE id=$1", [sh]); ok((await att(empC)).time_out, 'clôture du quart → départ');
+  // Sans la présence par les quarts, et après un départ de déconnexion : la clôture reste la référence.
+  await conf({ auto_shift: false });
+  await db.query("UPDATE shifts SET status='ouvert', closed_at=NULL WHERE id=$1", [sh]);
+  await db.query("UPDATE hr_attendance SET time_in=now() - interval '1 hour', time_out=now() - interval '30 minutes', time_out_source='deconnexion' WHERE employee_id=$1", [empC]);
+  await db.query("UPDATE shifts SET status='ferme', closed_at=now() WHERE id=$1", [sh]);
+  ok((await att(empC)).time_out_source === 'quart', 'clôture → départ sans réglage, remplace la déconnexion');
   await conf({ auto_sales: false });
   await db.query('DELETE FROM hr_attendance WHERE employee_id=$1', [empD]);
   await db.query("UPDATE shifts SET status='ouvert', closed_at=NULL WHERE id=$1", [sh]);
