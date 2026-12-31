@@ -234,7 +234,8 @@
     "test:supabase-storage-files": "node test/supabase-storage-files-unit.js",
     "test:supabase-storage-attachments": "node test/supabase-storage-attachments-static.js",
     "test:supabase-storage-messaging": "node test/supabase-storage-messaging-static.js && node test/messaging-attachment-security-static.js && node test/b1-messaging-attachments-direct-static.js",
-    "test:supabase-storage-full-restore-integration": "node test/supabase-storage-full-restore-integration.js"
+    "test:supabase-storage-full-restore-integration": "node test/supabase-storage-full-restore-integration.js",
+    "test:messaging-system-conversation-reuse": "node test/messaging-system-conversation-reuse-static.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
