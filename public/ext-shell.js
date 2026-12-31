@@ -436,7 +436,22 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
       go('msg');
       window.setTimeout(() => { if (typeof window.openConv === 'function') window.openConv(Number(item.conversation_id)); }, 300);
     });
-    node.querySelector('.message-unread-toast-close').addEventListener('click', hideMessageToast);
+    node.querySelector('.message-unread-toast-close').addEventListener('click', async () => {
+      const id = Number(item.message_id);
+      // Fermer une alerte équivaut à la traiter comme lue pour cet utilisateur.
+      // Cela évite qu'elle revienne au prochain rafraîchissement ou après reconnexion.
+      messageToastSeen.add(id);
+      messageToastQueued.delete(id);
+      hideMessageToast();
+      try {
+        await Po('/messaging/messages/' + id + '/read');
+        if (typeof window.refreshBell === 'function') window.refreshBell();
+      } catch (e) {
+        messageToastSeen.delete(id);
+        // En cas d'échec serveur, le message reste non lu et sera reproposé.
+        refreshUnreadMessageToasts();
+      }
+    });
     document.body.appendChild(node);
     messageToastVisibleId = Number(item.message_id);
     messageToastLastShownAt = Date.now();
@@ -479,10 +494,14 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
   // Pop-up immédiat à l'arrivée d'un message en temps réel (sans attendre le prochain cycle ni l'intervalle de cinq minutes).
   window.showIncomingMessageToast = async function (messageId) {
     try {
+      const requestedId = Number(messageId);
+      if (!Number.isSafeInteger(requestedId) || requestedId <= 0) return;
+      if (messageToastSeen.has(requestedId) || messageToastVisibleId === requestedId) return;
       const rows = await G('/messaging/unread');
-      const item = (Array.isArray(rows) ? rows : []).find(x => Number(x.message_id) === Number(messageId));
+      const item = (Array.isArray(rows) ? rows : []).find(x => Number(x.message_id) === requestedId);
       if (!item) return;
       const id = Number(item.message_id);
+      if (messageToastSeen.has(id) || messageToastVisibleId === id) return;
       messageToastQueued.delete(id);
       messageToastSeen.add(id);
       const q = messageToastQueue.findIndex(x => Number(x.message_id) === id);
