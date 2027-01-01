@@ -98,3 +98,15 @@
 /* Accueil employé : la carte seule, une par ligne. */
 .qv.qv-mine{background:transparent;padding:0;border-radius:0}
 .qv-mine .qv-pumps{grid-template-columns:1fr;margin:0}
+
+/* Accueil administrateur */
+.adh>.dv2-card{margin:0 0 12px}
+.adh-h{font-size:16px;margin:4px 0 8px}
+.adh-list{list-style:none;margin:6px 0 0;padding:0}
+.adh-list li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(100,116,139,.18)}
+.adh-list span{color:var(--m);white-space:nowrap}
+.adh-list span.in{color:#14844a;font-weight:700}
+.adh-list span.off{color:#b45309;font-weight:700}
+.adh-warn{margin:10px 0 0;font-weight:700;color:#b45309}
+.adh-more{width:100%;margin:0 0 12px}
+@media (max-width:720px){.dv2.adh .dv2-kpis{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px}.dv2.adh .dv2-kpi{flex-direction:column;align-items:flex-start;gap:6px;padding:12px}}
