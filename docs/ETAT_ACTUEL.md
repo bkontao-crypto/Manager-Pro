@@ -3,6 +3,12 @@
 ## 2027-01-01 — nettoyage du code et trois réparations (`chore/nettoyage-reparations`)
 - Demandé et mise en ligne demandée par le propriétaire. Détail : `Dossier CHANGELOG/NETTOYAGE_REPARATIONS_2027-01-01.md`. Aucune migration.
 
+## 2027-01-01 — rappel de saisie des ventes (`feat/rappel-saisie-ventes`)
+- Détail : `Dossier CHANGELOG/RAPPEL_SAISIE_VENTES_2027-01-01.md`. Migration 149. **Reste** : créer la règle et essayer la réception sur téléphone.
+
+## 2027-01-01 — messages vocaux (`feat/messagerie-vocale`)
+- Détail : `Dossier CHANGELOG/MESSAGES_VOCAUX_2027-01-01.md`. Migration 148. Fusion dans `main` (déploiement Render). **Reste** : essai sur le site et sur téléphone ; APK 1.4.0 à publier.
+
 ## 2026-12-31 — notifications et discussions système centralisées
 
 Branche `fix/messaging-notification-deduplication`, basée sur `feat/supabase-storage-test`. Les notifications système réutilisent une discussion par client/type/cohorte exacte de destinataires ; verrou PostgreSQL transactionnel contre les créations concurrentes ; fermeture d'un toast de message = marquage lu via l'API ; anti-répétition temps réel renforcé. Pas de fusion des anciennes discussions, pas de migration SQL, pas de déploiement. Test statique ajouté mais non encore exécuté ; tests PostgreSQL jetables, navigateur et CI à valider avant fusion. Détail : `Dossier CHANGELOG/NOTIFICATIONS_MESSAGERIE_CENTRALISEE_2026-12-31.md`.

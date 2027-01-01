@@ -157,6 +157,8 @@ class MainActivity : AppCompatActivity() {
             override fun onPermissionRequest(req: PermissionRequest) {
                 if (req.origin.host == host && req.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
                     pendingPermissionRequest = req; cameraPermission.launch(Manifest.permission.CAMERA)
+                } else if (req.origin.host == host && req.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                    pendingPermissionRequest = req; cameraPermission.launch(Manifest.permission.RECORD_AUDIO)   // messages vocaux
                 } else req.deny()
             }
             // target="_blank" : l'adresse est envoyée à l'application externe (WhatsApp, e-mail…)

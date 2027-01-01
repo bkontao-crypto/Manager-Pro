@@ -16,6 +16,7 @@ app.use(helmet({ contentSecurityPolicy: { useDefaults: true, directives: {
   'style-src': ["'self'", 'https:', "'unsafe-inline'"],
   'connect-src': ["'self'", ...MAPBOX],
   'img-src': ["'self'", 'data:', 'blob:', ...MAPBOX],
+  'media-src': ["'self'", 'blob:'],
   'worker-src': ["'self'", 'blob:'],
   'child-src': ["'self'", 'blob:'],
   'manifest-src': ["'self'"],

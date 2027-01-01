@@ -666,6 +666,13 @@ r.post('/messaging/broadcast', body(z.object({
 /* Pièces jointes                                                             */
 /* -------------------------------------------------------------------------- */
 
+/** Vérifie la signature binaire : WebM (EBML), Ogg ou MP4 (ftyp). */
+function looksLikeAudio(b, mime) {
+  if (mime === 'audio/webm') return b.length > 4 && b.readUInt32BE(0) === 0x1a45dfa3;
+  if (mime === 'audio/ogg') return b.length > 4 && b.toString('latin1', 0, 4) === 'OggS';
+  return b.length > 12 && b.toString('latin1', 4, 8) === 'ftyp';
+}
+
 r.post('/messaging/conversations/:id/attachments', wrap(async (req, res) => {
   await requireAttachments(req);
   const convId = parseInt(req.params.id, 10);
@@ -675,7 +682,6 @@ r.post('/messaging/conversations/:id/attachments', wrap(async (req, res) => {
     throw new HttpError(400, 'Aucun fichier fourni.');
   }
 
-  const bodyText = (req.body?.message || req.body?.body || 'Pièce jointe').toString().slice(0, 10000);
   let fileMeta;
   let uploadBuffer;
   if (req.body?.data_url) {
@@ -710,9 +716,13 @@ r.post('/messaging/conversations/:id/attachments', wrap(async (req, res) => {
     'application/msword',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'audio/webm','audio/ogg','audio/mp4'
   ]);
-  if (!allowedMime.has(fileMeta.mimetype)) throw new HttpError(415, 'Type de fichier refusé. Utilisez PDF, image, texte, Word ou Excel.');
+  if (!allowedMime.has(fileMeta.mimetype)) throw new HttpError(415, 'Type de fichier refusé. Utilisez PDF, image, texte, Word, Excel ou un message vocal.');
+  const isVoice = fileMeta.mimetype.startsWith('audio/');
+  if (isVoice && !looksLikeAudio(uploadBuffer, fileMeta.mimetype)) throw new HttpError(415, 'Enregistrement vocal illisible.');
+  const bodyText = (req.body?.message || req.body?.body || (isVoice ? '🎤 Message vocal' : 'Pièce jointe')).toString().slice(0, 10000);
   fileMeta.size = uploadBuffer.length;
 
   const storageRef = await files.saveBuffer('messaging/' + clientId, uploadBuffer, fileMeta.mimetype);
