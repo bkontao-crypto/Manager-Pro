@@ -7,6 +7,7 @@ const files = require('./files');
 const { getSetting } = require('./admin');
 const docs = require('./docs');
 const { myEmployeeId } = require('./shift_own_scope');
+const { assertPeriodOpen } = require('./payroll_period');
 const r = express.Router();
 
 const D = c => `to_char(${c}, 'YYYY-MM-DD')`;
@@ -355,6 +356,7 @@ r.post('/hr/advances', need('hr.payroll'), body(z.object({ employee_id: z.number
   const out = await tx(async c => {
     const { rows: [e] } = await c.query('SELECT id, first_name, last_name, base_salary FROM employees WHERE id = $1 AND station_id = $2', [b.employee_id, req.sid]);
     if (!e) throw new HttpError(400, 'Employé inconnu');
+    await assertPeriodOpen(c, req.sid, monthStart(b.pay_month));
     const { rows: [a] } = await c.query('INSERT INTO salary_advances(station_id, employee_id, amount, advance_date, method, pay_month, reason, reference, created_by) VALUES ($1,$2,$3,COALESCE($4::date, CURRENT_DATE),$5,$6,$7,$8,$9) RETURNING id, amount',
       [req.sid, e.id, b.amount, b.advance_date || null, b.method, monthStart(b.pay_month), b.reason || null, b.reference || null, req.user.id]);
     await settle(c, { station: req.sid, method: b.method, amount: -b.amount, label: 'Avance sur salaire : ' + fullName(e), ref: ['salary_advances', a.id], by: req.user.id });
@@ -383,6 +385,7 @@ r.post('/hr/adjustments', need('hr.payroll'), body(z.object({ employee_id: z.num
   const b = req.body;
   const out = await tx(async c => {
     if (!(await c.query('SELECT 1 FROM employees WHERE id = $1 AND station_id = $2', [b.employee_id, req.sid])).rowCount) throw new HttpError(400, 'Employé inconnu');
+    await assertPeriodOpen(c, req.sid, monthStart(b.month));
     await monthLocked(c, req.sid, b.employee_id, monthStart(b.month));
     const { rows: [x] } = await c.query('INSERT INTO payroll_adjustments(station_id, employee_id, month, kind, label, amount, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', [req.sid, b.employee_id, monthStart(b.month), b.kind, b.label, b.amount, req.user.id]);
     await audit(c, req, 'paie', `${b.kind} « ${b.label} » : ${b.amount}`, 'payroll_adjustments', x.id, null, b);
@@ -394,6 +397,7 @@ r.delete('/hr/adjustments/:id', need('hr.payroll'), wrap(async (req, res) => {
   await tx(async c => {
     const { rows: [x] } = await c.query(`SELECT *, ${D('month')} AS m FROM payroll_adjustments WHERE id = $1 AND station_id = $2`, [req.params.id, req.sid]);
     if (!x) throw new HttpError(404, 'Introuvable');
+    await assertPeriodOpen(c, req.sid, x.m);
     await monthLocked(c, req.sid, x.employee_id, x.m);
     await c.query('DELETE FROM payroll_adjustments WHERE id = $1 AND station_id = $2', [x.id, req.sid]);
     await audit(c, req, 'paie', `Suppression de « ${x.label} »`, 'payroll_adjustments', x.id, { amount: x.amount }, null);
@@ -1527,12 +1531,7 @@ r.post('/hr/payroll/impact', need('hr.manage'), body(z.object({
 }));
 r.post('/hr/payroll', need('hr.payroll'), body(payrollBody), wrap(async (req, res) => {
   const b = req.body, month = monthStart(b.month);
-  // Clôture de période (RH V2)
-  {
-    const { rows: [per] } = await pool.query(
-      `SELECT status FROM payroll_periods WHERE station_id = $1 AND month = $2::date`, [req.sid, month]);
-    if (per && per.status === 'cloture') throw new HttpError(409, 'Période de paie clôturée pour ce mois.');
-  }
+  await assertPeriodOpen(pool, req.sid, month);
   const out = await tx(async c => {
     const e = await employeeFor(c, req, b.employee_id), p = await compute(c, req.sid, e, month, b.debt_mode, b.debt_amount, { calculation_mode: 'reel' });
     if (p.base_salary <= 0 && p.gross <= 0) throw new HttpError(409, "Aucun salaire de base configuré pour cet employé (fiche RH, réservée à l'administrateur)");
@@ -1660,6 +1659,7 @@ r.post('/hr/payroll/:id/rectify', need('hr.payroll'), body(z.object({ reason: z.
     const { rows: [o] } = await c.query('SELECT * FROM payslips WHERE id = $1 AND station_id = $2 AND rectifies_id IS NULL FOR UPDATE', [req.params.id, req.sid]);
     if (!o) throw new HttpError(404, 'Bulletin introuvable');
     if (o.status === 'brouillon') throw new HttpError(409, 'Un brouillon se modifie directement : supprimez-le et recalculez');
+    await assertPeriodOpen(c, req.sid, o.month);
     const gain = fl(req.body.lines.filter(l => l.amount > 0).reduce((a, l) => a + l.amount, 0)), ded = fl(req.body.lines.filter(l => l.amount < 0).reduce((a, l) => a - l.amount, 0));
     const { rows: [n] } = await c.query('SELECT COUNT(*)::int + 1 AS n FROM payslips WHERE rectifies_id = $1', [o.id]);
     const number = `${o.number}-R${n.n}`;
