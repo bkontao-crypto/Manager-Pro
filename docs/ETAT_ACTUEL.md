@@ -1,5 +1,8 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-01 — expéditeur des e-mails
+- `MAIL_FROM` corrigé sur Render (adresse fournie par le propriétaire ; il manquait l'adresse, envoi refusé). Redéploiement en ligne à 12:31. Aucun code modifié. **Reste** : vérifier la réception avec « Tester » sur une règle.
+
 ## 2027-01-01 — déclencheurs d’alertes
 - Détail : `Dossier CHANGELOG/DECLENCHEURS_ALERTES_2027-01-01.md`.
 
