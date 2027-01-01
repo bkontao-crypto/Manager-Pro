@@ -208,7 +208,7 @@
     var wrap = document.getElementById('nr_schedule_wrap');
     var reminder = t === 'sales_reminder';
     if (wrap) wrap.style.display = t === 'on_schedule' || reminder ? 'block' : 'none';
-    [['nr_reminder_wrap', reminder], ['nr_mode_row', !reminder], ['nr_attach_row', !reminder], ['nr_reports_row', !reminder], ['nr_freq_row', !reminder]].forEach(function (x) {
+    [['nr_reminder_wrap', reminder], ['nr_mode_row', !reminder], ['nr_attach_row', !reminder], ['nr_reports_row', t === 'on_schedule'], ['nr_freq_row', !reminder]].forEach(function (x) {
       var el = document.getElementById(x[0]); if (el) el.style.display = x[1] ? 'block' : 'none';
     });
     if (reminder) { var cw = document.getElementById('nr_custom_wrap'); if (cw) cw.style.display = 'none'; var dr = document.getElementById('nr_date_row'); if (dr) dr.style.display = 'none'; }
@@ -217,9 +217,7 @@
     if (hint) hint.textContent = ({
       sales_reminder: 'Envoyé à l’heure choisie, seulement si aucune vente n’est enregistrée ce jour-là dans la station. Chaque destinataire n’est averti que pour ses stations.',
       on_schedule: 'Envoi automatique à la périodicité et à l’heure choisies, avec une synthèse chiffrée du jour.',
-      on_report_create: 'Envoi dès qu’un des rapports choisis est créé (ex. clôture d’un quart pour « Quarts de service »).',
-      on_report_update: 'Envoi dès qu’un des rapports choisis est modifié.',
-      on_report_approve: 'Envoi dès qu’un des rapports choisis est approuvé.'
+      on_report_create: 'Envoi dès qu’un quart est clôturé, avec le rapport « Quarts de service ».'
     })[t] || '';
   };
   window.nrFreqHint = function () {
@@ -272,6 +270,7 @@
     var days = Array.prototype.slice.call(document.querySelectorAll('.nr-day:checked')).map(function (el) { return Number(el.value); });
     if (reminder && !days.length) { toast('Choisissez au moins un jour.', 'error'); return; }
     if (reminder) reports = ['sales'];
+    if ((document.getElementById('nr_trigger') || {}).value === 'on_report_create') reports = ['shifts'];
     if (reports.length < 1 || reports.length > 5) {
       toast('Sélectionnez entre 1 et 5 rapports.', 'error');
       return;

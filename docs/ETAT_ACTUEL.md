@@ -1,5 +1,8 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-01 — déclencheurs d’alertes
+- Détail : `Dossier CHANGELOG/DECLENCHEURS_ALERTES_2027-01-01.md`.
+
 ## 2027-01-01 — nettoyage du code et trois réparations (`chore/nettoyage-reparations`)
 - Demandé et mise en ligne demandée par le propriétaire. Détail : `Dossier CHANGELOG/NETTOYAGE_REPARATIONS_2027-01-01.md`. Aucune migration.
 
