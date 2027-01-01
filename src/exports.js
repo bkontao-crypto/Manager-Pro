@@ -28,9 +28,6 @@ const KINDS = {
   eod_lines: { label: 'Fin de journée (lignes)', perms: ['report.view', 'finance.view'] }
 };
 
-function needAny(perms) {
-  return need(...perms);
-}
 
 const allowed = (req, meta) => meta.perms.some(p => req.user.perms.has(p)) || req.user.is_global;
 // Liste des exports : uniquement ceux que l'utilisateur est autorisé à générer

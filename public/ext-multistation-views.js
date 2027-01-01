@@ -104,8 +104,6 @@
     : `<small class="${v >= 0 ? 'msv-up' : 'msv-down'}">${v >= 0 ? '+' : '−'}${nf(Math.abs(v), 2)} % par rapport à ${label}</small>`;
   const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const state = { date: null, month: null, from: null, to: null, data: null };
-  const dateBar = (view) => `<div class="msv-bar"><label style="margin:0">Date de référence <input type="date" value="${esc(state.date || today())}" max="${today()}" onchange="msvSetDate('${view}',this.value)"></label>
-    <button class="b2" onclick="go('${view}')">Actualiser</button></div>`;
   const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
   const fd = v => (isDay(v) ? new Date(v + 'T00:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—');
   const rangeBar = () => `<div class="msv-bar">

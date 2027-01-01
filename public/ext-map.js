@@ -232,15 +232,13 @@
   };
 
   // ---- Carte intégrée à « Mes stations » --------------------------------------------------
-  const prevStations = VM.stations;
-  if (typeof prevStations === 'function') {
-    VM.stations = async function () {
-      const html = await prevStations.apply(this, arguments);
-      const out = await G('/stations/map').catch(() => ({ stations: [] }));
-      setTimeout(() => initMap(out.stations || []), 0);
-      return html + '<h3 style="margin-top:18px">Localisation des stations</h3>' + mapBlock(380);
-    };
-  }
+  // Appelé par « Mes stations » (ext-magasins.js).
+  window.withStationsMap = async function (html) {
+    const out = await G('/stations/map').catch(() => null);
+    if (!out || !(out.stations || []).length) return html;
+    setTimeout(() => initMap(out.stations), 0);
+    return html + '<h3 style="margin-top:18px">Localisation des stations</h3>' + mapBlock(380);
+  };
 
   // Libère le contexte WebGL quand on quitte la page de la carte
   const prevGo = window.go;

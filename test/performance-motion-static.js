@@ -19,7 +19,7 @@ check('effets limités à transform et box-shadow', () => assert.match(css, /tra
 check('pas de compteur animé ni de boucle d’animation JavaScript', () => assert.doesNotMatch(css, /@keyframes\s+.*counter|animation-iteration-count\s*:\s*infinite/i));
 check('la préférence système réduit les mouvements', () => assert.match(css, /prefers-reduced-motion:\s*reduce/));
 check('réglage persistant par utilisateur via user_preferences', () => { assert.match(auth, /key='motion'/); assert.match(auth, /key,value,updated_at,updated_by/); });
-check('le profil Ma fiche propose les préférences visuelles', () => { assert.match(ux, /Animations et effets visuels/); assert.match(ux, /saveMotionPreference/); });
+check('le profil Ma fiche propose les préférences visuelles', () => { assert.match(fs.readFileSync('public/ext-my-profile.js', 'utf8'), /Animations et effets visuels/); assert.match(ux, /saveMotionPreference/); });
 check('le client charge et applique la préférence enregistrée', () => { assert.match(core, /loadPersonalMotion/); assert.match(core, /smp-motion-user-/); });
 check('l’accueil utilise le moteur partagé home-core', () => { assert.match(home, /HomeCore\.render/); });
 check('la feuille est chargée après le design principal', () => assert.ok(html.indexOf('design-v2.css') < html.indexOf('performance-motion.css')));

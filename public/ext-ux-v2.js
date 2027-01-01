@@ -233,38 +233,20 @@
   };
 
   /* ========== 6. Espace employé : mes alertes personnelles ========== */
-  var _vMoi = VM.moi;
-  VM.moi = async function () {
-    var base = '';
-    try { base = typeof _vMoi === 'function' ? await _vMoi() : ''; } catch (e) {}
-    var alertsHtml = '';
+  // Affiché par « Mon profil » (ext-my-profile.js). Rien si le compte n'a pas de fiche employé ou si un chiffre manque.
+  window.mesAlertesHtml = async function () {
     try {
-      var me = await G('/hr/me').catch(function () { return null; });
-      if (me && me.id) {
-        var gaps = await G('/hr/employees/' + me.id + '/gaps').catch(function () { return []; });
-        var debts = await G('/hr/employees/' + me.id + '/debts').catch(function () { return []; });
-        var advances = await G('/hr/employees/' + me.id + '/advances').catch(function () { return []; });
-        alertsHtml = '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Mes alertes personnelles</h3>' +
-          '<div class="cards">' +
-          '<div class="card"><small>Écarts en cours</small><b>' + (Array.isArray(gaps) ? gaps.filter(function (g) { return g.status !== 'cloture'; }).length : 0) + '</b></div>' +
-          '<div class="card"><small>Dettes solde</small><b>' + f((debts || []).reduce(function (s, d) { return s + Number(d.balance || 0); }, 0)) + '</b></div>' +
-          '<div class="card"><small>Avances</small><b>' + f((advances || []).reduce(function (s, a) { return s + Number(a.remaining || a.amount || 0); }, 0)) + '</b></div>' +
-          '</div></div>';
-      }
-    } catch (e) {}
-    var motionMode = 'subtle';
-    try { var motionPrefs = await G('/me/preferences/motion'); motionMode = ['off','subtle','full'].includes(motionPrefs.mode) ? motionPrefs.mode : 'subtle'; } catch (e) {}
-    var motionHtml = '<section class="card" style="margin-top:12px" aria-labelledby="motion-title">' +
-      '<h3 id="motion-title" style="margin-top:0">Animations et effets visuels</h3>' +
-      '<p class="detail-meta">Choisissez des effets légers pour les cartes et les boutons. Aucun compteur animé ni effet qui tourne en arrière-plan.</p>' +
-      '<label for="profile-motion-mode">Niveau des animations</label>' +
-      '<select id="profile-motion-mode" style="max-width:360px;width:100%;margin:8px 0 12px">' +
-      '<option value="off"' + (motionMode === 'off' ? ' selected' : '') + '>Désactivées — priorité à la rapidité</option>' +
-      '<option value="subtle"' + (motionMode === 'subtle' ? ' selected' : '') + '>Discrètes — transitions et léger soulèvement</option>' +
-      '<option value="full"' + (motionMode === 'full' ? ' selected' : '') + '>Renforcées — zoom léger et transitions plus visibles</option>' +
-      '</select> <button type="button" class="b1" onclick="saveMotionPreference()">Enregistrer</button>' +
-      '<small class="detail-meta" style="display:block;margin-top:8px">La préférence est enregistrée pour votre utilisateur. Si le système demande de réduire les animations, cette règle reste prioritaire.</small></section>';
-    return motionHtml + alertsHtml + (base || '');
+      var me = await G('/hr/me');
+      if (!me || !me.id) return '';
+      var base = '/hr/employees/' + me.id;
+      var r = await Promise.all([G(base + '/gaps'), G(base + '/debts'), G(base + '/advances')]);
+      var sum = function (l, k) { return l.reduce(function (s, x) { return s + Number(x[k] || 0); }, 0); };
+      return '<div class="card" style="margin:12px 0"><h3 style="margin-top:0">Mes alertes personnelles</h3><div class="cards">' +
+        '<div class="card"><small>Écarts en cours</small><b>' + r[0].filter(function (g) { return g.status !== 'cloture' && g.status !== 'regularise'; }).length + '</b></div>' +
+        '<div class="card"><small>Dettes solde</small><b>' + f(sum(r[1], 'balance')) + '</b></div>' +
+        '<div class="card"><small>Avances restantes</small><b>' + f(sum(r[2], 'remaining')) + '</b></div>' +
+        '</div></div>';
+    } catch (e) { return ''; }
   };
   window.saveMotionPreference = async function () {
     var select = document.getElementById('profile-motion-mode'); if (!select) return;

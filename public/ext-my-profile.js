@@ -278,8 +278,9 @@
     P = await G('/me/profile');
     FOCUS = P.focus || 'general'; SUM = null; PERMS = null; JMODS = null;
     if (TAB === 'pay' && !P.employee) TAB = 'over';
+    const alertes = window.mesAlertesHtml ? await window.mesAlertesHtml() : '';
     setTimeout(() => { render(); loadPhoto(); }, 0);
-    return `<h2 style="margin-top:0">Mon profil</h2>${identity()}<div id="mp-tabs">${tabsBar()}</div><div id="mp-pane"><p style="color:var(--m)">Chargement…</p></div>`;
+    return `<h2 style="margin-top:0">Mon profil</h2>${identity()}${alertes}<div id="mp-tabs">${tabsBar()}</div><div id="mp-pane"><p style="color:var(--m)">Chargement…</p></div>`;
   };
   if (typeof V !== 'undefined') Object.assign(V, { moi: ['Mon profil', '*'] });
   console.info('[SMP] Profil personnel chargé');
