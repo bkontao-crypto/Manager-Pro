@@ -57,6 +57,10 @@ const ok = (c, m, r) => { if (!c) throw new Error(m + (r ? ' → ' + r.s + ' ' +
   ok(await sent() === 2, 'station non affectée : pas de rappel');
   r = await call('POST', `/notification-rules/${id}/test`, {});
   ok(r.s === 200 && r.j.ok, 'bouton Tester', r);
+  // Seuls les déclencheurs réellement branchés sont acceptés
+  for (const t of ['on_report_update', 'on_report_approve']) ok((await call('POST', '/notification-rules', { ...base, trigger_event: t })).s === 400, t + ' refusé');
+  r = await call('POST', '/notification-rules', { ...base, name: 'Clôture', trigger_event: 'on_report_create', report_keys: ['stock'] });
+  ok(r.s === 201 && r.j.report_keys.join() === 'shifts', 'clôture de quart : rapport « Quarts de service » imposé', r);
   console.log('Rappel de saisie des ventes : tout est conforme.');
   await pool.end(); process.exit(0);
 })().catch(e => { console.error('✖ ' + e.message); process.exit(1); });

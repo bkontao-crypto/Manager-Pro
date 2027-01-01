@@ -38,9 +38,7 @@ function channelAvailability() {
 
 
 const TRIGGERS = [
-  { id: 'on_report_create', label: 'Sur création de rapport' },
-  { id: 'on_report_update', label: 'Sur modification de rapport' },
-  { id: 'on_report_approve', label: 'Sur approbation du rapport' },
+  { id: 'on_report_create', label: 'À la clôture d’un quart' }, // seul événement réellement déclenché (shifts.js)
   { id: 'on_schedule', label: 'Sur planification (envoi automatique)' },
   { id: 'sales_reminder', label: 'Rappel de saisie des ventes' }
 ];
@@ -141,7 +139,7 @@ r.get('/notification-rules', need('settings.edit', 'user.manage', 'report.view')
 
 const ruleBody = z.object({
   name: z.string().trim().min(2).max(120),
-  trigger_event: z.enum(['on_report_create', 'on_report_update', 'on_report_approve', 'on_schedule', 'sales_reminder']),
+  trigger_event: z.enum(['on_report_create', 'on_schedule', 'sales_reminder']),
   weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).default([1, 2, 3, 4, 5, 6, 7]),
   email_mode: z.enum(['system_default', 'custom']).default('system_default'),
   subject_default: z.string().max(200).nullable().optional(),
@@ -160,6 +158,7 @@ const ruleBody = z.object({
 });
 
 function validateRule(b) {
+  if (b.trigger_event === 'on_report_create') b.report_keys = ['shifts'];
   if (b.trigger_event === 'sales_reminder') {
     const message = String(b.body_default || '').trim();
     if (!message) throw new HttpError(400, 'Saisissez le message du rappel.');
