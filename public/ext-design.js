@@ -262,103 +262,7 @@
     el.innerHTML = `<b>${n.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</b> <small style="display:inline">· ${E(n.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</small>`;
   }
 
-  /* ---------- Accueil de l'administrateur : la journée d'abord, le détail à la demande ---------- */
-  let detailOuvert = false;
-  const accueilAdmin = () => !!(ME && ME.role === 'ADMIN' && !ME.is_global);
-  window.dashDetail = on => { detailOuvert = !!on; go('dash'); };
-
-  // Heure d'un pointage : « 07:30:00 » ou horodatage complet.
-  const heure = v => !v ? '—' : String(v).includes('T') ? new Date(v).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }) : String(v).slice(0, 5);
-
-  function presencesHtml(jour, passe) {
-    if (!jour) return '';   // module de pointage désactivé ou non autorisé
-    const rows = jour.rows || [];
-    const venus = rows.filter(r => r.time_in);
-    const partis = venus.filter(r => r.time_out), presents = venus.filter(r => !r.time_out);
-    const attendus = rows.filter(r => !r.time_in);
-    const oublis = ((passe && passe.rows) || []).filter(r => r.time_in && !r.time_out);
-    const li = (nom, info, cls) => `<li><b>${E(nom)}</b><span class="${cls || ''}">${E(info)}</span></li>`;
-    const liste = [
-      ...presents.map(r => li(r.employee, 'Arrivé à ' + heure(r.time_in), 'in')),
-      ...partis.map(r => li(r.employee, heure(r.time_in) + ' → ' + heure(r.time_out), '')),
-      ...attendus.map(r => li(r.employee, 'Pas pointé', 'off'))
-    ].join('');
-    const manquants = oublis.length ? `<p class="adh-warn">Départs non pointés (7 derniers jours) :</p><ul class="adh-list">${oublis.slice(0, 5).map(r => li(r.employee, r.work_date.slice(8, 10) + '-' + r.work_date.slice(5, 7) + ' · arrivé à ' + heure(r.time_in), 'off')).join('')}</ul>${oublis.length > 5 ? `<p class="dv2-note">et ${oublis.length - 5} autre(s)</p>` : ''}` : '';
-    const lien = keyFor(['pointage']);
-    return `<section class="dv2-card" aria-label="Présences"><div class="dv2-card-head"><h3>Présences</h3>${lien ? `<button type="button" class="dv2-link" onclick="go('${lien}')">Voir tout →</button>` : ''}</div>
-<p class="dv2-note">${presents.length} présent(s) · ${partis.length} parti(s) · ${attendus.length} pas pointé(s)</p>${liste ? `<ul class="adh-list">${liste}</ul>` : '<div class="dv2-empty">Aucun employé actif.</div>'}${manquants}</section>`;
-  }
-
-  function aTraiterHtml(d, ov) {
-    const items = [];
-    (d.watch || []).forEach(x => items.push([x.level === 'critical' ? 'critical' : 'warning', x.message, x.sub || '', keyFor(['quart'])]));
-    (ov.tanks || []).forEach(t => {
-      const q = N(t.quantity), cap = N(t.capacity), min = N(t.min_stock);
-      const pct = cap > 0 ? Math.round(q / cap * 100) : null;
-      if ((min > 0 && q <= min) || (pct != null && pct < 25)) items.push(['warning', 'Cuve basse — ' + t.name, liters(q) + (pct == null ? '' : ' · ' + pct + ' %'), keyFor(['prod'])]);
-    });
-    if (N(d.receivables) > 0) items.push(['info', 'Dettes des clients', money(d.receivables), keyFor(['cli'])]);
-    if (!items.length) return '';
-    return `<section class="dv2-card" aria-label="À traiter"><div class="dv2-card-head"><h3>À traiter</h3></div>${items.map(([lv, t, sub, k]) => `<div class="dv2-alert"${k ? ` role="button" tabindex="0" onclick="go('${k}')" style="cursor:pointer"` : ''}><div class="dv2-ai ${lv}" aria-hidden="true">${lv === 'critical' ? '⛔' : lv === 'warning' ? '⚠' : 'ℹ'}</div><div><b>${E(t)}</b>${sub ? `<span>${E(sub)}</span>` : ''}</div></div>`).join('')}</section>`;
-  }
-
-  function quartHtml(cu) {
-    const lien = keyFor(['quart']);
-    const tete = `<div class="dv2-card-head"><h3>Quart en cours${cu ? ' · N° ' + E(cu.number) : ''}</h3>${lien ? `<button type="button" class="dv2-link" onclick="go('${lien}')">Ouvrir →</button>` : ''}</div>`;
-    if (cu === false) return `<section class="dv2-card" aria-label="Quart en cours">${tete}<div class="dv2-empty">Quart indisponible pour le moment.</div></section>`;
-    const cartes = cu && window.quartPompesHtml ? window.quartPompesHtml(cu) : '';
-    return `<section class="dv2-card" aria-label="Quart en cours">${tete}${cartes || '<div class="dv2-empty">' + (cu ? 'Aucune pompe active sur ce quart.' : 'Aucun quart ouvert.') + '</div>'}</section>`;
-  }
-
-  async function adminHome() {
-    const auj = isoDay(new Date()), [pa, pb] = prevRange(auj, auj);
-    const ilYA = n => { const x = new Date(); x.setDate(x.getDate() - n); return isoDay(x); };
-    const [bs, cu, jour, passe] = await Promise.all([
-      G(`/dashboard/bootstrap?from=${auj}&to=${auj}&pfrom=${pa}&pto=${pb}&recent=all`),
-      G('/shifts/current').catch(() => false),
-      G('/hr/v2/pointage/day').catch(() => null),
-      G(`/hr/v2/pointage/list?from=${ilYA(7)}&to=${ilYA(1)}`).catch(() => null)
-    ]);
-    const d = bs.dashboard, dp = bs.previous, ov = bs.overview || { tanks: [] }, daily = Array.isArray(bs.daily) ? bs.daily : [];
-    const encaisse = x => (x && x.payments_by_method || []).filter(p => p.method !== 'credit').reduce((a, p) => a + N(p.amount), 0);
-    const credit = x => (x && x.payments_by_method || []).filter(p => p.method === 'credit').reduce((a, p) => a + N(p.amount), 0);
-    const kpi = (cls, ico, label, v, prev) => `<div class="dv2-kpi"><div class="dv2-ico ${cls}" aria-hidden="true">${kpiSvg(ico)}</div><div style="min-width:0"><small>${E(label)}</small><span class="val">${moneyHtml(v)}</span>${delta(N(v), prev == null ? null : N(prev), 'vs hier')}</div></div>`;
-    const first = String((ME && (ME.full_name || ME.login)) || '').trim().split(/\s+/)[0] || 'Admin';
-    const multi = ME.stations && ME.stations.length > 1;
-    const st = (ME.stations || []).find(s => String(s.id) === String(SID)) || (ME.stations || [])[0] || {};
-    const raccourcis = [
-      ['q1', '🛒', 'Nouvelle vente', keyFor(['ventes'])], ['q2', '📦', 'Gérer les stocks', keyFor(['prod'])], ['q3', '🧾', 'Clôture de caisse', keyFor(['quart', 'caisse'])],
-      ['q4', '📊', 'Rapports', keyFor(['rapports', 'rap', 'report'], /rapport/i)], ['q5', '🔧', 'Gestion des pompes', keyFor(['pompes'])], ['q6', '👤', 'Ajouter un utilisateur', keyFor(['param'])]
-    ].filter(t => t[3]).map(([c, ic, l, k]) => `<button type="button" class="${c}" onclick="go('${k}')"><span aria-hidden="true">${ic}</span>${E(l)}</button>`).join('');
-    const [adText = '', adImages = ''] = String(await clientAd() || '').split('<!--PUB_ZONE-->');
-    const globalAd = typeof adPanelHtml === 'function' ? adPanelHtml() : '';
-    setTimeout(() => renderChart(daily), 30);
-    return `<div class="dv2 adh">
-${adText}
-<div class="dv2-head">
-  <div class="dv2-hello"><h1>${E(tr('dash_greeting', 'Bonjour, {{name}} 👋', { name: first }))}</h1><p>${E(new Date().toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}${multi ? '' : ' · ' + E(st.name || 'Station')}</p></div>
-  ${multi ? `<div class="dv2-pills"><div class="dv2-pill"><span class="pi" aria-hidden="true">⛽</span><select aria-label="Station" onchange="chSt(this.value)">${ME.stations.map(s => `<option value="${s.id}" ${String(s.id) === String(SID) ? 'selected' : ''}>${E(s.name)}</option>`).join('')}</select></div></div>` : ''}
-</div>
-<h2 class="adh-h">Aujourd'hui</h2>
-<section class="dv2-kpis" aria-label="Aujourd'hui">${[
-  kpi('green', 'shopping-cart', 'Ventes', d.revenue, dp && dp.revenue),
-  kpi('blue', 'wallet', 'Encaissé', encaisse(d), dp ? encaisse(dp) : null),
-  kpi('purple', 'users', 'Crédit accordé', credit(d), dp ? credit(dp) : null),
-  kpi('amber', 'trending-up', 'Dépenses', d.expenses, dp && dp.expenses)
-].join('')}</section>
-${quartHtml(cu)}
-${presencesHtml(jour, passe)}
-${aTraiterHtml(d, ov)}
-<section class="dv2-card" aria-label="Évolution des ventes"><div class="dv2-card-head"><h3>Ventes des 7 derniers jours</h3></div><div class="dv2-chart"><canvas id="dv2-chart" role="img" aria-label="Ventes et volume sur 7 jours"></canvas></div></section>
-<section class="dv2-card" aria-label="Raccourcis rapides"><div class="dv2-card-head"><h3>Raccourcis rapides</h3></div><div class="dv2-quick">${raccourcis}</div></section>
-<button type="button" class="adh-more" onclick="dashDetail(true)">Voir le détail</button>
-${globalAd}
-${adImages}
-</div>`;
-  }
-
   async function dash() {
-    if (accueilAdmin() && !detailOuvert) return adminHome();
     const [a, b] = range(P), [pa, pb] = prevRange(a, b);
     // Audit performance (phase 3) : un seul appel consolidé (cache 20 s côté serveur),
     // avec repli sur les 5 appels d'origine si l'endpoint n'est pas disponible.
@@ -384,7 +288,7 @@ ${adImages}
     const frD = s => String(s).slice(8, 10) + '-' + String(s).slice(5, 7) + '-' + String(s).slice(0, 4);
     const chartTitle = (daily.length === 7 && dLast === isoDay(new Date())) ? 'Évolution des ventes (7 derniers jours)' : 'Évolution des ventes (' + frD(dFirst) + ' → ' + frD(dLast) + ')';
     const sumL = x => (x && x.fuel_by_product || []).reduce((s, r) => s + N(r.liters), 0);
-    const sumP = x => (x && x.payments_by_method || []).filter(r => !accueilAdmin() || r.method !== 'credit').reduce((s, r) => s + N(r.amount), 0);
+    const sumP = x => (x && x.payments_by_method || []).reduce((s, r) => s + N(r.amount), 0);
     const todayIso0 = isoDay(new Date()), oneDay = a === b, today = oneDay && a === todayIso0;
     const cmp = today ? 'vs hier' : (oneDay ? 'vs la veille' : 'vs période préc.');
     const fr = s => s.slice(8, 10) + '-' + s.slice(5, 7) + '-' + s.slice(0, 4);
@@ -399,7 +303,7 @@ ${adImages}
       kpi('green', '🛒', today ? 'Ventes du jour' : 'Ventes de la période', moneyHtml(d.revenue), delta(N(d.revenue), dp ? N(dp.revenue) : null, cmp)),
       kpi('blue', '⛽', 'Volume vendu', E(liters(sumL(d))), delta(sumL(d), dp ? sumL(dp) : null, cmp)),
       kpi('purple', '👥', 'Nombre de transactions', new Intl.NumberFormat(LOC()).format(N(ov.tx_count)), delta(N(ov.tx_count), ov.prev_tx_count == null ? null : N(ov.prev_tx_count), cmp)),
-      kpi('amber', '💰', accueilAdmin() ? 'Encaissements' : today ? "Recettes totales (aujourd'hui)" : 'Recettes totales', moneyHtml(sumP(d)), delta(sumP(d), dp ? sumP(dp) : null, cmp))
+      kpi('amber', '💰', today ? "Recettes totales (aujourd'hui)" : 'Recettes totales', moneyHtml(sumP(d)), delta(sumP(d), dp ? sumP(dp) : null, cmp))
     ].join('');
 
     const mini = [
@@ -461,7 +365,6 @@ ${adImages}
 
     return `<div class="dv2">
 ${adText}
-${accueilAdmin() ? '<button type="button" class="dv2-link" onclick="dashDetail(false)">← Retour à l’accueil</button>' : ''}
 <div class="dv2-head">
   <div class="dv2-hello"><h1>${E(tr('dash_greeting', 'Bonjour, {{name}} 👋', { name: first }))}</h1><p>${E(today ? tr('dash_intro_today', "Voici un aperçu de l'activité de votre station aujourd'hui.") : tr('dash_intro_period', "Voici un aperçu de l'activité de votre station {{period}}.", { period: periodTxt }))}</p></div>
   <div class="dv2-pills">
@@ -483,7 +386,7 @@ ${accueilAdmin() ? '<button type="button" class="dv2-link" onclick="dashDetail(f
 <div class="dv2-grid3">
   <section class="dv2-card" aria-label="Dernières ventes"><div class="dv2-card-head"><h3>Dernières ventes</h3>${keyFor(['ventes']) ? `<button type="button" class="dv2-link" onclick="go('ventes')">Voir tout →</button>` : ''}</div>${sales}</section>
   <section class="dv2-card" aria-label="Alertes et notifications"><div class="dv2-card-head"><h3>Alertes &amp; Notifications</h3>${keyFor(['alert']) ? `<button type="button" class="dv2-link" onclick="go('alert')">Voir tout →</button>` : ''}</div>${alerts}</section>
-  <section class="dv2-card" aria-label="Raccourcis rapides"><div class="dv2-card-head"><h3>Raccourcis rapides</h3></div><div class="dv2-quick">${tiles}</div>${avKey && !accueilAdmin() ? `<div class="dv2-adv"><b>Fonctionnalités avancées <span class="soon">À venir</span></b><p>Paiements mobiles, cartes carburant, intégrations fiscales et plus encore…</p><button type="button" onclick="go('${avKey}')">Découvrir les options</button></div>` : ''}</section>
+  <section class="dv2-card" aria-label="Raccourcis rapides"><div class="dv2-card-head"><h3>Raccourcis rapides</h3></div><div class="dv2-quick">${tiles}</div>${avKey ? `<div class="dv2-adv"><b>Fonctionnalités avancées <span class="soon">À venir</span></b><p>Paiements mobiles, cartes carburant, intégrations fiscales et plus encore…</p><button type="button" onclick="go('${avKey}')">Découvrir les options</button></div>` : ''}</section>
 </div>
 <div class="dv2-tip" role="note"><span class="ic" aria-hidden="true">💡</span><div><b>Conseil du jour :</b> ${E(tip)}</div>${stockKey ? `<button type="button" onclick="go('${stockKey}')">Voir les stocks</button>` : ''}</div>
 ${globalAd}
@@ -494,7 +397,7 @@ ${adImages}
   function wrapGo() {
     if (typeof window.go !== 'function' || window.go.__dv2) return;
     const orig = window.go;
-    const wrapped = function (k) { if (k !== 'dash') detailOuvert = false; document.body.classList.toggle('dv2-home', k === 'dash'); return orig.apply(this, arguments); };
+    const wrapped = function (k) { document.body.classList.toggle('dv2-home', k === 'dash'); return orig.apply(this, arguments); };
     wrapped.__dv2 = true; window.go = wrapped;
   }
 

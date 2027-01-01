@@ -1,7 +1,7 @@
 # État actuel et suivi — Station Manager Pro
 
-## 2027-01-01 — accueil administrateur (`feat/tableau-bord-admin`)
-- Nouveau tableau de bord du compte ADMIN client, capture validée par le propriétaire, fusion et mise en ligne demandées le 2027-01-01. Aucune migration, aucune route nouvelle. Détail : `Dossier CHANGELOG/TABLEAU_BORD_ADMIN_2027-01-01.md`.
+## 2027-01-01 — accueil administrateur annulé (`revert/tableau-bord-admin`)
+- La fusion de la PR #135 est annulée à la demande du propriétaire : retour à l'ancien tableau de bord. Le travail reste sur la branche `feat/tableau-bord-admin` (pour le remettre : annuler ce commit d'annulation, pas refusionner la branche).
 
 ## 2026-12-31 — notifications et discussions système centralisées
 
@@ -10,7 +10,7 @@ Branche `fix/messaging-notification-deduplication`, basée sur `feat/supabase-st
 
 feat/supabase-storage-test
 ## 2026-12-31 — « Mon pointage » masqué pour l'administrateur et le gérant (`fix/mon-pointage-masque-gerant`)
-- Ils ne pointent pas (demande du propriétaire). Aucune migration. Fusionné (PR #131) et en ligne.
+- Ils ne pointent pas (demande du propriétaire). Aucune migration. **Non fusionné, non déployé**.
 
 ## 2026-12-31 — pointage de sortie et accueil employé (`feat/pointage-sortie-accueil-employe`)
 - Détail : `Dossier CHANGELOG/POINTAGE_SORTIE_ACCUEIL_EMPLOYE_2026-12-31.md`. Migration 147. Départ aussi noté à la clôture du quart. Fusion et déploiement demandés par le propriétaire le 2026-12-31.
