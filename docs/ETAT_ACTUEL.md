@@ -1,8 +1,5 @@
 # État actuel et suivi — Station Manager Pro
 
-## 2027-01-01 — accueil administrateur annulé (`revert/tableau-bord-admin`)
-- La fusion de la PR #135 est annulée à la demande du propriétaire : retour à l'ancien tableau de bord. Le travail reste sur la branche `feat/tableau-bord-admin` (pour le remettre : annuler ce commit d'annulation, pas refusionner la branche).
-
 ## 2026-12-31 — notifications et discussions système centralisées
 
 Branche `fix/messaging-notification-deduplication`, basée sur `feat/supabase-storage-test`. Les notifications système réutilisent une discussion par client/type/cohorte exacte de destinataires ; verrou PostgreSQL transactionnel contre les créations concurrentes ; fermeture d'un toast de message = marquage lu via l'API ; anti-répétition temps réel renforcé. Pas de fusion des anciennes discussions, pas de migration SQL, pas de déploiement. Test statique ajouté mais non encore exécuté ; tests PostgreSQL jetables, navigateur et CI à valider avant fusion. Détail : `Dossier CHANGELOG/NOTIFICATIONS_MESSAGERIE_CENTRALISEE_2026-12-31.md`.
