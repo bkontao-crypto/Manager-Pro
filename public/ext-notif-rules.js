@@ -49,7 +49,7 @@
         return f ? f.label : k;
       }).join(', ');
       var trig = (meta.triggers || []).find(function (t) { return t.id === r.trigger_event; });
-      var sched = r.trigger_event === 'on_schedule';
+      var sched = r.trigger_event === 'on_schedule' || r.trigger_event === 'sales_reminder';
       var status = !r.active ? '<span class="tag">Inactive</span>'
         : r.last_error ? '<span class="tag r" title="' + esc(r.last_error) + '">⚠ Erreur</span>'
         : '<span class="tag g">Active</span>';
@@ -150,21 +150,31 @@
       '<label class="nr-row"><span>Nom de la règle</span><input id="nr_name" type="text" placeholder="Ex: notification d’incident grave" value="' + esc(rule.name || '') + '"></label>' +
       '<label class="nr-row"><span>Déclencheur de notification</span><select id="nr_trigger" onchange="nrTriggerChange()">' + triggers + '</select></label>' +
       '<p class="muted" id="nr_trigger_hint" style="font-size:12px;margin:-4px 0 8px"></p>' +
-      '<label class="nr-row"><span>Modèle de courriel</span><select id="nr_email_mode" onchange="nrEmailModeChange()">' + modes + '</select></label>' +
+      '<div id="nr_mode_row"><label class="nr-row"><span>Modèle de courriel</span><select id="nr_email_mode" onchange="nrEmailModeChange()">' + modes + '</select></label></div>' +
+      '<div id="nr_reminder_wrap" style="display:none">' +
+      '<label class="nr-row"><span>Message du rappel</span><textarea id="nr_message" rows="3" maxlength="500">' + esc(rule.body_default || 'Pensez à enregistrer les ventes du jour.') + '</textarea></label>' +
+      '<div class="nr-row nr-stack"><span>Jours</span><div class="nr-report-grid">' + ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map(function (d, i) {
+        return '<label class="nr-report-item"><input type="checkbox" class="nr-day" value="' + (i + 1) + '"' + ((rule.weekdays || [1, 2, 3, 4, 5, 6, 7]).map(Number).indexOf(i + 1) >= 0 ? ' checked' : '') + '> ' + d + '</label>';
+      }).join('') + '</div></div>' +
+      '<label class="nr-row"><span>Station</span><select id="nr_station"><option value="">Toutes les stations</option>' + ((typeof ME !== 'undefined' && ME && ME.stations) || []).map(function (s) {
+        return '<option value="' + Number(s.id) + '"' + (Number(rule.station_id) === Number(s.id) ? ' selected' : '') + ' data-no-tr>' + esc(s.name) + '</option>';
+      }).join('') + '</select></label>' +
+      '</div>' +
       '<div id="nr_custom_wrap" style="display:none">' +
       '<label class="nr-row"><span>Sujet par défaut</span><input id="nr_subject" type="text" placeholder="Entrer l’objet par défaut" value="' + esc(rule.subject_default || '') + '"></label>' +
       '<label class="nr-row"><span>Corps par défaut</span><textarea id="nr_body" rows="5" placeholder="Entrer le corps par défaut">' + esc(rule.body_default || '') + '</textarea></label>' +
       '</div>' +
-      '<label class="nr-row"><span>Inclure les pièces jointes</span><select id="nr_attach"><option value="0">Non</option><option value="1"' + (rule.include_attachments ? ' selected' : '') + '>Oui</option></select></label>' +
+      '<div id="nr_attach_row"><label class="nr-row"><span>Inclure les pièces jointes</span><select id="nr_attach"><option value="0">Non</option><option value="1"' + (rule.include_attachments ? ' selected' : '') + '>Oui</option></select></label></div>' +
       '<div class="nr-row nr-stack"><span>Canaux d’envoi</span><div class="nr-report-grid" id="nr_channels">' + channelOptions(rule.delivery_channels || ['app']) + '</div></div>' +
       '<p class="muted" style="font-size:12px;margin:-4px 0 8px">« Application » arrive dans la messagerie et la cloche des destinataires. « E-mail » exige un serveur SMTP configuré.</p>' +
       '<label class="nr-row"><span>Priorité / degré</span><select id="nr_priority">' + priorities + '</select></label>' +
-      '<div class="nr-row nr-stack"><span>Rapports concernés <small class="muted">(min. 1 — max. 5)</small></span>' +
-      '<div class="nr-report-grid" id="nr_reports">' + reportCheckboxes(rule.report_keys || []) + '</div></div>' +
+      '<div id="nr_reports_row"><div class="nr-row nr-stack"><span>Rapports concernés <small class="muted">(min. 1 — max. 5)</small></span>' +
+      '<div class="nr-report-grid" id="nr_reports">' + reportCheckboxes(rule.report_keys || []) + '</div></div></div>' +
       '<div id="nr_schedule_wrap">' +
-      '<label class="nr-row"><span>Périodicité d’envoi</span><select id="nr_frequency" onchange="nrFreqChange()"><option value="">—</option>' + freqs + '</select></label>' +
+      '<div id="nr_freq_row"><label class="nr-row"><span>Périodicité d’envoi</span><select id="nr_frequency" onchange="nrFreqChange()"><option value="">—</option>' + freqs + '</select></label>' +
       '<p class="muted" id="nr_freq_hint" style="font-size:12px;margin:-4px 0 8px"></p>' +
       '<label class="nr-row" id="nr_date_row" style="display:none"><span>Date précise</span><input id="nr_date" type="date" value="' + esc(rule.scheduled_date || '') + '"></label>' +
+      '</div>' +
       '<label class="nr-row"><span>Heure d’envoi</span><input id="nr_time" type="time" value="' + esc((rule.send_time || '08:00').slice(0, 5)) + '"></label>' +
       '</div>' +
       '<div class="nr-row nr-stack"><span>Destinataires (utilisateurs) <small class="muted">— si aucun n’est choisi : les administrateurs du compte</small></span><div class="nr-report-grid">' + userCheckboxes(rule.recipient_user_ids || []) + '</div></div>' +
@@ -196,9 +206,16 @@
   window.nrTriggerChange = function () {
     var t = (document.getElementById('nr_trigger') || {}).value;
     var wrap = document.getElementById('nr_schedule_wrap');
-    if (wrap) wrap.style.display = t === 'on_schedule' ? 'block' : 'none';
+    var reminder = t === 'sales_reminder';
+    if (wrap) wrap.style.display = t === 'on_schedule' || reminder ? 'block' : 'none';
+    [['nr_reminder_wrap', reminder], ['nr_mode_row', !reminder], ['nr_attach_row', !reminder], ['nr_reports_row', !reminder], ['nr_freq_row', !reminder]].forEach(function (x) {
+      var el = document.getElementById(x[0]); if (el) el.style.display = x[1] ? 'block' : 'none';
+    });
+    if (reminder) { var cw = document.getElementById('nr_custom_wrap'); if (cw) cw.style.display = 'none'; var dr = document.getElementById('nr_date_row'); if (dr) dr.style.display = 'none'; }
+    else if (typeof nrEmailModeChange === 'function') nrEmailModeChange();
     var hint = document.getElementById('nr_trigger_hint');
     if (hint) hint.textContent = ({
+      sales_reminder: 'Envoyé à l’heure choisie, seulement si aucune vente n’est enregistrée ce jour-là dans la station. Chaque destinataire n’est averti que pour ses stations.',
       on_schedule: 'Envoi automatique à la périodicité et à l’heure choisies, avec une synthèse chiffrée du jour.',
       on_report_create: 'Envoi dès qu’un des rapports choisis est créé (ex. clôture d’un quart pour « Quarts de service »).',
       on_report_update: 'Envoi dès qu’un des rapports choisis est modifié.',
@@ -251,6 +268,10 @@
 
   window.nrSave = async function (id) {
     var reports = Array.prototype.slice.call(document.querySelectorAll('.nr-report:checked')).map(function (el) { return el.value; });
+    var reminder = (document.getElementById('nr_trigger') || {}).value === 'sales_reminder';
+    var days = Array.prototype.slice.call(document.querySelectorAll('.nr-day:checked')).map(function (el) { return Number(el.value); });
+    if (reminder && !days.length) { toast('Choisissez au moins un jour.', 'error'); return; }
+    if (reminder) reports = ['sales'];
     if (reports.length < 1 || reports.length > 5) {
       toast('Sélectionnez entre 1 et 5 rapports.', 'error');
       return;
@@ -280,6 +301,16 @@
       email_recipients: emails,
       active: (document.getElementById('nr_active') || {}).value !== '0'
     };
+    if (reminder) {
+      body.body_default = (document.getElementById('nr_message') || {}).value || null;
+      body.weekdays = days;
+      body.station_id = Number((document.getElementById('nr_station') || {}).value) || null;
+      body.frequency = 'daily';
+    } else {
+      // Les autres règles gardent leur station et leurs jours actuels.
+      var old = state.rules.find(function (x) { return Number(x.id) === Number(id); });
+      if (old) { body.station_id = old.station_id ? Number(old.station_id) : null; }
+    }
     if (body.trigger_event !== 'on_schedule') {
       // frequency optional for event triggers
     } else if (!body.frequency) {

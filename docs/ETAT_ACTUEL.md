@@ -1,5 +1,8 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-01 — rappel de saisie des ventes (`feat/rappel-saisie-ventes`)
+- Détail : `Dossier CHANGELOG/RAPPEL_SAISIE_VENTES_2027-01-01.md`. Migration 149. **Reste** : créer la règle et essayer la réception sur téléphone.
+
 ## 2027-01-01 — messages vocaux (`feat/messagerie-vocale`)
 - Détail : `Dossier CHANGELOG/MESSAGES_VOCAUX_2027-01-01.md`. Migration 148. Fusion dans `main` (déploiement Render). **Reste** : essai sur le site et sur téléphone ; APK 1.4.0 à publier.
 
