@@ -17,3 +17,6 @@ Demande du propriétaire : rappel quotidien programmable, reçu même applicatio
 
 ## Retour arrière
 Désactiver les règles, puis annuler la fusion (la colonne et la contrainte peuvent rester ; supprimer les règles `sales_reminder` n'est pas nécessaire : l'ancien code les ignore).
+
+## Mise en ligne
+PR #139 fusionnée (`307eab4`), Render `live` le 2027-01-01 à 03:49 UTC, migration 149 appliquée (vérifiée dans Supabase).
