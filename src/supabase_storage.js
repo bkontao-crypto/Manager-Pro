@@ -2,10 +2,10 @@
 // Client REST minimal du bucket Supabase privé. Appelé uniquement côté serveur.
 const crypto = require('crypto');
 
-function config() {
+function config(bucketName) {
   const rawUrl = String(process.env.SUPABASE_URL || '').trim();
   const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  const bucket = String(process.env.SUPABASE_STORAGE_BUCKET || '').trim();
+  const bucket = String(bucketName || process.env.SUPABASE_STORAGE_BUCKET || '').trim();
   if (!rawUrl || !serviceKey || !bucket) throw new Error('Configuration Supabase Storage incomplète (URL, clé serveur et bucket requis).');
   let base;
   try { base = new URL(rawUrl); } catch (_) { throw new Error('SUPABASE_URL invalide.'); }
@@ -61,8 +61,8 @@ function endpoint(cfg, mode, objectPath) {
   return cfg.base + '/storage/v1/object/' + prefix + bucket + '/' + encoded;
 }
 
-async function upload(objectPath, bytes, contentType) {
-  const cfg = config();
+async function upload(objectPath, bytes, contentType, { bucket, timeoutMs = 15000 } = {}) {
+  const cfg = config(bucket);
   const body = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes || []);
   if (!body.length) throw new Error('Impossible de téléverser un fichier vide.');
   await assertPrivateBucket(cfg);
@@ -70,7 +70,7 @@ async function upload(objectPath, bytes, contentType) {
     method: 'POST',
     headers: { ...headers(cfg, contentType || 'application/octet-stream'), 'x-upsert': 'false' },
     body,
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(timeoutMs)
   });
   await checked(response, 'upload');
   return { path: objectPath, size: body.length, sha256: crypto.createHash('sha256').update(body).digest('hex') };
@@ -85,8 +85,8 @@ async function download(objectPath) {
   return Buffer.from(await response.arrayBuffer());
 }
 
-async function listObjects(prefix = '', { limit = 1000, maxObjects = 100000 } = {}) {
-  const cfg = config();
+async function listObjects(prefix = '', { limit = 1000, maxObjects = 100000, bucket } = {}) {
+  const cfg = config(bucket);
   const cleanPrefix = prefix ? String(prefix) : '';
   if (cleanPrefix.startsWith('/') || cleanPrefix.endsWith('/') || cleanPrefix.includes('//')) {
     throw new Error('Préfixe Storage invalide.');
@@ -146,8 +146,8 @@ async function listObjects(prefix = '', { limit = 1000, maxObjects = 100000 } = 
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-async function remove(objectPath) {
-  const cfg = config();
+async function remove(objectPath, { bucket } = {}) {
+  const cfg = config(bucket);
   await assertPrivateBucket(cfg);
   const response = await fetch(cfg.base + '/storage/v1/object/' + encodeURIComponent(cfg.bucket), {
     method: 'DELETE',

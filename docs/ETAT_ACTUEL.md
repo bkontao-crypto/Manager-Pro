@@ -1,5 +1,10 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-01 — Corrections urgentes (`fix/urgent-sauvegardes-paie`)
+- Page régénérée, copie durable des sauvegardes, mois de paie clôturé verrouillé. Détail : `Dossier CHANGELOG/URGENT_SAUVEGARDES_PAIE_2027-01-01.md`. **Non fusionné** : en attente de l'accord du propriétaire.
+- Les mentions « non fusionné » des entrées plus anciennes sont périmées : toutes les branches distantes étaient fusionnées dans `main` au 2027-01-01.
+- Prochaine tâche : écrans affichés sans droit (caissier, pompiste, superviseur), puis le reste de la liste d'anomalies.
+
 ## 2027-01-01 — expéditeur des e-mails
 - `MAIL_FROM` corrigé sur Render (adresse fournie par le propriétaire ; il manquait l'adresse, envoi refusé). Redéploiement en ligne à 12:31. Aucun code modifié. **Reste** : vérifier la réception avec « Tester » sur une règle.
 

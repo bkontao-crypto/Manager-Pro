@@ -170,6 +170,39 @@ function verifyDump(file) {
   });
 }
 
+/**
+ * Copie durable : le disque de l'hébergeur est effacé à chaque redéploiement. La copie va dans un bucket privé
+ * distinct de celui des fichiers (SUPABASE_BACKUP_BUCKET), chiffrée si BACKUP_ENCRYPTION_KEY est définie.
+ * Un échec de copie est signalé mais ne détruit pas la sauvegarde locale.
+ */
+async function copyOffsite(name, file) {
+  const storage = require('./supabase_storage');
+  const bucket = String(process.env.SUPABASE_BACKUP_BUCKET || '').trim();
+  if (!bucket) return { copied: false, reason: 'SUPABASE_BACKUP_BUCKET non défini' };
+  try {
+    if (bucket === String(process.env.SUPABASE_STORAGE_BUCKET || '').trim()) {
+      throw new Error('SUPABASE_BACKUP_BUCKET doit être différent du bucket des fichiers');
+    }
+    const crypt = require('./backup_crypto');
+    const raw = fs.readFileSync(file);
+    const key = crypt.isConfigured() ? name + '.enc' : name;
+    await storage.upload(key, crypt.isConfigured() ? crypt.encryptBuffer(raw) : raw, 'application/octet-stream', { bucket, timeoutMs: 120000 });
+    console.log('[backup] copie durable enregistrée : ' + key);
+    // Rotation : un échec de nettoyage ne remet pas en cause la copie qui vient d'être faite.
+    try {
+      const limit = Date.now() - (+process.env.BACKUP_KEEP_DAYS || 14) * 864e5;
+      for (const o of await storage.listObjects('', { bucket })) {
+        const m = o.name.match(/^smp-(\d{4}-\d{2}-\d{2})T[\w-]+\.sql\.gz(\.enc)?$/);
+        if (m && Date.parse(m[1]) < limit) await storage.remove(o.name, { bucket });
+      }
+    } catch (e) { console.warn('[backup] rotation de la copie durable impossible :', e.message); }
+    return { copied: true, key };
+  } catch (e) {
+    console.error('[backup] COPIE DURABLE ÉCHOUÉE :', e.message);
+    return { copied: false, reason: e.message };
+  }
+}
+
 function dump() {
   return new Promise(async (resolve, reject) => {
     try {
@@ -188,7 +221,8 @@ function dump() {
           try {
             const verified = await verifyDump(file);
             prune();
-            return resolve({ name, size: verified.compressedSize, uncompressed_size: verified.uncompressedSize, pg_dump: bin });
+            const remote = await copyOffsite(name, file);
+            return resolve({ name, size: verified.compressedSize, uncompressed_size: verified.uncompressedSize, pg_dump: bin, remote });
           } catch (e) {
             fs.rmSync(file, { force: true });
             lastErr = e;
@@ -420,7 +454,7 @@ function startScheduler() {
   return setInterval(tick, 30 * 60 * 1000);
 }
 
-module.exports = { dump, list, dir, NAME, startScheduler, runBackup, listLogs, logResult, diagnose, pgDumpCandidates, pgDumpConnectionOptions, psqlConnectionOptions, verifyDump };
+module.exports = { dump, list, dir, NAME, startScheduler, runBackup, listLogs, logResult, diagnose, pgDumpCandidates, pgDumpConnectionOptions, psqlConnectionOptions, verifyDump, copyOffsite };
 
 if (require.main === module) {
   require('dotenv').config();

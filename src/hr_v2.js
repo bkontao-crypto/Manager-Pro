@@ -880,6 +880,8 @@ r.post('/hr/v2/periods/close', any('hr.payroll.close', 'hr.manage'), body(z.obje
   notes: z.string().optional().nullable()
 })), wrap(async (req, res) => {
   const month = req.body.month + '-01';
+  const { rows: [t] } = await pool.query("SELECT $1::date > date_trunc('month', CURRENT_DATE)::date AS futur", [month]);
+  if (t.futur) throw new HttpError(409, 'Impossible de clôturer un mois à venir.');
   const out = await tx(async c => {
     const { rows: slips } = await c.query(
       `SELECT COUNT(*)::int AS n,
@@ -920,14 +922,6 @@ r.post('/hr/v2/periods/reopen', any('hr.payroll.reopen', 'hr.manage'), body(z.ob
   res.json({ id: p.id, status: 'ouvert', warning: 'Réouverture exceptionnelle — audité.' });
 }));
 
-async function assertPeriodOpen(sid, monthDate) {
-  const { rows: [p] } = await pool.query(
-    `SELECT status FROM payroll_periods WHERE station_id=$1 AND month=$2::date`, [sid, monthDate]
-  );
-  if (p && p.status === 'cloture') throw new HttpError(409, 'Période de paie clôturée : impossible de créer ou modifier un bulletin pour ce mois.');
-}
-
-// Exposé pour hr.js via require si besoin — aussi hook local
 r.get('/hr/v2/periods/check', any('hr.payroll', 'hr.manage'), wrap(async (req, res) => {
   const month = (req.query.month || today().slice(0, 7)) + '-01';
   const { rows: [p] } = await pool.query(
