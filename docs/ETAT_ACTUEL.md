@@ -1,5 +1,8 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-01 — nettoyage du code et trois réparations (`chore/nettoyage-reparations`)
+- Demandé et mise en ligne demandée par le propriétaire. Détail : `Dossier CHANGELOG/NETTOYAGE_REPARATIONS_2027-01-01.md`. Aucune migration.
+
 ## 2027-01-01 — rappel de saisie des ventes (`feat/rappel-saisie-ventes`)
 - Détail : `Dossier CHANGELOG/RAPPEL_SAISIE_VENTES_2027-01-01.md`. Migration 149. **Reste** : créer la règle et essayer la réception sur téléphone.
 

@@ -115,9 +115,9 @@ const open = async key => { clickHandler({ target: { closest: () => ({ dataset: 
     await ctx.ppPeriod('12m'); fetched.length = 0; await ctx.VM.prodf();
     assert.ok(fetched.includes('/products/12/profile?period=12m'), fetched.join());
   });
-  await check('liste des produits : chaque ligne ouvre la fiche (même sans droit de modification)', async () => {
-    const html = await ctx.VM.prod();
-    assert.ok(html.includes("go('prodf',12)") && html.includes("go('prodf',13)") && !html.includes('editP(12)'));
+  await check('liste des produits (catalogue) : chaque ligne ouvre la fiche', async () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../public/ext-product-catalog.js'), 'utf8');
+    assert.ok(/pc-row" onclick="go\('prodf',/.test(src));
   });
 
   console.log(failed ? `\n${failed} test(s) en échec` : '\nTous les tests de la fiche produit (interface) passent.');

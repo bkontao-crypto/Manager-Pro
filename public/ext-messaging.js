@@ -62,7 +62,6 @@
     try { const r = await G('/messaging/presence'); state.presence = (r && r.presence) || {}; } catch (_) { /* présence indisponible : on garde la dernière valeur */ }
   }
   const isOn = id => !!(state.presence[id] && state.presence[id].online);
-  function peersOf(c) { return (c && !c.is_broadcast && !c.is_support ? c.members : null) || []; }
   function directPeer(c) { return c && !c.is_group && !c.is_broadcast ? (c.members || [])[0] : null; }
   function convOnline(c) { const p = directPeer(c); return !!(p && isOn(p.id)); }
   function lastSeenLabel(iso) {

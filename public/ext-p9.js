@@ -2,25 +2,6 @@
 (function () {
   if (typeof V === 'undefined' || typeof VM === 'undefined') return;
 
-  async function vExports() {
-    const kinds = await G('/exports/kinds').catch(() => []);
-    const from = new Date().toISOString().slice(0, 8) + '01';
-    const to = new Date().toISOString().slice(0, 10);
-    const rows = (kinds || []).map(k => [
-      esc(k.label),
-      `<button class="b2" onclick="dlFile('/exports/${k.key}?from=${from}&to=${to}&format=pdf','${k.key}')">PDF</button>
-       <button class="b2" onclick="dlFile('/exports/${k.key}?from=${from}&to=${to}&format=xlsx','${k.key}')">Excel</button>`
-    ]);
-    return `<h2 style="margin-top:0">Exports</h2>
-      <p style="font-size:13px;color:var(--m)">Période par défaut : ${from} → ${to}. Les exports finance avancés restent dans Finance.</p>
-      <div class="bar">
-        <input id="ex_from" type="date" value="${from}">
-        <input id="ex_to" type="date" value="${to}">
-        <button class="b2" onclick="go('exports')">Actualiser</button>
-      </div>
-      ${T(['Rapport', 'Télécharger'], rows)}
-      <p style="font-size:12px;color:var(--m)">Aussi : déclarations RH, rapports finance, bulletins PDF.</p>`;
-  }
 
   // Use date inputs if user changed them - override download via helper
   window.exportDl = safe(async (key, fmt) => {

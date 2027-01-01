@@ -113,10 +113,6 @@
 
   window.__magExportData = { stations: [], from: null, to: null, period: null };
 
-  function magFmtNum(v) {
-    var n = Number(v) || 0;
-    return (Math.round(n * 100) / 100).toLocaleString('fr-FR');
-  }
 
   function magDownloadBlob(filename, mime, content) {
     var blob = content instanceof Blob ? content : new Blob([content], { type: mime });
@@ -460,7 +456,7 @@
       `;
     }
 
-    return `
+    const page = `
       <div class="pc-head" style="margin-bottom:8px">
         <div>
           <h2 class="pc-title" style="margin:0">Mes stations</h2>
@@ -481,6 +477,7 @@
       </div>
       ${body}
     `;
+    return window.withStationsMap ? window.withStationsMap(page) : page;
   }
 
   // Remplace la page stations existante

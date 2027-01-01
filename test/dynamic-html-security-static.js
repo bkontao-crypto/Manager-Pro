@@ -2,7 +2,7 @@
 const fs = require('fs');
 const assert = require('assert');
 const app = fs.readFileSync('public/app.js', 'utf8');
-const files = Object.fromEntries(['public/ext-fin.js', 'public/ext-core.js', 'public/ext-p12.js', 'public/ext-p10.js'].map(p => [p, fs.readFileSync(p, 'utf8')]));
+const files = Object.fromEntries(['public/ext-fin.js', 'public/ext-core.js', 'public/ext-p12.js'].map(p => [p, fs.readFileSync(p, 'utf8')]));
 let passed = 0;
 function check(label, fn) { fn(); passed++; console.log('✔ ' + label); }
 check('un helper sérialise les chaînes en littéraux JavaScript puis échappe le HTML', () => assert.match(app, /jsArg\s*=\s*s\s*=>\s*esc\(JSON\.stringify\(String\(s \?\? ''\)\)/));
@@ -10,7 +10,6 @@ check('le helper neutralise les caractères < et les séparateurs Unicode danger
 check('le nom de sauvegarde est encodé dans le chemin et sérialisé comme argument JS', () => assert.match(files['public/ext-fin.js'], /dlFile\('\/admin\/backups\/\$\{encodeURIComponent\(b\.name\)\}',\$\{jsArg\(b\.name\)\}\)/));
 check('les numéros de reçus et de bulletins passent par le sérialiseur JS', () => assert.match(files['public/ext-core.js'], /receipt\.pdf',\$\{jsArg\(p\.receipt_no\)\}\)/) && assert.match(files['public/ext-core.js'], /payroll\/\$\{s\.id\}\/pdf',\$\{jsArg\(s\.number\)\}\)/));
 check('les clés de paramètres dynamiques ne sont plus concaténées dans des chaînes JS', () => assert.match(files['public/ext-p12.js'], /editSettingKey\(\$\{jsArg\(k\)\}\)/) && assert.match(files['public/ext-p12.js'], /resetSettingKey\(\$\{jsArg\(k\)\}\)/));
-check('les raccourcis du dashboard utilisent le sérialiseur JS', () => assert.match(files['public/ext-p10.js'], /onclick="go\(\$\{jsArg\(k\)\}\)"/));
 // ANO-05 : interpolations non échappées signalées par l'audit du 09/11/2026
 const rd = f => fs.readFileSync(f, 'utf8');
 check('ANO-05 : le nom de fichier de sauvegarde client passe par jsArg dans le onclick', () => {

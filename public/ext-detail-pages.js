@@ -193,41 +193,9 @@
   };
   window.addPOForSupplier = async function (supplierId) { return go('supdet', Number(supplierId)); };
 
-  const oldCli = VM.cli, oldFour = VM.four;
   // showCli / showSup : profil plein écran (comme fiche fournisseur)
   window.showCli = function (id) { return go('clidet', Number(id)); };
   window.showSup = window.showFour = function (id) { return go('supdet', Number(id)); };
-  VM.cli = async function () {
-    const ls = await G('/customers' + (typeof archQuery === 'function' ? archQuery('customers') : '')).catch(() => []);
-    const showBal = typeof can === 'function' && can('receivable.view');
-    const inactiveView = typeof ARCH !== 'undefined' && ARCH.customers;
-    const exportBtn = (typeof can === 'function' && can('export.customers'))
-      ? `<button class="b2" onclick="exportList('customers','pdf')">📄 Exporter PDF</button><button class="b2" onclick="exportList('customers','xlsx')">Excel</button>` : '';
-    const archBtn = typeof archToggleBtn === 'function' ? archToggleBtn('customers') : '';
-    const archBan = typeof archBanner === 'function' ? archBanner('customers', ls.length) : '';
-    const rows = ls.map(c => {
-      const actions =
-        (showBal && c.balance > 0 && can('cash.manage|sale.create')
-          ? `<button class="b2" onclick="event.stopPropagation();payCli(${c.id},${c.balance})">Encaisser</button> ` : '') +
-        (typeof archRowBtn === 'function' ? archRowBtn('customers', c.id, inactiveView, c.name) : '');
-      return [
-        (typeof av === 'function' ? av('customers', c.id, c.photo_path, c.name) : ''),
-        `<a href="#" style="font-weight:600" onclick="event.preventDefault();event.stopPropagation();showCli(${c.id});return false">${esc(c.name)}</a>`,
-        esc(c.kind || ''),
-        esc(c.phone || ''),
-        f(c.credit_limit || 0)
-      ].concat(showBal ? [f(c.balance)] : []).concat([actions]);
-    });
-    const heads = ['', 'Client', 'Type', 'Tél.', 'Limite'].concat(showBal ? ['Solde'] : []).concat(['']);
-    return `<div class="bar"><input class="q" id="cli-q" placeholder="Rechercher un client" oninput="flt(this)">${can('customer.edit') && !inactiveView ? '<button onclick="addCli()">Ajouter un client</button>' : ''}${exportBtn}${archBtn}</div>` +
-      archBan +
-      `<p style="color:var(--m);font-size:13px;margin:0 0 8px">${ls.length} client(s) — cliquez une ligne pour ouvrir le profil</p>` +
-      T(heads, rows, i => `showCli(${ls[i].id})`);
-  };
-  VM.four = async function () { return await oldFour(); };
-
-
-
   // Bandeau par défaut du client (Super Admin) : l'image est recadrée au format 3:1, redimensionnée (1600 px max) et compressée en WebP
   // (JPEG si le navigateur ne sait pas encoder le WebP) avant l'envoi, pour un chargement rapide chez le client. Le serveur refuse au-delà de 400 Ko.
   const BN_W = 1600, BN_H = 533, BN_TARGET = 150 * 1024, BN_MAX = 400 * 1024;
@@ -359,10 +327,9 @@
   };
 
   // Le tableau de bord client remplace le panneau global par le panneau propre au client connecté.
-  if (typeof VM.dash === 'function') {
-    const previousDashboard = VM.dash;
-    VM.dash = async function () {
-      let html = await previousDashboard();
+  // Appelé par le tableau de bord (ext-design.js).
+  window.withClientAd = async function (html) {
+      if (window.__clientAdPopupTimer) { clearInterval(window.__clientAdPopupTimer); window.__clientAdPopupTimer = null; }
       const globalPanel = typeof adPanelHtml === 'function' ? adPanelHtml() : '';
       if (globalPanel) html = html.replace(globalPanel, '');
       let ad = null; try { ad = await G('/me/advertising'); } catch (_) {}
@@ -370,15 +337,15 @@
       if (window.__clientAdPreviewUrls) window.__clientAdPreviewUrls.forEach(u => URL.revokeObjectURL(u));
       window.__clientAdPreviewUrls = [];
       const imagePaths = Array.isArray(ad.images) ? ad.images : [];
+      if (!ad.title && !ad.text && !imagePaths.length) return html;
       const imgs = await Promise.all(imagePaths.map(async url => { try { const r=await fetch(url,{headers:{Authorization:'Bearer '+TK,...(typeof SID!=='undefined'&&SID?{'X-Station-Id':SID}:{})},cache:'no-store'}); if(!r.ok)return ''; const blobUrl=URL.createObjectURL(await r.blob()); (window.__clientAdPreviewUrls||(window.__clientAdPreviewUrls=[])).push(blobUrl); return blobUrl; } catch (_) { return ''; } }));
       const imageHtml = imgs.length ? `<div class="client-ad-images" data-count="${imgs.length}">${imgs.map((url,i)=>`<img src="${escv(url)}" alt="Publicité ${i+1}" class="client-ad-image${i===0?' active':''}" ${i===0?'':'hidden'}>`).join('')}${imgs.length>1?'<div class="client-ad-controls"><button class="b2" onclick="clientAdMove(-1)" aria-label="Image précédente">‹</button><span id="client-ad-index">1 / '+imgs.length+'</span><button class="b2" onclick="clientAdMove(1)" aria-label="Image suivante">›</button></div>':''}</div>` : '';
       const panel = `<div class="client-ad-overlay" id="client-ad-overlay" role="dialog" aria-modal="true" aria-label="Publicité du compte client"><section class="ad-panel client-ad-panel"><button class="client-ad-close" type="button" onclick="closeClientAd()" aria-label="Fermer la publicité">×</button><div class="ad-panel-inner">${ad.title?`<b>${escv(ad.title)}</b>`:''}${ad.text?`<p>${escv(ad.text)}</p>`:''}${imageHtml}</div></section></div>`;
       if (window.__clientAdTimer) clearInterval(window.__clientAdTimer);
       if (imgs.length>1) { window.__clientAdIndex=0; window.__clientAdTimer=setInterval(()=>window.clientAdMove(1),60000); }
-      window.__clientAdPopupTimer=setInterval(()=>{ if(!document.getElementById('client-ad-overlay')) { const wrap=document.createElement('div'); wrap.innerHTML=panel; document.body.appendChild(wrap.firstElementChild); } }, imgs.length>1?60000:120000);
+      window.__clientAdPopupTimer=setInterval(()=>{ if(document.body.classList.contains('dv2-home') && !document.getElementById('client-ad-overlay')) { const wrap=document.createElement('div'); wrap.innerHTML=panel; document.body.appendChild(wrap.firstElementChild); } }, imgs.length>1?60000:120000);
       return panel + html;
-    };
-  }
+  };
   window.closeClientAd = function() { const el=document.getElementById('client-ad-overlay'); if(el)el.remove(); };
   window.clientAdMove = function(delta) {
     const box=document.querySelector('.client-ad-images'); if(!box)return; const imgs=[...box.querySelectorAll('.client-ad-image')]; if(imgs.length<2)return;

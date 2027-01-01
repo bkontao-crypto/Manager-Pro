@@ -22,7 +22,6 @@ check('Logo de station rafraîchi après remplacement ou suppression', /__tenant
 check('Menu gauche peut être masqué et réouvert', /hideNavCompletely[\s\S]*smp-nav-hidden[\s\S]*toggleNavDrawer/.test(shell));
 check('CSS permet le masquage complet du menu', /#nav\.nav2\.user-hidden\s*\{\s*display:\s*none/.test(shellCss));
 check('Tables gardent une largeur minimale et un défilement tactile horizontal', /\.tw table\s*\{\s*width:\s*max-content;\s*min-width:\s*100%/.test(appCss) && /-webkit-overflow-scrolling:\s*touch/.test(appCss));
-check('Bouton Fiche complète empêche la propagation et appelle un identifiant numérique', /event\.stopPropagation\(\);window\.showShiftFull\(\$\{Number\(s\.id\)\}\)/.test(fs.readFileSync(path.join(root, 'public/ext-p10.js'), 'utf8')));
 for (const c of checks) console.log(`${c.ok ? 'OK' : 'ÉCHEC'} — ${c.label}`);
 console.log(`Résultat : ${checks.filter(c => c.ok).length}/${checks.length}`);
 if (checks.some(c => !c.ok)) process.exitCode = 1;

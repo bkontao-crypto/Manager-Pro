@@ -363,7 +363,7 @@
     // Agrégats complémentaires (chacun relié à ses sources) : chargés après l'affichage pour ne pas ralentir le tableau de bord
     setTimeout(() => { if (window.Agg) Agg.mount('agg-dash', { scope: 'current', from: a, to: b, title: 'Indicateurs détaillés de la station' }); }, 60);
 
-    return `<div class="dv2">
+    const page = `<div class="dv2">
 ${adText}
 <div class="dv2-head">
   <div class="dv2-hello"><h1>${E(tr('dash_greeting', 'Bonjour, {{name}} 👋', { name: first }))}</h1><p>${E(today ? tr('dash_intro_today', "Voici un aperçu de l'activité de votre station aujourd'hui.") : tr('dash_intro_period', "Voici un aperçu de l'activité de votre station {{period}}.", { period: periodTxt }))}</p></div>
@@ -392,6 +392,7 @@ ${adText}
 ${globalAd}
 ${adImages}
 </div>`;
+    return window.withClientAd ? window.withClientAd(page) : page;
   }
 
   function wrapGo() {

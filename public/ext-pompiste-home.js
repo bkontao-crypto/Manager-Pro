@@ -168,12 +168,6 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     (cu.pumps || []).forEach(p => (p.products || []).forEach(x => { const l = ligne(x.product_id, x.name); l.recette += num(x.recette); l.volume += num(x.volume); }));
     return [...m.values()];
   }
-  function detailRecettes(cu) {
-    const ligne = (nom, info, montant) => `<div class="pp-fr"><span>${esc(nom)}${info ? `<small>${esc(info)}</small>` : ''}</span><b>${esc(nfr(montant))}</b></div>`;
-    const lignes = parCarburant(cu).map(c => ligne(c.nom, nfr(c.volume, 1) + ' L', c.recette));
-    if (boutique(cu)) lignes.push(ligne('Boutique', '', boutique(cu)));
-    return lignes.join('');
-  }
   const pad = n => String(n).padStart(2, '0');
   function heureOuverture(cu) {
     if (!cu.opened_at) return '';

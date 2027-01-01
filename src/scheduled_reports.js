@@ -16,7 +16,6 @@ async function clientIdOf(req) {
   return Number(u.client_id);
 }
 function minuteOf(t) { const m = /^(\d{2}):(\d{2})$/.exec(String(t || '').slice(0,5)); if (!m) return null; const h=+m[1], n=+m[2]; return h<24 && n<60 ? h*60+n : null; }
-function fmtTime(min) { return `${String(Math.floor(min/60)).padStart(2,'0')}:${String(min%60).padStart(2,'0')}`; }
 function nextRun({ frequency, scheduled_date, day_of_week, day_of_month, send_mode, send_time, random_start, random_end }, after = new Date()) {
   const startMin = send_mode === 'random' ? minuteOf(random_start) : minuteOf(send_time);
   const endMin = send_mode === 'random' ? minuteOf(random_end) : startMin;

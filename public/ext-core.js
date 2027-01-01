@@ -456,13 +456,6 @@ function groupOf(tab) {
   return 'identite';
 }
 const setTab = t => { ETAB = t; EGROUP = groupOf(t); go('empf', arg); };
-const setGroup = g => {
-  EGROUP = g;
-  const first = EGROUPS[g].tabs[0][0];
-  // Si l'onglet actuel n'appartient pas au nouveau groupe, basculer sur le premier sous-onglet
-  if (!EGROUPS[g].tabs.some(([k]) => k === ETAB)) ETAB = first;
-  go('empf', arg);
-};
 const setPer = () => { EPER = { from: $('#pf').value, to: $('#pt').value }; go('empf', arg); };
 const perBar = () => `<div class="bar"><label style="flex-direction:row;align-items:center;gap:6px">Du <input type="date" id="pf" value="${EPER.from}"></label><label style="flex-direction:row;align-items:center;gap:6px">au <input type="date" id="pt" value="${EPER.to}"></label><button class="b2" onclick="setPer()">Appliquer</button></div>`;
 const monBar = () => `<div class="bar"><label style="flex-direction:row;align-items:center;gap:6px">Mois <input type="month" id="mm" value="${EMON}" onchange="EMON=this.value;go('empf',arg)"></label></div>`;

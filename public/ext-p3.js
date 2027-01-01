@@ -89,39 +89,7 @@
   });
 
   // Enrichir listes existantes si possible
-  const _vCli = typeof VM !== 'undefined' && VM.cli;
-  const _vFour = typeof VM !== 'undefined' && VM.four;
   if (typeof VM !== 'undefined') {
-    const exportBtn = (kind, perm, label) => can(perm)
-      ? `<button class="b2" onclick="exportList('${kind}','pdf')">📄 Exporter PDF</button><button class="b2" onclick="exportList('${kind}','xlsx')">Excel</button>` : '';
-    VM.cli = async function () {
-      const ls = await G('/customers' + archQuery('customers')), showBal = can('receivable.view'), inactiveView = ARCH.customers;
-      return `<div class="bar"><input class="q" id="cli-q" placeholder="Rechercher un client" oninput="flt(this)">${can('customer.edit') && !inactiveView ? '<button onclick="addCli()">Ajouter un client</button>' : ''}${exportBtn('customers', 'export.customers')}${archToggleBtn('customers')}</div>` +
-        archBanner('customers', ls.length) +
-        `<p style="color:var(--m);font-size:13px;margin:0 0 8px">${ls.length} client(s) ${inactiveView ? 'inactif(s)' : 'actif(s)'}</p>` +
-        T(['', 'Client', 'Type', 'Tél.', 'Limite'].concat(showBal ? ['Solde'] : [], ['']), ls.map(c => [
-          av('customers', c.id, c.photo_path, c.name),
-          `<a href="#" onclick="event.stopPropagation();showCli(${c.id});return false">${esc(c.name)}</a>`,
-          esc(c.kind), esc(c.phone || ''), f(c.credit_limit)
-        ].concat(showBal ? [f(c.balance)] : [], [
-          (showBal && c.balance > 0 && can('cash.manage|sale.create') ? `<button class="b2" onclick="event.stopPropagation();payCli(${c.id},${c.balance})">Encaisser</button> ` : '') +
-          archRowBtn('customers', c.id, inactiveView, c.name)
-        ]), i => `showCli(${ls[i].id})`));
-    };
-    VM.four = async function () {
-      const [sp, pu] = await Promise.all([G('/suppliers' + archQuery('suppliers')), G('/purchases').catch(() => [])]), showDebt = can('debt.view'), inactiveView = ARCH.suppliers;
-      return `<div class="bar"><input class="q" id="four-q" placeholder="Rechercher un fournisseur" oninput="flt(this)">${can('supplier.edit') && !inactiveView ? '<button onclick="addSup()">Ajouter un fournisseur</button>' : ''}${can('purchase.manage') && !inactiveView ? '<button onclick="addPO()">Nouvelle commande</button>' : ''}${exportBtn('suppliers', 'export.suppliers')}${archToggleBtn('suppliers')}</div>` +
-        archBanner('suppliers', sp.length) +
-        `<p style="color:var(--m);font-size:13px;margin:0 0 8px">${sp.length} fournisseur(s) ${inactiveView ? 'inactif(s)' : 'actif(s)'}</p>` +
-        T(['', 'Fournisseur', 'Téléphone'].concat(showDebt ? ['Dette'] : [], ['']), sp.map(s => [
-          av('suppliers', s.id, s.photo_path, s.name),
-          `<a href="#" onclick="event.stopPropagation();showSup(${s.id});return false">${esc(s.name)}</a>`,
-          esc(s.phone || '')
-        ].concat(showDebt ? [f(s.balance_due)] : [], [archRowBtn('suppliers', s.id, inactiveView, s.name)])), i => `showSup(${sp[i].id})`) +
-        '<h3>Achats</h3>' + T(['Commande', 'Fournisseur', 'Statut', 'Total commandé', 'Facture', 'Payé'], pu.map(p => [
-          esc(p.order_no), esc(p.supplier), `<span class="tag">${p.status}</span>`, f(p.total), esc(p.invoice_no || ''), f(p.paid)
-        ]), i => `showPO(${pu[i].id})`);
-    };
     // Export de la liste (le serveur revérifie la permission et masque dettes/créances si non autorisé)
     window.exportList = function (kind, fmt) {
       const q = (document.getElementById(kind === 'customers' ? 'cli-q' : 'four-q') || {}).value || '';

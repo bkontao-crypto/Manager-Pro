@@ -485,20 +485,6 @@ r.post('/fiscal/rules', need('user.manage'), body(z.object({
 // LOT 2 — Moteurs d'estimation (indicatifs)
 // ---------------------------------------------------------------------------
 
-/** Charge la règle active la plus récente pour un impôt/clé (statut verifiee prioritaire, sinon a_verifier). */
-async function getActiveRule(taxCode, ruleKey, asOfDate) {
-  const d = asOfDate || new Date().toISOString().slice(0, 10);
-  const { rows } = await pool.query(
-    `SELECT * FROM fiscal_rules
-     WHERE tax_code = $1 AND rule_key = $2
-       AND effective_from <= $3::date
-       AND (effective_to IS NULL OR effective_to >= $3::date)
-     ORDER BY CASE verification_status WHEN 'verifiee' THEN 0 ELSE 1 END, version DESC
-     LIMIT 1`,
-    [taxCode, ruleKey, d]
-  );
-  return rows[0] || null;
-}
 
 /**
  * Estimation TVA sur une période à partir des ventes (sale_details.tax_rate)

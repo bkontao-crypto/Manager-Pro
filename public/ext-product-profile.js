@@ -447,17 +447,4 @@
   };
   if (typeof NAVOF !== 'undefined') NAVOF.prodf = 'prod';
   if (typeof TITLES !== 'undefined') TITLES.prodf = 'Fiche produit';
-
-  // La liste des produits ouvre désormais la fiche complète (la modification reste dans la fiche).
-  const oldProd = VM.prod;
-  if (typeof oldProd === 'function') {
-    VM.prod = async function () {
-      const html = await oldProd();
-      if (typeof html !== 'string' || !Array.isArray(PSC)) return html;
-      return html.replace(/<tbody>([\s\S]*?)<\/tbody>/, (m0, inner) => {
-        let i = 0;
-        return '<tbody>' + inner.replace(/<tr\b[^>]*>/g, () => { const p = PSC[i++]; return p ? `<tr class="pp-row" onclick="go('prodf',${Number(p.id)})" title="Ouvrir la fiche du produit">` : '<tr>'; }) + '</tbody>';
-      });
-    };
-  }
 })();

@@ -47,35 +47,6 @@
     });
   });
 
-  // Enrichir page pompes avec statut
-  const prevPompes = VM.pompes;
-  VM.pompes = async function () {
-    let base = '';
-    if (typeof prevPompes === 'function') {
-      try { base = await prevPompes(); } catch (_) { base = ''; }
-    }
-    const st = await G('/pumps/status').catch(() => null);
-    if (!st) return base || '<p>Pompes indisponibles</p>';
-    const rows = [];
-    for (const p of (st.pumps || [])) {
-      for (const c of (p.counters || [])) {
-        rows.push([
-          esc(p.name), p.status, c.counter_number, esc(c.product || '—'),
-          c.current_index, c.last_closed_index != null ? c.last_closed_index : '—',
-          c.last_closed_at ? dt(c.last_closed_at) : '—'
-        ]);
-      }
-      if (!(p.counters || []).length) {
-        rows.push([esc(p.name), p.status, '—', '—', '—', '—', '—']);
-      }
-    }
-    return `<h2 style="margin-top:0">Pompes & compteurs</h2>
-      <p style="font-size:12px;color:var(--m)">${esc(st.note || '')}</p>
-      ${T(['Pompe', 'Statut', 'Compteur', 'Produit', 'Index courant', 'Dernier clôturé', 'Clôture'], rows)}
-      <div class="bar"><button class="b2" onclick="go('stock')">Stock</button><button class="b2" onclick="go('quart')">Quarts</button></div>
-      ${base ? '<hr/>' + base : ''}`;
-  };
-
   Object.assign(V, { stock: ['Stock', 'stock.adjust|report.view|sale.create'] });
   Object.assign(VM, { stock: vStock });
 })();
