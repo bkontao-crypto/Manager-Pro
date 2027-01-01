@@ -145,6 +145,13 @@
     return '<section class="qv qv-mine" aria-label="Mes ventes"><div class="qv-pumps">' + cards.join('') + '</div></section>';
   };
 
+  // Accueil administrateur : les seules cartes de pompe du quart en cours.
+  window.quartPompesHtml = function (cu) {
+    const idle = (cu.idle_pump_ids || []).map(Number), seen = new Set();
+    const pumps = (cu.pumps || []).filter(p => !idle.includes(Number(p.pump_id)));
+    return pumps.length ? '<div class="qv qv-mine"><div class="qv-pumps">' + pumps.map(p => pumpCard(p, cu.team || [], cu, seen)).join('') + '</div></div>' : '';
+  };
+
   window.quartPanelHtml = function (cu, opts) {
     current = cu;
     const idle = (cu.idle_pump_ids || []).map(Number);

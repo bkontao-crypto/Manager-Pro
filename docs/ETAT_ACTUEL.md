@@ -1,5 +1,8 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-01 — accueil administrateur (`feat/tableau-bord-admin`)
+- Nouveau tableau de bord du compte ADMIN client, capture à valider par le propriétaire. **Non fusionné, non déployé**. Aucune migration, aucune route nouvelle. Détail : `Dossier CHANGELOG/TABLEAU_BORD_ADMIN_2027-01-01.md`.
+
 ## 2026-12-31 — notifications et discussions système centralisées
 
 Branche `fix/messaging-notification-deduplication`, basée sur `feat/supabase-storage-test`. Les notifications système réutilisent une discussion par client/type/cohorte exacte de destinataires ; verrou PostgreSQL transactionnel contre les créations concurrentes ; fermeture d'un toast de message = marquage lu via l'API ; anti-répétition temps réel renforcé. Pas de fusion des anciennes discussions, pas de migration SQL, pas de déploiement. Test statique ajouté mais non encore exécuté ; tests PostgreSQL jetables, navigateur et CI à valider avant fusion. Détail : `Dossier CHANGELOG/NOTIFICATIONS_MESSAGERIE_CENTRALISEE_2026-12-31.md`.
@@ -7,7 +10,7 @@ Branche `fix/messaging-notification-deduplication`, basée sur `feat/supabase-st
 
 feat/supabase-storage-test
 ## 2026-12-31 — « Mon pointage » masqué pour l'administrateur et le gérant (`fix/mon-pointage-masque-gerant`)
-- Ils ne pointent pas (demande du propriétaire). Aucune migration. **Non fusionné, non déployé**.
+- Ils ne pointent pas (demande du propriétaire). Aucune migration. Fusionné (PR #131) et en ligne.
 
 ## 2026-12-31 — pointage de sortie et accueil employé (`feat/pointage-sortie-accueil-employe`)
 - Détail : `Dossier CHANGELOG/POINTAGE_SORTIE_ACCUEIL_EMPLOYE_2026-12-31.md`. Migration 147. Départ aussi noté à la clôture du quart. Fusion et déploiement demandés par le propriétaire le 2026-12-31.
