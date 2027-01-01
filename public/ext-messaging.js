@@ -376,7 +376,9 @@
       let sep = '';
       if (key && key !== lastDay) { lastDay = key; sep = `<div class="wa-day"><span>${esc(dayLabel(d))}</span></div>`; }
       const mine = m.sender_id === ME.id;
-      const atts = (m.attachments || []).map(a => isImageAtt(a)
+      const atts = (m.attachments || []).map(a => isVoiceAtt(a)
+        ? `<span class="msg-voice" data-vid="${Number(a.id)}"><button class="tag" type="button" onclick="msgVoicePlay(this,${Number(a.id)},'${esc(a.mime_type)}')">▶ Écouter le vocal</button></span>`
+        : isImageAtt(a)
         ? `<span class="msg-photo" role="button" tabindex="0" data-aid="${Number(a.id)}" data-amime="${esc(a.mime_type)}" data-afn="${esc(a.file_name)}" title="${esc(a.file_name)}" onclick="msgPhotoOpen(this)" onkeydown="if(event.key==='Enter')msgPhotoOpen(this)"><span class="msg-photo-ph">🖼 Chargement…</span></span>`
         : `<button class="tag" type="button" onclick="msgDownloadAttachment(${Number(a.id)})">📎 ${esc(a.file_name)}</button>`
       ).join(' ');
@@ -398,7 +400,9 @@
     const box = document.getElementById('msg-bubbles'); if (!box) return;
     const nearBottom = forceScroll || box.scrollHeight - box.scrollTop - box.clientHeight < 90;
     const conv = state.conversations.find(c => Number(c.id) === Number(id));
+    const players = Array.from(box.querySelectorAll('.msg-voice audio')).map(a => a.parentNode);   // lecture non coupée par l'actualisation
     box.innerHTML = bubblesHtml(msgs, conv);
+    for (const p of players) { const n = box.querySelector(`.msg-voice[data-vid="${p.dataset.vid}"]`); if (n) n.replaceWith(p); }
     state.lastSig = sigOf(msgs);
     if (nearBottom) box.scrollTop = box.scrollHeight;
   }
@@ -430,6 +434,7 @@
     <div class="wa-compose">
       ${canAttach ? '<button type="button" class="wa-btn wa-ico" title="Joindre un fichier" aria-label="Joindre" onclick="msgAttach()">📎</button><input id="msg-file-input" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.doc,.docx,.xls,.xlsx" hidden onchange="msgFilesSelected(this.files)">' : ''}
       <input id="msg-input" type="text" placeholder="Écrire un message…" autocomplete="off" onkeydown="if(event.key==='Enter')msgSend()">
+      ${canAttach && canRecord() ? '<button type="button" class="wa-btn wa-ico" id="msg-mic" title="Message vocal" aria-label="Enregistrer un message vocal" onclick="msgVoiceStart()">🎤</button>' : ''}
       <button type="button" class="wa-btn wa-send" title="Envoyer" aria-label="Envoyer" onclick="msgSend()">➤</button>
     </div>`;
   }
@@ -924,6 +929,67 @@
   }
 
   window.msgRemovePendingFile = function (index) { state.pendingFiles.splice(index, 1); renderPendingFiles(); };
+
+  /* ===== Messages vocaux : enregistrement (2 min max) puis envoi comme pièce jointe ===== */
+  const VOICE_MAX_S = 120;
+  let voice = null;   // { rec, stream, timer, convId, send }
+  function isVoiceAtt(a) { return /^audio\/(webm|ogg|mp4)$/i.test(String(a && a.mime_type || '')); }
+  function canRecord() { return !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+  function voiceEnd(send) {
+    const v = voice; if (!v) return;
+    v.send = send;
+    clearInterval(v.timer);
+    if (v.rec.state !== 'inactive') v.rec.stop();
+  }
+  window.msgVoiceStop = voiceEnd;
+  window.msgVoiceStart = async function () {
+    if (voice || voiceStarting || !state.current) return;
+    voiceStarting = true;
+    const convId = state.current;
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = ['audio/webm', 'audio/mp4', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported(t));
+      const box = document.getElementById('msg-pending-files');
+      if (!type || !box || Number(state.current) !== Number(convId)) throw new Error('unsupported');
+      const rec = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 32000 });
+      const chunks = [], v = voice = { rec, stream, convId, send: false };
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = async () => {
+        v.stream.getTracks().forEach(t => t.stop());
+        voice = null;
+        const b = document.getElementById('msg-voice-bar'); if (b) b.remove();
+        if (!v.send) return;
+        const blob = new Blob(chunks, { type });   // type sans « ;codecs= » : format attendu par le serveur
+        if (!blob.size) { toast('Enregistrement vide.', 'err'); return; }
+        try {
+          const dataUrl = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(blob); });
+          await Po('/messaging/conversations/' + v.convId + '/attachments', { file_name: 'vocal-' + Date.now() + '.' + (type === 'audio/mp4' ? 'm4a' : type.slice(6)), data_url: dataUrl });
+          if (Number(state.current) === Number(v.convId) && document.getElementById('msg-bubbles')) await refreshBubbles(v.convId, true);
+        } catch (e) { toast(e.message || 'Échec de l’envoi du message vocal.', 'err'); }
+      };
+      box.insertAdjacentHTML('beforeend', '<div id="msg-voice-bar" role="status" style="display:flex;gap:8px;align-items:center;margin-top:8px"><b style="flex:1">🔴 Enregistrement <span id="msg-voice-time">0:00</span></b><button type="button" class="b2" onclick="msgVoiceStop(false)">Annuler</button><button type="button" class="b1" onclick="msgVoiceStop(true)">Envoyer le vocal</button></div>');
+      const bar = document.getElementById('msg-voice-bar'), start = Date.now();
+      rec.start();
+      v.timer = setInterval(() => {
+        if (!bar.isConnected) return voiceEnd(false);   // discussion quittée : micro coupé, rien n'est envoyé
+        const s = Math.floor((Date.now() - start) / 1000);
+        document.getElementById('msg-voice-time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        if (s >= VOICE_MAX_S) voiceEnd(true);
+      }, 500);
+    } catch (e) {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      voice = null;
+      toast('Micro indisponible : autorisez le micro (dans l’application Android, installez la dernière version).', 'err');
+    } finally { voiceStarting = false; }
+  };
+  let voiceStarting = false;
+  window.msgVoicePlay = async function (btn, id, mime) {
+    btn.disabled = true;
+    const holder = btn.parentNode, url = await attUrl(id, mime);
+    if (!url) { attPending.delete(Number(id)); btn.disabled = false; toast('Vocal indisponible.', 'err'); return; }
+    holder.innerHTML = `<audio controls autoplay src="${url}" style="max-width:100%"></audio>`;
+  };
 
   window.msgSendAttachments = async function () {
     if (sendingFiles || !state.current || !state.pendingFiles.length) return;
