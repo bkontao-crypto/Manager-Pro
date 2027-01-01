@@ -1,7 +1,7 @@
 # État actuel et suivi — Station Manager Pro
 
 ## 2027-01-01 — accueil administrateur (`feat/tableau-bord-admin`)
-- Nouveau tableau de bord du compte ADMIN client, capture à valider par le propriétaire. **Non fusionné, non déployé**. Aucune migration, aucune route nouvelle. Détail : `Dossier CHANGELOG/TABLEAU_BORD_ADMIN_2027-01-01.md`.
+- Nouveau tableau de bord du compte ADMIN client, capture validée par le propriétaire, fusion et mise en ligne demandées le 2027-01-01. Aucune migration, aucune route nouvelle. Détail : `Dossier CHANGELOG/TABLEAU_BORD_ADMIN_2027-01-01.md`.
 
 ## 2026-12-31 — notifications et discussions système centralisées
 
