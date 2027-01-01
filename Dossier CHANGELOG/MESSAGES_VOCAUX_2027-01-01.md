@@ -19,3 +19,8 @@ Demande du propriétaire : pouvoir envoyer des vocaux. Branche `feat/messagerie-
 
 ## Retour arrière
 Annuler la fusion. La migration 148 peut rester en place (elle n'élargit que la liste des types).
+
+## Mise en ligne (2027-01-01)
+- PR #138 fusionnée (`d183859`) ; Render `live` à 03:31 UTC ; migration 148 appliquée (vérifiée dans Supabase), sauvegarde faite avant migration.
+- APK 1.4.0 construit par GitHub Actions (run 53082124851, réussi) : non publié, signature différente possible avec la 1.3.0.
+- Page du site non ouverte depuis l'environnement de l'agent.
