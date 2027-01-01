@@ -41,7 +41,8 @@ const TRIGGERS = [
   { id: 'on_report_create', label: 'Sur création de rapport' },
   { id: 'on_report_update', label: 'Sur modification de rapport' },
   { id: 'on_report_approve', label: 'Sur approbation du rapport' },
-  { id: 'on_schedule', label: 'Sur planification (envoi automatique)' }
+  { id: 'on_schedule', label: 'Sur planification (envoi automatique)' },
+  { id: 'sales_reminder', label: 'Rappel de saisie des ventes' }
 ];
 
 async function clientIdOf(userId) {
@@ -64,7 +65,10 @@ async function requireClientAdmin(req) {
   return clientIdOf(req.user.id);
 }
 
-function computeNextRun({ frequency, scheduled_date, send_time }, after = new Date()) {
+/** Déclencheurs exécutés par le planificateur (à une heure donnée). */
+const isTimed = t => t === 'on_schedule' || t === 'sales_reminder';
+
+function computeNextRun({ frequency, scheduled_date, send_time, weekdays }, after = new Date()) {
   if (!frequency) return null;
   const m = /^(\d{2}):(\d{2})$/.exec(String(send_time || '08:00').slice(0, 5));
   const hh = m ? +m[1] : 8;
@@ -85,7 +89,7 @@ function computeNextRun({ frequency, scheduled_date, send_time }, after = new Da
     const mo = day.getUTCMonth();
     const d = day.getUTCDate();
     let match = false;
-    if (frequency === 'daily') match = true;
+    if (frequency === 'daily') match = !weekdays?.length || weekdays.map(Number).includes(day.getUTCDay() || 7); // 1 = lundi … 7 = dimanche
     else if (frequency === 'weekly') match = day.getUTCDay() === 1; // lundi
     else if (frequency === 'quarterly') match = d === 1 && [0, 3, 6, 9].includes(mo);
     else if (frequency === 'semester') match = d === 1 && [0, 6].includes(mo);
@@ -137,7 +141,8 @@ r.get('/notification-rules', need('settings.edit', 'user.manage', 'report.view')
 
 const ruleBody = z.object({
   name: z.string().trim().min(2).max(120),
-  trigger_event: z.enum(['on_report_create', 'on_report_update', 'on_report_approve', 'on_schedule']),
+  trigger_event: z.enum(['on_report_create', 'on_report_update', 'on_report_approve', 'on_schedule', 'sales_reminder']),
+  weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).default([1, 2, 3, 4, 5, 6, 7]),
   email_mode: z.enum(['system_default', 'custom']).default('system_default'),
   subject_default: z.string().max(200).nullable().optional(),
   body_default: z.string().max(5000).nullable().optional(),
@@ -155,6 +160,11 @@ const ruleBody = z.object({
 });
 
 function validateRule(b) {
+  if (b.trigger_event === 'sales_reminder') {
+    const message = String(b.body_default || '').trim();
+    if (!message) throw new HttpError(400, 'Saisissez le message du rappel.');
+    Object.assign(b, { body_default: message, subject_default: b.name, email_mode: 'custom', include_attachments: false, report_keys: ['sales'], frequency: 'daily', scheduled_date: null });
+  }
   for (const k of b.report_keys) {
     if (!REPORT_KEYS.has(k)) throw new HttpError(400, 'Rapport inconnu : ' + k);
   }
@@ -206,22 +216,22 @@ r.post('/notification-rules', need('settings.edit', 'user.manage'), body(ruleBod
   validateRule(b);
   assertReportPerms(req, b.report_keys);
   let nextRun = null;
-  if (b.trigger_event === 'on_schedule') {
-    nextRun = computeNextRun({ frequency: b.frequency, scheduled_date: b.scheduled_date, send_time: b.send_time || '08:00' });
+  if (isTimed(b.trigger_event)) {
+    nextRun = computeNextRun({ frequency: b.frequency, scheduled_date: b.scheduled_date, send_time: b.send_time || '08:00', weekdays: b.weekdays });
   }
   const { rows: [row] } = await pool.query(
     `INSERT INTO notification_rules(
       client_id, station_id, name, trigger_event, email_mode, subject_default, body_default,
       include_attachments, report_keys, priority, frequency, scheduled_date, send_time,
-      recipient_user_ids, email_recipients, delivery_channels, active, next_run_at, created_by
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+      recipient_user_ids, email_recipients, delivery_channels, active, next_run_at, created_by, weekdays
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
     RETURNING *`,
     [
       clientId, b.station_id ?? null, b.name, b.trigger_event, b.email_mode,
       b.subject_default || null, b.body_default || null, !!b.include_attachments,
       b.report_keys, b.priority, b.frequency || null, b.scheduled_date || null,
       b.send_time || '08:00', b.recipient_user_ids, b.email_recipients,
-      b.delivery_channels || ['app'], b.active, nextRun, req.user.id
+      b.delivery_channels || ['app'], b.active, nextRun, req.user.id, b.weekdays
     ]
   );
   await audit(pool, req, 'notifications', `Règle de notification créée : ${b.name}`, 'notification_rules', row.id);
@@ -235,21 +245,21 @@ r.put('/notification-rules/:id', need('settings.edit', 'user.manage'), body(rule
   validateRule(b);
   assertReportPerms(req, b.report_keys);
   let nextRun = null;
-  if (b.trigger_event === 'on_schedule') {
-    nextRun = computeNextRun({ frequency: b.frequency, scheduled_date: b.scheduled_date, send_time: b.send_time || '08:00' });
+  if (isTimed(b.trigger_event)) {
+    nextRun = computeNextRun({ frequency: b.frequency, scheduled_date: b.scheduled_date, send_time: b.send_time || '08:00', weekdays: b.weekdays });
   }
   const { rows: [row] } = await pool.query(
     `UPDATE notification_rules SET
       station_id=$3, name=$4, trigger_event=$5, email_mode=$6, subject_default=$7, body_default=$8,
       include_attachments=$9, report_keys=$10, priority=$11, frequency=$12, scheduled_date=$13, send_time=$14,
-      recipient_user_ids=$15, email_recipients=$16, delivery_channels=$17, active=$18, next_run_at=$19, updated_at=now()
+      recipient_user_ids=$15, email_recipients=$16, delivery_channels=$17, active=$18, next_run_at=$19, weekdays=$20, updated_at=now()
      WHERE id=$1 AND client_id=$2 RETURNING *`,
     [
       id, clientId, b.station_id ?? null, b.name, b.trigger_event, b.email_mode,
       b.subject_default || null, b.body_default || null, !!b.include_attachments,
       b.report_keys, b.priority, b.frequency || null, b.scheduled_date || null,
       b.send_time || '08:00', b.recipient_user_ids, b.email_recipients,
-      b.delivery_channels || ['app'], b.active, nextRun
+      b.delivery_channels || ['app'], b.active, nextRun, b.weekdays
     ]
   );
   if (!row) throw new HttpError(404, 'Règle introuvable');
@@ -265,8 +275,8 @@ r.patch('/notification-rules/:id/active', need('settings.edit', 'user.manage'), 
   // Réactivation d'une règle planifiée : la prochaine exécution est recalculée (sinon elle ne partirait jamais ou partirait aussitôt en retard).
   let nextRun = null;
   if (req.body.active) {
-    const { rows: [cur] } = await pool.query('SELECT trigger_event, frequency, scheduled_date, send_time FROM notification_rules WHERE id=$1 AND client_id=$2', [id, clientId]);
-    if (cur && cur.trigger_event === 'on_schedule') nextRun = computeNextRun({ frequency: cur.frequency, scheduled_date: cur.scheduled_date, send_time: cur.send_time || '08:00' });
+    const { rows: [cur] } = await pool.query('SELECT trigger_event, frequency, scheduled_date, send_time, weekdays FROM notification_rules WHERE id=$1 AND client_id=$2', [id, clientId]);
+    if (cur && isTimed(cur.trigger_event)) nextRun = computeNextRun({ frequency: cur.frequency, scheduled_date: cur.scheduled_date, send_time: cur.send_time || '08:00', weekdays: cur.weekdays });
   }
   const { rows: [row] } = await pool.query(
     `UPDATE notification_rules SET active=$3, next_run_at=COALESCE($4::timestamptz, next_run_at), updated_at=now() WHERE id=$1 AND client_id=$2 RETURNING *`,
@@ -303,7 +313,7 @@ async function deliverRule(rule, { trigger, extra = {} }) {
   const prio = String(rule.priority || 'important').toUpperCase();
   const subject = rule.email_mode === 'custom' && rule.subject_default ? rule.subject_default : `[${prio}] ${rule.name}`;
   // Contenu réel des rapports choisis (ou du seul rapport qui a déclenché l'événement).
-  const content = await require('./report_content').buildRuleReports(pool, rule, { onlyKey: extra.reportKey }).catch(swallow('notification_rules:contenu-rapports', ''));
+  const content = extra.noReports ? '' : await require('./report_content').buildRuleReports(pool, rule, { onlyKey: extra.reportKey }).catch(swallow('notification_rules:contenu-rapports', ''));
   const text = (rule.email_mode === 'custom' && rule.body_default
     ? rule.body_default
     : `Règle : ${rule.name}\nPriorité : ${rule.priority}\nRapports : ${labels || '—'}\nDéclencheur : ${(TRIGGERS.find(t => t.id === trigger) || { label: trigger }).label}`) + (extra.note ? `\n\n${extra.note}` : '') + (content ? `\n\n${content}` : '');
@@ -340,6 +350,54 @@ async function deliverRule(rule, { trigger, extra = {} }) {
   return result;
 }
 
+/**
+ * Stations (du client, ou celle de la règle) sans aucune vente enregistrée le jour donné.
+ * Compte les ventes non annulées et le carburant saisi aux compteurs d'un quart clôturé ce jour-là.
+ */
+async function stationsWithoutSales(rule, day) {
+  const { rows } = await pool.query(
+    `SELECT s.id, s.name FROM stations s
+      WHERE s.client_id = $1 AND s.active AND s.suspended_at IS NULL AND ($2::bigint IS NULL OR s.id = $2)
+        AND NOT EXISTS (SELECT 1 FROM sales v WHERE v.station_id = s.id AND v.status <> 'annule' AND v.sold_at >= $3::date AND v.sold_at < $3::date + 1)
+        AND NOT EXISTS (SELECT 1 FROM shifts q JOIN meter_readings m ON m.shift_id = q.id
+                         WHERE q.station_id = s.id AND q.status <> 'annule' AND q.closed_at >= $3::date AND q.closed_at < $3::date + 1 AND m.index_end > m.index_start)
+      ORDER BY s.name`,
+    [rule.client_id, rule.station_id ?? null, day.toISOString().slice(0, 10)]);
+  return rows.map(x => ({ id: Number(x.id), name: x.name }));
+}
+
+/** Rappel de saisie : chaque destinataire n'est averti que pour ses propres stations. Retourne true si un message est parti. */
+async function deliverSalesReminder(rule, day, { test = false } = {}) {
+  const missing = await stationsWithoutSales(rule, day);
+  if (!missing.length && !test) return false;
+  const ids = (rule.recipient_user_ids || []).map(Number);
+  const { rows: users } = await pool.query(
+    `SELECT u.id, r.code AS role, ARRAY(SELECT us.station_id FROM user_stations us WHERE us.user_id = u.id) AS stations
+       FROM users u LEFT JOIN roles r ON r.id = u.role_id
+      WHERE u.id = ANY($1::bigint[]) AND u.client_id = $2 AND u.active AND u.deleted_at IS NULL`, [ids, rule.client_id]);
+  const groups = new Map(); // liste de stations -> destinataires
+  for (const u of users) {
+    const own = (u.stations || []).map(Number);
+    const mine = own.length ? missing.filter(s => own.includes(s.id)) : (u.role === 'ADMIN' ? missing : []);
+    if (!mine.length && !test) continue;
+    const names = mine.map(s => s.name).join(', ');
+    if (!groups.has(names)) groups.set(names, []);
+    groups.get(names).push(Number(u.id));
+  }
+  // Les adresses ajoutées à la main reçoivent la liste complète, une seule fois.
+  if ((rule.email_recipients || []).length) groups.set('\u0000', []);
+  const out = { app: 0, email: 0, errors: [] };
+  for (const [key, userIds] of groups) {
+    const extraMail = key === '\u0000';
+    const names = extraMail ? missing.map(s => s.name).join(', ') : key;
+    const body = rule.body_default + (names ? `\n\nAucune vente enregistrée aujourd'hui : ${names}.` : '') + (test ? '\n\nCeci est un envoi de test.' : '');
+    const res = await deliverRule({ ...rule, body_default: body, recipient_user_ids: userIds, email_recipients: extraMail ? rule.email_recipients : [],
+      delivery_channels: extraMail ? ['email'] : rule.delivery_channels }, { trigger: 'sales_reminder', extra: { noReports: true } });
+    out.app += res.app; out.email += res.email; out.errors.push(...res.errors);
+  }
+  return test ? out : out.app + out.email > 0;
+}
+
 /** Événement métier (ex. création d'un rapport) : déclenche les règles actives correspondantes. */
 async function fireNotificationRules({ clientId, trigger, reportKey, actorUserId, extra = {} }) {
   const { rows } = await pool.query(
@@ -366,12 +424,12 @@ async function dispatchDueNotificationRules() {
 async function dispatchDueRules() {
   {
     const { rows: due } = await pool.query(
-      `SELECT * FROM notification_rules WHERE active = TRUE AND trigger_event = 'on_schedule' AND next_run_at IS NOT NULL AND next_run_at <= now() ORDER BY next_run_at LIMIT 50`);
+      `SELECT * FROM notification_rules WHERE active = TRUE AND trigger_event IN ('on_schedule', 'sales_reminder') AND next_run_at IS NOT NULL AND next_run_at <= now() ORDER BY next_run_at LIMIT 50`);
     let fired = 0;
     for (const rule of due) {
       let next = null;
       if (rule.frequency && rule.frequency !== 'once') {
-        try { next = computeNextRun({ frequency: rule.frequency, scheduled_date: rule.scheduled_date, send_time: rule.send_time || '08:00' }, new Date()); } catch (e) { next = null; }
+        try { next = computeNextRun({ frequency: rule.frequency, scheduled_date: rule.scheduled_date, send_time: rule.send_time || '08:00', weekdays: rule.weekdays }, new Date()); } catch (e) { next = null; }
       }
       // Réservation : une seule instance obtient la ligne ; un envoi unique est désactivé après exécution.
       const { rowCount } = await pool.query(
@@ -379,7 +437,10 @@ async function dispatchDueRules() {
           WHERE id = $1 AND active = TRUE AND next_run_at IS NOT NULL AND next_run_at <= now()`, [rule.id, next]);
       if (!rowCount) continue;
       if (!(await contractAllows(rule))) { await pool.query(`UPDATE notification_rules SET last_error = $2 WHERE id = $1`, [rule.id, 'Notifications automatiques non autorisées par le contrat']).catch(() => {}); continue; }
-      try { await deliverRule(rule, { trigger: 'on_schedule' }); fired++; }
+      try {
+        if (rule.trigger_event === 'sales_reminder') { if (await deliverSalesReminder(rule, new Date(rule.next_run_at))) fired++; }
+        else { await deliverRule(rule, { trigger: 'on_schedule' }); fired++; }
+      }
       catch (e) { console.warn(`[notification-rules] règle ${rule.id} :`, e.message); await pool.query(`UPDATE notification_rules SET last_error = $2 WHERE id = $1`, [rule.id, e.message.slice(0, 500)]).catch(() => {}); }
     }
     return { due: due.length, fired };
@@ -399,7 +460,9 @@ r.post('/notification-rules/:id/test', need('settings.edit', 'user.manage'), wra
   const clientId = await requireClientAdmin(req);
   const { rows: [rule] } = await pool.query('SELECT * FROM notification_rules WHERE id = $1 AND client_id = $2', [+req.params.id, clientId]);
   if (!rule) throw new HttpError(404, 'Règle introuvable');
-  const out = await deliverRule(rule, { trigger: rule.trigger_event, extra: { note: 'Ceci est un envoi de test.' } });
+  const out = rule.trigger_event === 'sales_reminder'
+    ? await deliverSalesReminder(rule, new Date(), { test: true })
+    : await deliverRule(rule, { trigger: rule.trigger_event, extra: { note: 'Ceci est un envoi de test.' } });
   res.json({ ok: out.errors.length === 0 && (out.app + out.email) > 0, ...out });
 }));
 
