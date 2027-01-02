@@ -101,18 +101,18 @@
 .cx-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
 .cx-top button { margin: 0; width: auto; border-radius: 10px; }
 .cx-head { background: var(--c); border: 1px solid var(--bd); border-radius: 18px; overflow: hidden; box-shadow: 0 8px 24px rgba(15, 23, 42, .08); margin-bottom: 12px; text-align: left; }
-.cx-band { display: flex; align-items: center; gap: 18px; padding: 22px; background: linear-gradient(120deg, #0f2340, #1e3a6e); color: #fff; }
-.cx-band .av.big { flex: 0 0 84px; width: 84px; height: 84px; border-radius: 18px; background: #fff; color: #1e3a6e; border: 3px solid rgba(255, 255, 255, .85); display: flex; align-items: center; justify-content: center; object-fit: cover; font-size: 1.7rem; font-weight: 800; }
+.cx-band { display: flex; align-items: center; gap: 18px; padding: 22px; background: var(--hd-bg, var(--sb-bg)); color: #fff; }
+.cx-band .av.big { flex: 0 0 84px; width: 84px; height: 84px; border-radius: 18px; background: var(--c); color: var(--t); border: 3px solid rgba(255, 255, 255, .85); display: flex; align-items: center; justify-content: center; object-fit: cover; font-size: 1.7rem; font-weight: 800; }
 .cx-id { min-width: 0; }
-.cx-code { display: block; color: #a9bfe6; font-size: 12px; letter-spacing: .06em; }
+.cx-code { display: block; color: rgba(255, 255, 255, .7); font-size: 12px; letter-spacing: .06em; }
 .cx-band h2 { margin: 2px 0 4px; color: #fff; font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
-.cx-line { color: #d5e0f5; font-size: 13px; }
+.cx-line { color: rgba(255, 255, 255, .86); font-size: 13px; }
 .cx-line span + span::before { content: ' · '; }
 .cx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .cx-chips span { border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; }
-.cx-chips .ok { background: #dcfce7; color: #166534; }
-.cx-chips .ko { background: #fee2e2; color: #991b1b; }
-.cx-chips .gold { background: #fef3c7; color: #92400e; }
+.cx-chips .ok { background: var(--g-bg); color: var(--g-text); }
+.cx-chips .ko { background: var(--r-bg); color: var(--r-text); }
+.cx-chips .gold { background: var(--o-bg); color: var(--o-text); }
 .cx-contact { display: flex; border-bottom: 1px solid var(--bd); }
 .cx-contact a { flex: 1; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 12px 6px; color: var(--p); font-weight: 700; font-size: 13px; text-decoration: none; }
 .cx-contact a + a { border-left: 1px solid var(--bd); }

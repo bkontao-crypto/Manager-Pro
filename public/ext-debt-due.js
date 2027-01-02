@@ -48,7 +48,7 @@
   var CSS = '.dd-sec{margin:14px 0}.dd-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--m)}'
     + '.dd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}'
     + '.dd-card{background:var(--c);border:1px solid var(--bd);border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.07);text-align:left}'
-    + '.dd-head{display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(135deg,#0f2a5f,#1d4ed8);color:#fff}'
+    + '.dd-head{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--hd-bg,var(--sb-bg));color:#fff}'
     + '.dd-av{flex:0 0 44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);font-weight:800}'
     + '.dd-who{flex:1;min-width:0}.dd-who h3{margin:0;font-size:18px;color:#fff;overflow-wrap:anywhere}.dd-who small{color:rgba(255,255,255,.8)}'
     + '.dd-sum{text-align:right}.dd-sum small{display:block;color:rgba(255,255,255,.8)}.dd-sum b{font-size:17px;white-space:nowrap}'

@@ -57,3 +57,25 @@
 #pg .onboard-grid > .onboard-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 #pg .onboard-card > div:first-child { width: 100%; }
 #pg .onboard-card > button { margin-top: auto; }
+
+/* En-tête de la liste Clients : uniquement les couleurs du système (2027-01-02) */
+.cl-head { background: var(--hd-bg, var(--sb-bg)); color: #fff; border-radius: 18px; padding: 18px 20px; margin-bottom: 14px; box-shadow: var(--shadow); text-align: left; }
+.cl-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.cl-top h2 { margin: 0; color: #fff; font-size: 1.4rem; }
+.cl-top #pt-count { font-size: 13px; opacity: .8; }
+#pg .cl-top button { margin: 0; width: auto; background: var(--c); color: var(--p-text, var(--p)) !important; border-radius: 10px; font-weight: 700; }
+.cl-due { margin-top: 14px; }
+.cl-due small { display: block; font-size: 12px; opacity: .8; }
+.cl-due b { display: block; font-size: 1.7rem; overflow-wrap: anywhere; }
+.cl-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cl-stats span { border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; padding: 3px 12px; font-size: 12px; }
+.cl-more { margin-top: 12px; border-top: 1px solid rgba(255, 255, 255, .18); padding-top: 10px; }
+.cl-more summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+.cl-more > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#pg .cl-more button { margin: 0; width: auto; background: var(--c); color: var(--t) !important; border-radius: 10px; font-size: 13px; }
+.cl-head ~ #pt-wrap .pc-media { background: var(--pl); }
+@media (max-width: 640px) {
+  .cl-head { padding: 16px; }
+  .cl-more > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #pg .cl-more button { width: 100%; }
+}
