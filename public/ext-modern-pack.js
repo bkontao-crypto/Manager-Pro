@@ -708,8 +708,8 @@
   };
 
   Object.assign(V, {
-    reconcile: ['Rapprochement', 'report.view|finance.view|shift.close'],
-    mmcomm: ['Commissions Mobile Money', 'finance.view|cash.manage|money.manage']
+    reconcile: ['Rapprochement', 'report.view|finance.view'],
+    mmcomm: ['Commissions Mobile Money', 'finance.view|report.view']
   });
   Object.assign(VM, { reconcile: vReconciliation, mmcomm: vMmCommission });
   if (typeof NAV_ICONS !== 'undefined') {
