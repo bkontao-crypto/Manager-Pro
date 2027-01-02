@@ -1132,64 +1132,6 @@ body.focus-mode .focus-quick select {
   background: color-mix(in srgb, var(--p, #0a6b5c) 22%, transparent);
 }
 
-/* ========== Navigation horizontale (desktop large) — Point 7 ==========
-   Active via body.nav-horizontal (bascule depuis le shell).
-   Les sous-menus restent accessibles ; sur mobile, retour au tiroir vertical. */
-@media (min-width: 960px) {
-  body.nav-horizontal #app.ready {
-    flex-direction: column;
-  }
-  body.nav-horizontal nav#nav.nav2 {
-    width: 100% !important;
-    max-width: 100%;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    border-right: 0;
-    border-bottom: 1px solid var(--bd);
-    padding: 6px 10px;
-    overflow: visible;
-  }
-  body.nav-horizontal nav#nav.nav2.collapsed {
-    width: 100% !important;
-  }
-  body.nav-horizontal nav#nav .nav-head {
-    flex: none;
-    margin-right: 12px;
-    border-bottom: 0;
-    padding-bottom: 0;
-  }
-  body.nav-horizontal nav#nav .nav-scroll {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    gap: 4px;
-    flex: 1;
-    max-height: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  body.nav-horizontal nav#nav .nav-scroll::-webkit-scrollbar { height: 6px; }
-  body.nav-horizontal nav#nav .nav-group,
-  body.nav-horizontal nav#nav .nav-node {
-    flex: none;
-  }
-  body.nav-horizontal nav#nav .nav-parent,
-  body.nav-horizontal nav#nav a[role="menuitem"] {
-    white-space: nowrap;
-  }
-  body.nav-horizontal #pg {
-    flex: 1;
-    min-height: 0;
-  }
-}
-@media (max-width: 959px) {
-  body.nav-horizontal nav#nav.nav2 {
-    /* mobile : conserver le comportement vertical / tiroir existant */
-  }
-}
-
 /* ---------- Pack modernisation ---------- */
 .empty-state {
   text-align: center;

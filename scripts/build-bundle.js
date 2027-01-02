@@ -63,7 +63,7 @@ const BUNDLES = [
     '/ext-magasins.js', '/ext-vendeurs.js', '/ext-purchase-orders.js',
     '/ext-sale-shift.js', '/ext-stock-reports.js', '/ext-alert-config.js',
     '/ext-tanks.js', '/ext-fleet.js', '/ext-notif-rules.js', '/ext-fiscal.js',
-    '/ext-fiscal-wizard.js', '/ext-fiscal-admin.js', '/ext-proposals.js', '/ext-shell.js',
+    '/ext-fiscal-wizard.js', '/ext-proposals.js', '/ext-shell.js',
     '/ext-nav-colors.js', '/ext-aggregates.js',
     '/ext-dash-range.js', '/ext-design.js', '/ext-direction.js',
     '/ext-pilotage-pdf.js', '/ext-export-all.js', '/ext-form-drafts.js',

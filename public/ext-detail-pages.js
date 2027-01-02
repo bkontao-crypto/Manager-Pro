@@ -30,41 +30,10 @@
     s.textContent = `.detail-page{max-width:min(1500px,100%);margin:0 auto;width:100%;box-sizing:border-box}.detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.detail-head h2{margin:0;font-size:clamp(1.15rem,2.5vw,1.55rem);word-break:break-word}.detail-meta{color:var(--m);font-size:13px;margin-top:5px}.detail-tabs{display:flex;flex-direction:row;flex-wrap:nowrap;width:100%;gap:clamp(4px,1vw,8px);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;border-bottom:1px solid var(--bd);padding:8px 0 12px;margin:12px 0}.detail-tabs::-webkit-scrollbar{height:4px}.detail-tabs button{flex:0 0 auto;min-width:max-content;margin:0;white-space:nowrap;text-align:center;font-size:clamp(11px,1.5vw,14px);padding:clamp(7px,1.2vw,10px) clamp(8px,1.6vw,16px)}.detail-tabs button.on{background:var(--a);color:#fff}.detail-pane[hidden]{display:none!important}.detail-stat{min-width:0}.detail-stat small{display:block;color:var(--m);margin-bottom:6px}.detail-stat b{font-size:clamp(1rem,2vw,1.15rem)}.detail-empty{color:var(--m);padding:18px 4px}.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}.detail-actions{display:flex;gap:8px;flex-wrap:wrap}.detail-chart{height:min(230px,40vw);max-width:100%;margin:14px 0}@media (max-width:640px){.detail-head{flex-direction:column;align-items:stretch}.detail-actions button{flex:1 1 auto;min-width:calc(50% - 4px)}}`;
     document.head.appendChild(s);
   }
-  const CLIENT_DASH_KEYS = {
-    cards: [['revenue', "Chiffre d'affaires"], ['fuel', 'Ventes carburant'], ['products', 'Ventes produits'], ['expenses', 'Dépenses'], ['net', 'Résultat net (CA − dépenses)'], ['margin', 'Marge brute'], ['margin_pct', 'Taux de marge brute'], ['profit', 'Résultat de gestion'], ['cash', 'Liquidités caisse'], ['receivables', 'Créances clients'], ['payables', 'Dettes fournisseurs'], ['low_stock', 'Stock bas'], ['open_shift', 'Quarts ouverts'], ['alerts', 'Alertes non lues']],
-    charts: [['daily_revenue', 'Graphique CA journalier'], ['payments_by_method', 'Répartition paiements']],
-    sections: [['profile', 'Profil connecté / date'], ['recent_activity', 'Activité récente'], ['shifts', 'Liste quarts ouverts'], ['low_stock_list', 'Liste stock bas'], ['fuel_by_product', 'Carburant par produit'], ['shortcuts', 'Raccourcis modules']]
-  };
-  const CLIENT_DASH_SHORTCUTS = ['jour', 'caisse', 'quart', 'ventes', 'cli', 'four', 'prod', 'pompes', 'alert', 'exports', 'audit', 'param', 'emp'];
-  function clientDashChecks(clientId, group, values) {
-    return CLIENT_DASH_KEYS[group].map(([key, label]) => `<label style="display:flex;align-items:center;gap:8px;margin:5px 0"><input type="checkbox" id="client_dash_${clientId}_${group}_${key}" ${values && values[key] === false ? '' : 'checked'}> ${escv(label)}</label>`).join('');
-  }
-  window.saveClientDashboardConfig = async function (clientId) {
-    try {
-      const value = {};
-      for (const group of Object.keys(CLIENT_DASH_KEYS)) {
-        value[group] = {};
-        CLIENT_DASH_KEYS[group].forEach(([key]) => { value[group][key] = !!document.getElementById(`client_dash_${clientId}_${group}_${key}`)?.checked; });
-      }
-      const shortcuts = (document.getElementById(`client_dash_${clientId}_shortcuts`)?.value || '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
-      value.shortcuts = shortcuts;
-      const existing = await G(`/admin/clients/${clientId}/dashboard-config`);
-      value.by_role = existing.config?.by_role || {};
-      await api('PUT', `/admin/clients/${clientId}/dashboard-config`, { value });
-      toast('Configuration Dashboard de ce client enregistrée.', 'success');
-      go('clientdetail', clientId);
-    } catch (e) { toast(errMsg(e), 'error'); }
-  };
-  window.resetClientDashboardConfig = async function (clientId) {
-    if (!confirm('Réinitialiser la configuration Dashboard de ce client aux valeurs par défaut ?')) return;
-    try { await api('DELETE', `/admin/clients/${clientId}/dashboard-config`); toast('Configuration Dashboard réinitialisée.', 'success'); go('clientdetail', clientId); }
-    catch (e) { toast(errMsg(e), 'error'); }
-  };
-
   function goBackToList(k) { return `<button class="b2" onclick="go('${k}')">← Retour à la liste</button>`; }
 
   window.showCli = function (id) { return go('clidet', Number(id)); };
-  window.showSup = window.showFour = function (id) { return go('supdet', Number(id)); };
+  window.showSup = function (id) { return go('supdet', Number(id)); };
 
   VM.clidet = async function () {
     detailStyle();
@@ -171,31 +140,12 @@
     } catch (e) { toast(errMsg(e),'error'); if (submit) submit.disabled = false; }
     return false;
   };
-  window.createCustomerInvoice = async function (customerId) { return go('clidet', Number(customerId)); };
 
-  window.submitSupplierOrder = async function (event, supplierId) {
-    event.preventDefault();
-    if (!can('purchase.manage')) { toast('Permission de commande refusée','error'); return false; }
-    const formEl = event.currentTarget, d = Object.fromEntries(new FormData(formEl).entries()), items = [];
-    for (let i=1;i<=3;i++) {
-      const productId = Number(d['p'+i] || 0), quantity = Number(d['q'+i] || 0), unitCost = Number(d['c'+i] || 0);
-      if (!productId && quantity === 0 && unitCost === 0) continue;
-      if (!Number.isInteger(productId) || productId < 1 || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost <= 0) {
-        toast(`Vérifiez le produit, la quantité et le coût unitaire de la ligne ${i}.`,'error'); return false;
-      }
-      items.push({product_id:productId,quantity,unit_cost:unitCost});
-    }
-    if (!items.length) { toast('Ajoutez au moins une ligne de produit.','error'); return false; }
-    const submit = formEl.querySelector('[type="submit"]'); if (submit) submit.disabled = true;
-    try { await Po('/purchases',{supplier_id:Number(supplierId),items}); toast('Bon de commande créé.','success'); go('supdet',Number(supplierId)); }
-    catch(e) { toast(errMsg(e),'error'); if(submit)submit.disabled=false; }
-    return false;
-  };
   window.addPOForSupplier = async function (supplierId) { return go('supdet', Number(supplierId)); };
 
   // showCli / showSup : profil plein écran (comme fiche fournisseur)
   window.showCli = function (id) { return go('clidet', Number(id)); };
-  window.showSup = window.showFour = function (id) { return go('supdet', Number(id)); };
+  window.showSup = function (id) { return go('supdet', Number(id)); };
   // Bandeau par défaut du client (Super Admin) : l'image est recadrée au format 3:1, redimensionnée (1600 px max) et compressée en WebP
   // (JPEG si le navigateur ne sait pas encoder le WebP) avant l'envoi, pour un chargement rapide chez le client. Le serveur refuse au-delà de 400 Ko.
   const BN_W = 1600, BN_H = 533, BN_TARGET = 150 * 1024, BN_MAX = 400 * 1024;
@@ -479,11 +429,8 @@
       <div class="card"><h4>Restaurer ce client</h4>${backupStatus.client_restore_enabled ? `<label>Archive de sauvegarde (.json.gz)<input type="file" id="client_restore_file_${id}" accept=".json,.json.gz,.gz,application/json,application/gzip"></label><label>Mot de passe Super Admin<input type="password" id="client_restore_password_${id}" autocomplete="current-password"></label><button class="b2" onclick="restoreClientBackup(${id})">Confirmer la restauration de ce client</button>` : '<p>Restauration désactivée par sécurité. Activez CLIENT_RESTORE_ENABLED=1 après validation sur une base de test.</p>'}</div>
       <div class="card"><h4>Réinitialiser les données opérationnelles de ce client</h4><p class="warn err">Cette action supprime les données métier de ce client uniquement. Elle conserve la fiche client, le contrat, les stations et les comptes utilisateurs. Une sauvegarde isolée préalable est créée automatiquement.</p>${backupStatus.client_reset_enabled ? `<label>Saisir exactement REINITIALISER CE CLIENT<input id="client_reset_confirmation_${id}" autocomplete="off"></label><label>Mot de passe Super Admin<input type="password" id="client_reset_password_${id}" autocomplete="current-password"></label><button class="danger" onclick="resetClientData(${id})">Réinitialiser ce client</button>` : '<p>Réinitialisation désactivée par sécurité. Activez CLIENT_RESET_ENABLED=1 après validation sur une base de test.</p>'}</div>
       <div class="card"><h4>Supprimer définitivement ce compte client</h4><p class="warn err">Action irréversible, réservée au Super Admin. Elle supprime la fiche client, ses stations, tous ses comptes utilisateurs, toutes ses données et tous ses fichiers (photos, logos, justificatifs) pour libérer de l’espace. Les factures de la plateforme sont conservées. Une archive finale est créée puis téléchargée : conservez-la, c’est la seule trace des données.</p>${backupStatus.client_delete_enabled ? `<label>Saisir le nom exact du client : ${esc(c.name || '')}<input id="client_delete_name_${id}" autocomplete="off"></label><label>Saisir exactement SUPPRIMER DEFINITIVEMENT CE CLIENT<input id="client_delete_confirmation_${id}" autocomplete="off"></label><label>Mot de passe Super Admin<input type="password" id="client_delete_password_${id}" autocomplete="current-password"></label><button class="danger" onclick="deleteClientPermanently(${id})">Supprimer définitivement ce client</button>` : '<p>Suppression définitive désactivée par sécurité. Activez CLIENT_DELETE_ENABLED=1 après essai sur une base de test.</p>'}</div><button class="b2" onclick="go('param')">Paramètres de sauvegarde de la plateforme</button></div>`;
-    const dashResponse = await G('/admin/clients/' + id + '/dashboard-config').catch(() => null);
-    const dashCfg = dashResponse?.config || {};
-    const dashboardHtml = dashResponse ? `<div class="card" style="text-align:left"><h3>Configuration Dashboard · ${esc(c.name || 'Client')}</h3><p class="detail-meta">Ces réglages sont propres à ce client et partagés par ses stations. Modifier le client sélectionné ne modifie pas les autres comptes clients.</p><h4>Cartes KPI</h4>${clientDashChecks(id, 'cards', dashCfg.cards)}<h4>Graphiques</h4>${clientDashChecks(id, 'charts', dashCfg.charts)}<h4>Sections</h4>${clientDashChecks(id, 'sections', dashCfg.sections)}<h4>Raccourcis</h4><p class="detail-meta">Codes autorisés : ${CLIENT_DASH_SHORTCUTS.join(', ')}</p><input id="client_dash_${id}_shortcuts" class="q" style="width:100%" value="${escv((dashCfg.shortcuts || []).join(', '))}"><div class="detail-actions" style="margin-top:12px"><button onclick="saveClientDashboardConfig(${id})">Enregistrer la configuration</button><button class="b2" onclick="resetClientDashboardConfig(${id})">Réinitialiser</button></div></div>` : '<p class="warn">Impossible de charger la configuration Dashboard. Vérifiez la migration 055 et les droits Super Admin.</p>';
-    const tabsHtml = tabs('admin-client-detail', [['overview','Vue d’ensemble'],['contract','Contrat / abonnement'],['users','Utilisateurs'],['modules','Modules'],['usage','Utilisation'],['dashboard','Configuration'],['history','Historique'],['maintenance','Sauvegardes / restauration']], 'overview');
-    const cpTabIcons = { overview: 'chart', contract: 'doc', users: 'users', modules: 'box', usage: 'trend', dashboard: 'gear', history: 'hist', maintenance: 'save' };
+    const tabsHtml = tabs('admin-client-detail', [['overview','Vue d’ensemble'],['contract','Contrat / abonnement'],['users','Utilisateurs'],['modules','Modules'],['usage','Utilisation'],['history','Historique'],['maintenance','Sauvegardes / restauration']], 'overview');
+    const cpTabIcons = { overview: 'chart', contract: 'doc', users: 'users', modules: 'box', usage: 'trend', history: 'hist', maintenance: 'save' };
     const cpTabs = tabsHtml.replace(/data-pane="(\w+)"><span class="pp-ti" aria-hidden="true">[^<]*<\/span>/g, (m, k) => `data-pane="${k}"><span class="pp-ti" aria-hidden="true">${cpIcon(cpTabIcons[k])}</span>`);
     const [bannerHtml, adsHtml, bannerCfg, adCfg, logo] = await Promise.all([
       typeof renderClientBannerEditor === 'function' ? renderClientBannerEditor(id) : '',
@@ -497,7 +444,7 @@
     const meta = [`Compte Client #${id}`, 'Fiche Administrative Super Admin', c.code ? 'ID Client: ' + c.code : '', c.created_at ? 'Créé le ' + cpDate(c.created_at) : ''].filter(Boolean);
     const hero = `<header class="cp-hero"><div class="cp-cover" style="background-image:linear-gradient(rgba(12,30,58,.72),rgba(12,30,58,.55)),url('${escv(cover)}')"></div><div class="cp-logo"><div class="cp-avatar">${logo ? `<img src="${escv(logo)}" alt="Logo de la station">` : escv(initials)}</div><span>Logo Station</span></div><h2>${esc(c.name || 'Client')}${c.status === 'actif' ? ' <span class="cp-check" title="Compte actif">✓</span>' : ''}</h2><div class="cp-meta">${meta.map(escv).join(' <i>•</i> ')}</div>${cpBadge(state, days)}<div class="cp-actions"><button class="cp-primary" onclick="go('caps')" title="Retirer une permission à toute une station">${cpIcon('lock')} Plafonds de droits</button><button class="b2" onclick="go('clients')">${cpIcon('back')} Liste des clients</button></div></header>`;
     const switches = `<div class="cp-rows">${cpSwitch('banner', 'Bandeau par défaut', !!(bannerCfg && bannerCfg.has_image))}${cpSwitch('ads', 'Publicité personnalisée', !!(adCfg && adCfg.enabled && adCfg.published))}</div>`;
-    const html = `<div class="detail-page cp-page">${hero}${cpTabs}${switches}${pane('admin-client-detail','overview',true,overview)}${pane('admin-client-detail','contract',false,contractHtml)}${pane('admin-client-detail','users',false,usersHtml)}${pane('admin-client-detail','modules',false,modsHtml)}${pane('admin-client-detail','usage',false,typeof renderClientUsagePane === 'function' ? await renderClientUsagePane(id) : '<p class="detail-empty">Utilisation indisponible.</p>')}${pane('admin-client-detail','dashboard',false,dashboardHtml)}${pane('admin-client-detail','history',false,historyHtml)}${pane('admin-client-detail','maintenance',false,maintenanceHtml)}${pane('admin-client-detail','banner',false,bannerHtml)}${pane('admin-client-detail','ads',false,adsHtml)}</div>`;
+    const html = `<div class="detail-page cp-page">${hero}${cpTabs}${switches}${pane('admin-client-detail','overview',true,overview)}${pane('admin-client-detail','contract',false,contractHtml)}${pane('admin-client-detail','users',false,usersHtml)}${pane('admin-client-detail','modules',false,modsHtml)}${pane('admin-client-detail','usage',false,typeof renderClientUsagePane === 'function' ? await renderClientUsagePane(id) : '<p class="detail-empty">Utilisation indisponible.</p>')}${pane('admin-client-detail','history',false,historyHtml)}${pane('admin-client-detail','maintenance',false,maintenanceHtml)}${pane('admin-client-detail','banner',false,bannerHtml)}${pane('admin-client-detail','ads',false,adsHtml)}</div>`;
     setTimeout(() => { const root = document.getElementById('pg'); if (root) bindTabs(root); }, 0);
     return html;
   };

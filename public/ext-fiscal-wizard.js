@@ -205,7 +205,6 @@
       render();
     } catch (e) { toast(e.message || 'Assistant indisponible', 'error'); }
   };
-  window.fiscalAct = window.fiscalWizardOpen;
   window.fiscalDeact = async function (code) {
     const reason = prompt('Motif de la désactivation (5 caractères minimum). Les périodes déjà clôturées restent figées.');
     if (reason === null) return;

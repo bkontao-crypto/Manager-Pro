@@ -76,7 +76,6 @@
     } catch (_) { /* silencieux : le bandeau ne doit jamais gêner l'application */ }
     finally { busy = false; }
   }
-  window.refreshLicenseTicker = function () { return refresh(true); };
   window.addEventListener('resize', function () { var b = bar(); if (b && shown) mk(shown, b.classList.contains('lic-urgent') ? 3 : 15); });
   function start() { refresh(false); setInterval(function () { refresh(false); }, TICK_MS); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

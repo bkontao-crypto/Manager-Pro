@@ -1555,6 +1555,7 @@ r.post('/me/license/renewal-request', body(z.object({
   if (req.user.is_global) {
     throw new HttpError(400, "L'administrateur principal n'a pas besoin de demander un renouvellement");
   }
+  if (req.user.role !== 'ADMIN') throw new HttpError(403, 'Seul l’administrateur peut demander un renouvellement.');
   const contract = await loadContractForUser(req.user.id, false);
   if (!contract || !contract.client_id) {
     throw new HttpError(400, 'Aucun client lié à votre compte');

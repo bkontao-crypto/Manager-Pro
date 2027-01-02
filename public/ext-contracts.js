@@ -554,7 +554,7 @@
           L'accès à cette application est actuellement suspendu.</p>
           <p style="font-size:13px;color:var(--m)">Veuillez contacter l'administrateur principal ou le développeur afin de renouveler votre licence.</p>
           <p style="font-size:12px;color:var(--m)">Expiration : ${esc(q.expires_at ? new Date(q.expires_at).toLocaleString() : '—')}</p>
-          <button onclick="requestRenewal()">Demander un renouvellement</button>
+          ${ME.role === 'ADMIN' ? '<button onclick="requestRenewal()">Demander un renouvellement</button>' : ''}
         </div>`;
       }
       const qs = q.quotas || {};
@@ -1129,8 +1129,8 @@
     const histRows = (hist.history || []).map(h => [fd(h.performed_at), esc(OPS[h.operation] || h.operation || '—'), h.new_status ? licTag(h.new_status) : '—', fd(h.new_starts_at), h.is_indefinite ? 'Sans expiration' : fd(h.new_expires_at), esc(durLabel(h.duration_value, h.duration_unit, h.is_indefinite))]);
     const reqRows = (hist.requests || []).map(r => [fd(r.requested_at), esc(durLabel(r.preferred_duration_value, r.preferred_duration_unit, r.preferred_duration_unit === 'indefinite')), `<span class="tag ${r.status === 'accepted' ? 'g' : r.status === 'pending' ? 'o' : 'x'}">${esc(REQ[r.status] || r.status)}</span>`, fd(r.processed_at)]);
     const history = `<div class="card sub-card"><h3 class="sub-title">Historique des abonnements</h3>${histRows.length ? subTable(['Date', 'Opération', 'Statut', 'Début', 'Fin', 'Durée'], histRows) : '<div class="sub-empty">Aucun historique d’abonnement pour le moment.</div>'}${reqRows.length ? `<h4 class="sub-sub">Demandes de renouvellement</h4>${subTable(['Envoyée le', 'Durée souhaitée', 'État', 'Traitée le'], reqRows)}` : ''}</div>`;
-    return `<h2>Abonnement</h2><p class="muted">Consultez les informations de votre licence et demandez son renouvellement avant la date d’échéance.</p>
-<div class="card sub-card"><div class="sub-head"><h3 class="sub-title">Détails de votre abonnement</h3><button type="button" class="sub-cta" onclick="subOpenRequest()">Envoyer la demande</button></div>${subTable(['Information', 'Détail'], [['État', licTag(st.status)], ['Date de fin', date], ['Jours restants', st.days_remaining == null ? '—' : st.days_remaining], ['Renouvellement', 'Envoyez une demande avant la fin de la période en cours pour éviter une interruption.']])}${st.message ? `<p class="sub-msg">${esc(st.message)}</p>` : ''}</div>
+    return `<h2>Abonnement</h2><p class="muted">${ME.role === 'ADMIN' ? 'Consultez les informations de votre licence et demandez son renouvellement avant la date d’échéance.' : 'Consultez les informations de votre licence. Le renouvellement est demandé par votre administrateur.'}</p>
+<div class="card sub-card"><div class="sub-head"><h3 class="sub-title">Détails de votre abonnement</h3>${ME.role === 'ADMIN' ? '<button type="button" class="sub-cta" onclick="subOpenRequest()">Envoyer la demande</button>' : ''}</div>${subTable(['Information', 'Détail'], [['État', licTag(st.status)], ['Date de fin', date], ['Jours restants', st.days_remaining == null ? '—' : st.days_remaining], ['Renouvellement', 'Envoyez une demande avant la fin de la période en cours pour éviter une interruption.']])}${st.message ? `<p class="sub-msg">${esc(st.message)}</p>` : ''}</div>
 <div class="g">${card('SARALI ORANGE', pay.orange_qr)}${card('Malitel', pay.malitel_qr)}</div>${pay.details ? `<div class="card" style="white-space:pre-wrap;line-height:1.6"><h3>Détails de paiement</h3>${esc(pay.details)}</div>` : ''}
 ${droitsCard}
 ${history}`;

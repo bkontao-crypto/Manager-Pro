@@ -149,7 +149,6 @@
     "test:dashboard-date-range-static": "node test/dashboard-date-range-static.js",
     "test:dashboard-period-filter-static": "node test/dashboard-period-filter-static.js",
     "test:csv-export-safety": "node test/csv-export-safety-unit.js",
-    "test:client-dashboard-config-static": "node test/client-dashboard-config-static.js",
     "test:restore-connection-security": "node test/restore-connection-security-unit.js && node test/restore-connection-security-static.js",
     "test:pdf-logo-columns-static": "node test/pdf-logo-columns-static.js",
     "test:messaging-attachment-security": "node test/messaging-attachment-security-static.js",

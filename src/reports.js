@@ -437,60 +437,9 @@ r.get('/dashboard/overview', need('report.view', 'finance.view'), wrap(async (re
   });
 }));
 
-// A3 — configuration Dashboard administrée dans la fiche de chaque client (Super Admin uniquement).
-r.get('/admin/clients/:id/dashboard-config', wrap(async (req, res) => {
-  if (!req.user.is_global) throw new HttpError(403, 'Réservé au Super Admin.');
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Identifiant client invalide.');
-  const { rows: clientRows } = await pool.query('SELECT id, name FROM clients WHERE id = $1', [id]);
-  if (!clientRows[0]) throw new HttpError(404, 'Client introuvable.');
-  const { rows } = await pool.query('SELECT config, updated_at FROM client_dashboard_configs WHERE client_id = $1', [id]);
-  const defaults = require('./admin').KEYS.dashboard_config.def;
-  res.json({ client_id: id, client_name: clientRows[0].name, configured: !!rows[0], config: rows[0]?.config || defaults, updated_at: rows[0]?.updated_at || null });
-}));
-
-r.put('/admin/clients/:id/dashboard-config', wrap(async (req, res) => {
-  if (!req.user.is_global) throw new HttpError(403, 'Réservé au Super Admin.');
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Identifiant client invalide.');
-  const { rows: clientRows } = await pool.query('SELECT id FROM clients WHERE id = $1', [id]);
-  if (!clientRows[0]) throw new HttpError(404, 'Client introuvable.');
-  const parsed = require('./admin').KEYS.dashboard_config.schema.safeParse(req.body?.value);
-  if (!parsed.success) throw new HttpError(400, 'Configuration Dashboard invalide.', parsed.error.issues.map(x => x.path.join('.') + ' : ' + x.message));
-  const { rows: oldRows } = await pool.query('SELECT config FROM client_dashboard_configs WHERE client_id = $1', [id]);
-  await pool.query(`INSERT INTO client_dashboard_configs(client_id, config, updated_by, updated_at)
-    VALUES ($1, $2::jsonb, $3, now())
-    ON CONFLICT (client_id) DO UPDATE SET config = EXCLUDED.config, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-    [id, JSON.stringify(parsed.data), req.user.id]);
-  await audit(pool, req, 'paramètres', 'Configuration Dashboard du client #' + id, 'client_dashboard_configs', id, oldRows[0]?.config || null, parsed.data);
-  res.json({ ok: true, client_id: id });
-}));
-
-r.delete('/admin/clients/:id/dashboard-config', wrap(async (req, res) => {
-  if (!req.user.is_global) throw new HttpError(403, 'Réservé au Super Admin.');
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Identifiant client invalide.');
-  const { rowCount } = await pool.query('DELETE FROM client_dashboard_configs WHERE client_id = $1', [id]);
-  await audit(pool, req, 'paramètres', 'Réinitialisation configuration Dashboard du client #' + id, 'client_dashboard_configs', id);
-  res.json({ ok: true, client_id: id, reset: rowCount > 0 });
-}));
-
 r.get('/dashboard/config', wrap(async (req, res) => {
   const { getSetting } = require('./admin');
-  let cfg = null;
-  // Compatibilité avec les anciens comptes sans client_id directement renseigné :
-  // le rattachement est alors dérivé de leur station courante, jamais d'un paramètre client fourni.
-  let clientId = req.user.client_id || null;
-  if (!clientId && !req.user.is_global) {
-    const { rows: stationRows } = await pool.query('SELECT client_id FROM stations WHERE id = $1', [req.sid]);
-    clientId = stationRows[0]?.client_id || null;
-  }
-  // La configuration du client prime sur l'ancien réglage par station.
-  if (clientId) {
-    const { rows } = await pool.query('SELECT config FROM client_dashboard_configs WHERE client_id = $1', [clientId]);
-    if (rows[0]) cfg = rows[0].config;
-  }
-  if (!cfg) cfg = await getSetting(req.sid, 'dashboard_config');
+  const cfg = await getSetting(req.sid, 'dashboard_config');
   const role = req.user.role || 'EMPLOYE';
   const roleOverride = cfg.by_role && cfg.by_role[role];
 

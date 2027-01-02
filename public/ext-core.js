@@ -1067,10 +1067,6 @@ window.payrollActivateAll = async function () {
   }
 };
 
-// Compat anciens handlers
-window.actEnable = (code) => openPayrollActivate(code, false);
-window.actDisable = (code) => payrollDeactivate(code);
-
 /* ---------- Audit RH / Paie (Phase 14) ---------- */
 let AUD_FROM = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
 let AUD_TO = new Date().toISOString().slice(0, 10);

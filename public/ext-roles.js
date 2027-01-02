@@ -26,16 +26,6 @@
       ${T(['Code', 'Libellé'], (perms || []).map(p => [esc(p.code), esc(p.label)]))}`;
   }
 
-  window.roleNew = safe(async () => {
-    form('Nouveau rôle', [
-      ['code', 'Code (MAJUSCULES_SANS_ESPACE)'],
-      ['label', 'Libellé']
-    ], {}, async d => {
-      await Po('/admin/roles', { code: String(d.code).toUpperCase(), label: d.label, permissions: [] });
-      closeM(); toast('Rôle créé', 'success'); go('roles');
-    });
-  });
-
   // Édition des permissions d'un rôle : cases à cocher regroupées par domaine (remplace la saisie de codes en texte libre)
   window.roleEditPerms = safe(async (code, current) => {
     const all = await G('/admin/permissions').catch(() => []);
