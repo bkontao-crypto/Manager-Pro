@@ -131,6 +131,21 @@ body:has(.pp) #smp-calc-btn{display:none!important}
 .pp .pp-fr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.12);font-size:13px;font-weight:700;color:#e2e8f0}
 .pp .pp-fr small{margin-left:8px;font-weight:600;color:#94a3b8}
 .pp .pp-fr b{color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* En-tête de l'accueil : uniquement les couleurs du système (2027-01-02) */
+.pp .pp-head{background:var(--hd-bg,var(--sb-bg));color:#fff;border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.pp .pp-head .pp-ini{flex:0 0 56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--t);font-weight:800;font-size:19px}
+.pp .pp-head .pp-id{min-width:0}
+.pp .pp-head .pp-hi{font-size:12px;opacity:.75}
+.pp .pp-head .pp-name{color:#fff}
+.pp .pp-head .pp-st{color:inherit;opacity:.85;text-transform:none;letter-spacing:0;font-weight:600;overflow-wrap:anywhere}
+.pp .pp-head .pp-day{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.18);font-size:12px;opacity:.8}
+.pp .pp-head .pp-day::first-letter{text-transform:uppercase}
+.pp .pp-head .pp-q{display:inline-flex;margin-top:8px;padding:5px 12px;border-radius:999px;background:var(--g-bg);color:var(--g-text)}
+.pp .pp-head .pp-q.off{background:var(--o-bg);color:var(--o-text)}
+.pp .pp-head .pp-timer{background:transparent;color:inherit;padding:0}
+.pp .pp-head .pp-acts{border-top:0;padding-top:0}
+#pg .pp .pp-head .pp-acts .pp-mini{min-height:42px;border:0;background:var(--c);color:var(--t);font-size:13px}
+#pg .pp .pp-head .pp-acts .pp-mini.danger{background:var(--r);color:#fff}
 @media (max-width:400px){.pp .pp-c{gap:8px;padding:10px 8px;font-size:13px}.pp .pp-ic{flex-basis:34px;height:34px;border-radius:10px}.pp .pp-ic svg{width:19px;height:19px}}
 @media (prefers-reduced-motion:no-preference){.pp>*{animation:pp-in .28s ease-out both}@keyframes pp-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
 :root[data-theme="dark"] .pp .pp-note-lock,body.dark .pp .pp-note-lock{background:#2a1a0c;border-color:#7c2d12;color:#fdba74}
@@ -299,7 +314,8 @@ body:has(.pp) #smp-calc-btn{display:none!important}
     const lock = ouvert ? '' : ' is-locked';
     const carte = (cls, icone, texte, action) => `<button type="button" class="pp-c ${cls}" onclick="${action}"><span class="pp-ic">${ICON[icone]}</span><span>${texte}</span></button>`;
     return `<div class="pp">
-      <div class="pp-card"><div class="pp-name">${salut} ${esc(ME.full_name || ME.login || '')}</div><div class="pp-st">${esc(station)} · ${esc(date)}</div>${statut}${actions}</div>
+      <header class="pp-head"><div class="pp-top"><span class="pp-ini" aria-hidden="true">${esc(initials(ME.full_name || ME.login || ''))}</span><div class="pp-id"><div class="pp-hi">${salut}</div><div class="pp-name">${esc(ME.full_name || ME.login || '')}</div><div class="pp-st">Pompiste · ${esc(station)}</div></div></div>
+        <div class="pp-day">${esc(date)}</div>${statut}${actions}</header>
       ${ouvert ? window.quartMesCartesHtml(cu, ME.full_name || ME.login || '') : ''}
       ${ouvert ? '' : `<div class="pp-note-lock"><span aria-hidden="true">🔒</span><span>Vente, scan et anomalie s’activent dès l’ouverture d’un quart.</span></div>`}
       <div class="pp-main">
