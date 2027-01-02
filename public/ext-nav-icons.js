@@ -5,7 +5,7 @@
   if (typeof NAV_ICONS === 'undefined') return;
   Object.assign(NAV_ICONS, {
     // Tableaux de bord
-    dash: '📊', direction: '🧭', moidash: '🎛️', consolidee: '🏢', parstation: '📍', eod: '🌙',
+    dash: '📊', direction: '🧭', consolidee: '🏢', parstation: '📍', eod: '🌙',
     // Ventes, caisse, quarts, stock, contrôles
     ventes: '🛒', factures: '🧾', prixjour: '🏷️', caisse: '💰',
     jour: '🎯', quart: '⏱️', pompes: '⛽', cuves: '🛢️', histcompteurs: '🕘', qrcodes: '🔳',
@@ -28,7 +28,7 @@
     fiscalscore: '💯', fiscalactivity: '🕐', fiscalyear: '📆',
     // Communication, administration, profil et aide
     msg: '💬', msgroles: '📢', param: '⚙️', teamroles: '🧑‍🤝‍🧑', roles: '🛂', packs: '🎟️',
-    settings_hub: '🔧', dashcfg: '🧱', rhsettings: '🧰', licence: '🔐', alertcfg: '🛎️', notifrules: '📬',
+    settings_hub: '🔧', rhsettings: '🧰', licence: '🔐', alertcfg: '🛎️', notifrules: '📬',
     stations: '🏪', carte: '🗺️', admin: '🛡️', audit: '📋', auditx: '🔎',
     moi: '🧑', clients: '📇', subscription: '💠', onboard: '🚀', aide: '📘', besoin_aide: '🆘', apropos: 'ℹ️',
     caps: '🚧', offlineq: '📡', avenir: '🔭', alerthealth: '💓', accesskeys: '🗝️', homeadmin: '🏠', pfin: '🪙'

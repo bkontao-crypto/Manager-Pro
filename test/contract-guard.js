@@ -169,7 +169,7 @@ const ok = (condition, message) => {
     r = await call('GET', p, null, G);
     ok(r.s === 403, 'refusé : ' + p + ' (' + r.s + ')');
   }
-  for (const key of ['footer', 'theme', 'dashboard_config']) {
+  for (const key of ['footer', 'theme']) {
     r = await call('POST', '/settings/reset/' + key, {}, G);
     ok(r.s === 403, 'réinitialisation refusée : ' + key + ' (' + r.s + ')');
   }

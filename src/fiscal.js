@@ -1007,49 +1007,6 @@ async function estimateEmployerTax(clientId, stationId, periodStart, periodEnd, 
   };
 }
 
-// Confirmation juridique d'une règle (Superadmin uniquement)
-r.post('/fiscal/rules/:id/confirm', need('user.manage'), body(z.object({
-  reason: z.string().min(5).max(500)
-})), wrap(async (req, res) => {
-  if (!req.user.is_global) throw new HttpError(403, 'Réservé à l’Administrateur Principal');
-  const { rows: [rule] } = await pool.query(
-    'SELECT * FROM fiscal_rules WHERE id = $1 FOR UPDATE', [req.params.id]
-  ).catch(async () => {
-    const r2 = await pool.query('SELECT * FROM fiscal_rules WHERE id = $1', [req.params.id]);
-    return r2;
-  });
-  if (!rule) throw new HttpError(404, 'Règle introuvable');
-  const { rows: [n] } = await pool.query(
-    `UPDATE fiscal_rules SET verification_status = 'verifiee', verified_at = now(), verified_by = $2
-     WHERE id = $1 RETURNING *`,
-    [rule.id, req.user.id]
-  );
-  await pool.query(
-    `INSERT INTO fiscal_audit_log (client_id, user_id, action, entity_type, entity_id, old_data, new_data)
-     VALUES (0, $1, 'confirm_rule', 'fiscal_rules', $2, $3, $4)`,
-    [req.user.id, rule.id, JSON.stringify({ status: rule.verification_status }),
-      JSON.stringify({ status: 'verifiee', reason: req.body.reason })]
-  ).catch(swallow('fiscal:fiscal_audit_log', undefined));
-  res.json({
-    rule: n,
-    message: 'Règle marquée vérifiée. Les estimations utilisant cette version pourront être considérées plus fiables.',
-    disclaimer: DISCLAIMER
-  });
-}));
-
-r.post('/fiscal/rules/:id/unconfirm', need('user.manage'), body(z.object({
-  reason: z.string().min(5).max(500)
-})), wrap(async (req, res) => {
-  if (!req.user.is_global) throw new HttpError(403, 'Réservé à l’Administrateur Principal');
-  const { rows: [n] } = await pool.query(
-    `UPDATE fiscal_rules SET verification_status = 'a_verifier', verified_at = NULL, verified_by = NULL
-     WHERE id = $1 RETURNING *`,
-    [req.params.id]
-  );
-  if (!n) throw new HttpError(404, 'Règle introuvable');
-  res.json({ rule: n, disclaimer: DISCLAIMER });
-}));
-
 // Export PDF préparation déclaration (période)
 r.get('/fiscal/periods/:id/pdf', wrap(async (req, res) => {
   const contract = await requireFiscalAccess(req);
@@ -1438,61 +1395,6 @@ r.get('/fiscal/export.xlsx', wrap(async (req, res) => {
   docs.send(res, 'xlsx', buf, `fiscal-periodes-${new Date().toISOString().slice(0, 10)}`);
 }));
 
-// Liste complète des règles pour Superadmin (toutes versions)
-r.get('/admin/fiscal/rules', need('user.manage'), wrap(async (req, res) => {
-  if (!req.user.is_global) throw new HttpError(403, 'Réservé Superadmin');
-  const tax = req.query.tax || null;
-  const q = tax
-    ? await pool.query('SELECT * FROM fiscal_rules WHERE tax_code = $1 ORDER BY tax_code, rule_key, version DESC', [tax])
-    : await pool.query('SELECT * FROM fiscal_rules ORDER BY tax_code, rule_key, version DESC');
-  res.json({ rules: q.rows, disclaimer: DISCLAIMER });
-}));
-
-// Mise à jour du taux d’une règle (crée une NOUVELLE version — jamais d’écrasement rétroactif)
-r.post('/admin/fiscal/rules/new-version', need('user.manage'), body(z.object({
-  tax_code: z.string().min(1),
-  rule_key: z.string().min(1),
-  rate: z.number().min(0).max(100).optional(),
-  fixed_amount: z.number().min(0).optional(),
-  label: z.string().optional(),
-  effective_from: z.string(),
-  effective_to: z.string().optional().nullable(),
-  legal_source: z.string().optional().nullable(),
-  legal_reference: z.string().optional().nullable(),
-  notes: z.string().optional().nullable()
-})), wrap(async (req, res) => {
-  if (!req.user.is_global) throw new HttpError(403, 'Réservé Superadmin');
-  const b = req.body;
-  const ruleValue = {};
-  if (b.rate != null) ruleValue.rate = b.rate;
-  if (b.fixed_amount != null) ruleValue.fixed_amount = b.fixed_amount;
-  if (b.label) ruleValue.label = b.label;
-  const { rows: [last] } = await pool.query(
-    'SELECT COALESCE(MAX(version),0) AS v FROM fiscal_rules WHERE tax_code = $1 AND rule_key = $2',
-    [b.tax_code, b.rule_key]
-  );
-  const version = (last?.v || 0) + 1;
-  // Clôturer l’ancienne version active si besoin
-  await pool.query(
-    `UPDATE fiscal_rules SET effective_to = $3::date - 1
-     WHERE tax_code = $1 AND rule_key = $2 AND effective_to IS NULL AND effective_from < $3::date`,
-    [b.tax_code, b.rule_key, b.effective_from]
-  ).catch(swallow('fiscal:fiscal_rules', undefined));
-  const { rows: [row] } = await pool.query(
-    `INSERT INTO fiscal_rules (
-      tax_code, rule_key, rule_value, effective_from, effective_to,
-      legal_source, legal_reference, version, verification_status, notes, created_by
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'a_verifier',$9,$10) RETURNING *`,
-    [b.tax_code, b.rule_key, JSON.stringify(ruleValue), b.effective_from, b.effective_to || null,
-      b.legal_source || null, b.legal_reference || null, version, b.notes || null, req.user.id]
-  );
-  res.status(201).json({
-    rule: row,
-    message: 'Nouvelle version créée (a_verifier). Confirmez-la après validation juridique.',
-    disclaimer: DISCLAIMER
-  });
-}));
-
 // ---------------------------------------------------------------------------
 // LOT 5 — Upload justificatifs, téléchargement, dashboard Superadmin
 // ---------------------------------------------------------------------------
@@ -1616,89 +1518,6 @@ r.delete('/fiscal/documents/:id', need('settings.edit'), wrap(async (req, res) =
   await pool.query('DELETE FROM fiscal_documents WHERE id = $1', [doc.id]);
   await logFiscal(doc.client_id, req.user.id, 'delete_document', 'fiscal_documents', doc.id, doc, null, req.ip);
   res.json({ ok: true, disclaimer: DISCLAIMER });
-}));
-
-/** Tableau de bord Superadmin consolidé multi-clients */
-r.get('/admin/fiscal/overview', need('user.manage'), wrap(async (req, res) => {
-  if (!req.user.is_global) throw new HttpError(403, 'Réservé Superadmin');
-
-  const { rows: clients } = await pool.query(
-    `SELECT c.id, c.name, c.status AS client_status,
-            ct.features,
-            fp.registration_status, fp.declared_regime, fp.nif, fp.last_updated_at AS profile_updated
-     FROM clients c
-     LEFT JOIN client_contracts ct ON ct.client_id = c.id
-     LEFT JOIN fiscal_profiles fp ON fp.client_id = c.id
-     ORDER BY c.name`
-  );
-
-  const { rows: acts } = await pool.query(
-    `SELECT client_id, module_code, activated
-     FROM fiscal_module_activations WHERE activated = true`
-  );
-  const { rows: periodStats } = await pool.query(
-    `SELECT client_id,
-            COUNT(*)::int AS periods,
-            COUNT(*) FILTER (WHERE status IN ('pret','valide_interne'))::int AS ready,
-            MAX(period_end) AS last_period_end
-     FROM fiscal_periods GROUP BY client_id`
-  );
-  const { rows: deadlineStats } = await pool.query(
-    `SELECT client_id,
-            COUNT(*) FILTER (WHERE status IN ('a_venir','en_cours') AND due_date <= CURRENT_DATE + 7)::int AS upcoming,
-            COUNT(*) FILTER (WHERE status = 'depasse')::int AS overdue
-     FROM fiscal_deadlines WHERE client_id IS NOT NULL GROUP BY client_id`
-  );
-  const { rows: checkStats } = await pool.query(
-    `SELECT client_id,
-            COUNT(*)::int AS items,
-            COUNT(*) FILTER (WHERE status IN ('fourni','non_applicable'))::int AS done
-     FROM fiscal_checklist_items GROUP BY client_id`
-  ).catch(swallow('fiscal:1672', { rows: [] }));
-
-  const actMap = {};
-  for (const a of acts) {
-    if (!actMap[a.client_id]) actMap[a.client_id] = [];
-    actMap[a.client_id].push(a.module_code);
-  }
-  const pMap = Object.fromEntries(periodStats.map(r => [r.client_id, r]));
-  const dMap = Object.fromEntries(deadlineStats.map(r => [r.client_id, r]));
-  const cMap = Object.fromEntries(checkStats.map(r => [r.client_id, r]));
-
-  const rows = clients.map(c => {
-    const f = c.features || {};
-    const fiscalOn = f.can_access_fiscal === true || (f.modules && f.modules.fiscal === true);
-    const ps = pMap[c.id] || {};
-    const ds = dMap[c.id] || {};
-    const cs = cMap[c.id] || {};
-    return {
-      client_id: c.id,
-      name: c.name,
-      client_status: c.client_status,
-      fiscal_authorized: fiscalOn,
-      profile_status: c.registration_status || 'absent',
-      declared_regime: c.declared_regime || null,
-      nif: c.nif || null,
-      modules_active: actMap[c.id] || [],
-      periods: ps.periods || 0,
-      periods_ready: ps.ready || 0,
-      last_period_end: ps.last_period_end || null,
-      deadlines_upcoming: ds.upcoming || 0,
-      deadlines_overdue: ds.overdue || 0,
-      checklist_done: cs.done || 0,
-      checklist_total: cs.items || 0
-    };
-  });
-
-  const summary = {
-    clients_total: rows.length,
-    fiscal_enabled: rows.filter(r => r.fiscal_authorized).length,
-    profiles_incomplete: rows.filter(r => !r.profile_status || r.profile_status === 'a_completer' || r.profile_status === 'absent').length,
-    deadlines_overdue: rows.reduce((a, r) => a + r.deadlines_overdue, 0),
-    deadlines_upcoming: rows.reduce((a, r) => a + r.deadlines_upcoming, 0)
-  };
-
-  res.json({ summary, clients: rows, disclaimer: DISCLAIMER });
 }));
 
 // ---------------------------------------------------------------------------

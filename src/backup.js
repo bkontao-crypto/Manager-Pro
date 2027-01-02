@@ -296,9 +296,7 @@ async function resolveBackupRecipients() {
     const { Pool } = require('pg');
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     const { rows } = await pool.query(
-      `SELECT value FROM app_settings WHERE key = 'backup_emails'
-       UNION ALL
-       SELECT value FROM settings WHERE key = 'backup_emails' LIMIT 1`
+      `SELECT value FROM app_settings WHERE key = 'backup_emails'`
     ).catch(require('./safe').swallow('backup:destinataires-email', { rows: [] }));
     await pool.end().catch(() => {});
     if (rows[0] && rows[0].value) {

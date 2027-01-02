@@ -260,28 +260,16 @@
   };
   if (!V.moi) Object.assign(V, { moi: ['Mon profil', '*'] });
 
-  /* ========== 7. Admin : config emails backup secondaires ========== */
-  // Exposed helper for admin settings UI
+  /* ========== 7. Super Admin : destinataires des avis de sauvegarde ========== */
   window.editBackupEmails = safe(async function () {
-    var cur = { primary: '', secondary: ['', ''] };
-    try {
-      var s = await G('/settings').catch(function () { return {}; });
-      if (s.backup_emails) cur = s.backup_emails;
-    } catch (e) {}
-    form('E-mails de notification sauvegarde', [
-      ['primary', 'E-mail principal'],
-      ['sec1', 'E-mail secondaire 1'],
-      ['sec2', 'E-mail secondaire 2']
-    ], {
-      primary: cur.primary || '',
-      sec1: (cur.secondary && cur.secondary[0]) || '',
-      sec2: (cur.secondary && cur.secondary[1]) || ''
-    }, async function (d) {
-      var secondary = [d.sec1, d.sec2].filter(Boolean).slice(0, 2);
-      await api('PUT', '/settings/backup_emails', { primary: d.primary || null, secondary: secondary, max_secondary: 2 });
-      closeM();
-      toast('E-mails sauvegarde mis à jour', 'success');
-    });
+    var cur = await G('/admin/backup-emails');
+    form('E-mails des avis de sauvegarde', [['primary', 'E-mail principal'], ['sec1', 'E-mail secondaire 1'], ['sec2', 'E-mail secondaire 2']],
+      { primary: cur.primary || '', sec1: (cur.secondary || [])[0] || '', sec2: (cur.secondary || [])[1] || '' },
+      async function (d) {
+        await api('PUT', '/admin/backup-emails', { primary: d.primary.trim() || null, secondary: [d.sec1.trim(), d.sec2.trim()].filter(Boolean) });
+        closeM();
+        toast('E-mails de sauvegarde enregistrés', 'success');
+      });
   });
 
   console.info('[SMP] UX v2 chargé (topbar, profils, prêts, espace employé)');

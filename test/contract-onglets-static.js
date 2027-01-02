@@ -5,7 +5,7 @@ const path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const assert = require('assert');
 
-const ONGLETS = ['direction', 'moidash', 'consolidee', 'parstation', 'factures', 'prixjour', 'cuves', 'histcompteurs',
+const ONGLETS = ['direction', 'consolidee', 'parstation', 'factures', 'prixjour', 'cuves', 'histcompteurs',
   'previsions', 'transferts', 'bcommande', 'risque', 'periodlock', 'reconcile', 'flotte', 'fidelite', 'espaceclient',
   'vendeurs', 'treso', 'mmcomm', 'finevents', 'profit', 'ctrlfin', 'archive', 'imports', 'teamroles', 'msgroles',
   'carte', 'alertcfg', 'notifrules'];

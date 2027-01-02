@@ -47,7 +47,7 @@ const BUNDLES = [
     '/droits-labels.js', '/ext-hr-v2.js', '/ext-sectioned-form.js', '/ext-contracts.js', '/ext-roles.js',
     '/ext-ops.js', '/ext-p3.js', '/ext-finance-p4.js', '/ext-p5.js',
     '/ext-p6.js', '/ext-p7.js', '/ext-p8.js', '/ext-p9.js',
-    '/ext-p11.js', '/ext-p12.js', '/ext-premium.js', '/ext-improvements.js',
+    '/ext-p12.js', '/ext-premium.js', '/ext-improvements.js',
     '/ext-ux-v2.js', '/ext-brand-admin.js', '/ext-platform.js', '/ext-sa-dash.js',
     '/ext-platform-insights.js', '/ext-sa-rules.js', '/ext-manager-extras.js',
     '/ext-manager-screens.js', '/ext-archive.js', '/ext-period-range.js',

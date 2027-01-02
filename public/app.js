@@ -363,7 +363,7 @@ const contractAllowsView = k => {
   // Alertes
   if (k === 'alert' || k === 'alertcfg') return flagOn('can_use_auto_alerts', true) && modOn('auto_alerts', true);
   // Paramètres / personnalisation
-  if (k === 'param' || k === 'dashcfg') return flagOn('can_access_settings', true);
+  if (k === 'param') return flagOn('can_access_settings', true);
   // Comptabilité OHADA (module contractuel, désactivé par défaut)
   if (String(k).startsWith('compta')) {
     const accSubOn = Object.entries(mods).some(([name, value]) => name.startsWith('accounting_') && featTruthy(value));
@@ -396,7 +396,7 @@ const can = p => {
   });
 };
 /* Périmètre strict des rôles :
-   - SuperAdmin (is_global) : UNIQUEMENT les vues plateforme (admin, clients, packs, roles, pfin, dashcfg…).
+   - SuperAdmin (is_global) : UNIQUEMENT les vues plateforme (admin, clients, packs, roles, pfin, …).
    - Compte client / gérant : JAMAIS les vues plateforme (« Contrôle administrateur », finance plateforme, etc.).
    Le serveur refuse de toute façon les routes métier au SuperAdmin (403). Le masquage UI est un confort + défense en profondeur. */
 // Pas de vues Fiscalité opérationnelles ni pilotage multi-clients : Superadmin = licences + autorisations uniquement.

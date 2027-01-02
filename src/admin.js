@@ -62,7 +62,6 @@ const KEYS = {
   tank_close_block: { perm: 'settings.edit', def: 'off', schema: z.enum(['off', 'critical', 'warning']) },
   gap_recurrence_days: { perm: 'settings.edit', def: 30, schema: z.number().int().min(7).max(365) },
   gap_recurrence_min: { perm: 'settings.edit', def: 3, schema: z.number().int().min(2).max(50) },
-  backup_emails: { perm: 'settings.edit', def: { primary: null, secondary: [], max_secondary: 2 }, schema: z.object({ primary: z.string().email().nullable().optional(), secondary: z.array(z.string().email()).max(2).optional(), max_secondary: z.number().int().max(2).optional() }).passthrough() },
   accounting_complete: { perm: 'settings.edit', def: false, schema: z.boolean() },
   expense_categories: { perm: 'settings.edit', def: ['Salaires', 'Primes et indemnités', 'Électricité', 'Eau', 'Télécommunications et Internet', 'Entretien et réparation', 'Transport', 'Carburant consommé par l\'entreprise', 'Fournitures', 'Frais bancaires', 'Frais administratifs', 'Impôts et taxes', 'Loyers', 'Prestations et services', 'Autres charges'], schema: z.array(z.string().min(1).max(60)).min(1).max(40) },
   // Personnalisation du bulletin (Phase 9) — présentation uniquement, zéro impact financier
@@ -91,64 +90,6 @@ const KEYS = {
       signature_labels: z.array(z.string().max(60)).max(5).optional()
     })
   },
-  // P11 — Configuration du dashboard par rôle (Administrateur Principal / settings.edit)
-  dashboard_config: {
-    perm: 'settings.edit',
-    def: {
-      cards: {
-        revenue: true,
-        fuel: true,
-        products: true,
-        expenses: true,
-        cash: true,
-        receivables: true,
-        payables: true,
-        low_stock: true,
-        open_shift: true,
-        alerts: true,
-        net: true,
-        margin: true,
-        margin_pct: true,
-        profit: true
-      },
-      charts: {
-        daily_revenue: true,
-        payments_by_method: true
-      },
-      sections: {
-        profile: true,
-        recent_activity: true,
-        shifts: true,
-        low_stock_list: true,
-        fuel_by_product: true,
-        shortcuts: true
-      },
-      shortcuts: ['jour', 'caisse', 'quart', 'ventes', 'cli', 'alert', 'exports'],
-      // Visibilité par rôle (codes rôles). null = hérite de la config globale ci-dessus.
-      by_role: {
-        ADMIN: null,
-        GERANT: null,
-        EMPLOYE: {
-          cards: { revenue: true, fuel: true, products: false, expenses: false, cash: false, receivables: false, payables: false, low_stock: true, open_shift: true, alerts: true, net: false, margin: false, margin_pct: false, profit: false },
-          charts: { daily_revenue: true, payments_by_method: false },
-          sections: { profile: true, recent_activity: true, shifts: true, low_stock_list: true, fuel_by_product: true, shortcuts: true },
-          shortcuts: ['jour', 'quart', 'ventes', 'alert']
-        }
-      }
-    },
-    schema: z.object({
-      cards: z.record(z.boolean()).optional(),
-      charts: z.record(z.boolean()).optional(),
-      sections: z.record(z.boolean()).optional(),
-      shortcuts: z.array(z.string().max(40)).max(20).optional(),
-      by_role: z.record(z.object({
-        cards: z.record(z.boolean()).optional(),
-        charts: z.record(z.boolean()).optional(),
-        sections: z.record(z.boolean()).optional(),
-        shortcuts: z.array(z.string().max(40)).max(20).optional()
-      }).nullable()).optional()
-    })
-  }
 };
 async function getSetting(station, key) {
   const { rows: [x] } = await pool.query('SELECT value FROM settings WHERE station_id = $1 AND key = $2', [station, key]);
@@ -194,7 +135,6 @@ r.get('/settings', need('settings.edit', 'hr.manage', 'appearance.manage'), wrap
 // Droits communs à la modification et à la réinitialisation d'un paramètre.
 async function assertSettingWrite(req, k) {
   if (!req.user.perms.has(k.perm)) throw new HttpError(403, 'Permission refusée : ' + k.perm);
-  if (req.params.key === 'dashboard_config' && !req.user.is_global) throw new HttpError(403, 'La configuration Dashboard se gère désormais dans la fiche de chaque client.');
   // Contrat : signature / personnalisation / paramètres avancés
   if (!req.user.is_global) {
     const { loadContractForUser, featureOn } = require('./contracts');
@@ -626,6 +566,19 @@ r.put('/report-export-colors', need('appearance.manage', 'settings.edit'), wrap(
 
 // ---------- Données et maintenance : sauvegardes globales réservées au Super Admin ----------
 const needPrincipalMaintenance = (req, res, next) => req.user?.is_global ? next() : next(new HttpError(403, 'Cette fonction de maintenance est réservée au Super Admin.'));
+// Destinataires des avis de sauvegarde : réglage de la plateforme, jamais d'une station.
+r.get('/admin/backup-emails', needPrincipalMaintenance, wrap(async (req, res) => {
+  const { rows: [x] } = await pool.query("SELECT value FROM app_settings WHERE key = 'backup_emails'");
+  res.json(x ? x.value : { primary: null, secondary: [] });
+}));
+r.put('/admin/backup-emails', needPrincipalMaintenance, body(z.object({
+  primary: z.string().email().nullable(), secondary: z.array(z.string().email()).max(2)
+}).strict()), wrap(async (req, res) => {
+  await pool.query(`INSERT INTO app_settings(key, value, updated_by) VALUES ('backup_emails', $1::jsonb, $2)
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`, [JSON.stringify(req.body), req.user.id]);
+  await audit(pool, req, 'sauvegardes', 'Destinataires des avis de sauvegarde modifiés', 'app_settings', null, null, req.body);
+  res.json(req.body);
+}));
 r.get('/admin/backups', needPrincipalMaintenance, wrap(async (req, res) => res.json(backup.list())));
 r.get('/admin/backups/logs', needPrincipalMaintenance, wrap(async (req, res) => {
   const logs = await backup.listLogs(+(req.query.limit || 30));

@@ -49,8 +49,6 @@ const src = fs.readFileSync(path.join(__dirname, '../public/ext-gaps.js'), 'utf8
       if (p === '/me/quotas') return { client_name: 'ACME', contract_status: 'actif', quotas: { stations: { used: 1, max: 3 } } };
       if (p === '/modules/catalog') return [{ code: 'sales', label: 'Ventes', description: 'POS' }, { code: 'price_history', label: 'Historique des prix', premium: true }];
       if (p === '/license/warnings') return { contract: { end_date: '2026-12-01', days_left: 18 }, warnings: [{ threshold_days: 30, warned_at: '2026-11-01', channel: 'messagerie' }] };
-      if (p === '/dashboard/config') return { config: { cards: { revenue: true, fuel: true } } };
-      if (p === '/dashboard/my-prefs') return { cards: { fuel: false } };
       if (p === '/fiscal/modules') return { modules: [{ code: 'tva', label: 'TVA', activated_by_client: true }], disclaimer: 'Indicatif' };
       throw new Error('route ?' + p);
     };
@@ -58,12 +56,12 @@ const src = fs.readFileSync(path.join(__dirname, '../public/ext-gaps.js'), 'utf8
   });
   await p.addScriptTag({ content: src });
   const out = {};
-  for (const k of ['rhteams', 'rhskills', 'rhtrain', 'rheval', 'rhdisc', 'rhme', 'rhrules', 'transferts', 'histcompteurs', 'licence', 'moidash', 'fiscalest', 'ctrlfin', 'msgroles'])
+  for (const k of ['rhteams', 'rhskills', 'rhtrain', 'rheval', 'rhdisc', 'rhme', 'rhrules', 'transferts', 'histcompteurs', 'licence', 'fiscalest', 'ctrlfin', 'msgroles'])
     out[k] = await p.evaluate(async k => { document.getElementById('out').innerHTML = await VM[k](); return document.getElementById('out').innerText; }, k);
   assert.match(out.rhteams, /Jour/); assert.match(out.rhskills, /Expert|expert/i); assert.match(out.rhtrain, /Sécurité incendie/);
   assert.match(out.rheval, /Ponctualité|Pompiste/); assert.match(out.rhdisc, /Avertissement/); assert.match(out.rhme, /B1/);
   assert.match(out.rhrules, /ITS[\s\S]*Barème 2026[\s\S]*100000→∞|0→100000/); assert.match(out.transferts, /Station B[\s\S]*Huile × 20/); assert.match(out.histcompteurs, /10 → 12/);
-  assert.match(out.licence, /ACME[\s\S]*Ventes[\s\S]*J-30/); assert.match(out.moidash, /Ventes carburant/); assert.match(out.fiscalest, /TVA/);
+  assert.match(out.licence, /ACME[\s\S]*Ventes[\s\S]*J-30/); assert.match(out.fiscalest, /TVA/);
   assert.match(out.ctrlfin, /Caisse 1[\s\S]*100/); assert.match(out.msgroles, /Caissier/);
   await p.evaluate(() => { window.ME = { is_global: true }; });
   assert.match(await p.evaluate(async () => { document.getElementById('out').innerHTML = await VM.caps(); return document.getElementById('out').innerText; }), /Station Nord/);

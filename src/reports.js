@@ -50,8 +50,10 @@ r.get('/dashboard', need('report.view', 'finance.view'), wrap(async (req, res) =
 
     q('SELECT COALESCE(SUM(balance_due),0) AS total FROM suppliers WHERE station_id = $1 AND deleted_at IS NULL'),
 
-    q(`SELECT p.method, SUM(p.amount) AS amount
+    q(`SELECT p.method, SUM(p.amount) AS amount,
+              COALESCE(SUM(p.amount) FILTER (WHERE COALESCE(pm.kind, p.method) = 'credit'), 0) AS credit_amount
        FROM payments p
+       LEFT JOIN payment_methods pm ON pm.station_id = p.station_id AND pm.code = p.method
        LEFT JOIN sales sa ON sa.id = p.sale_id
        WHERE p.station_id = $1
          AND p.paid_at >= $2::date
@@ -434,37 +436,6 @@ r.get('/dashboard/overview', need('report.view', 'finance.view'), wrap(async (re
     prev_tx_count: prev[0].n,
     tanks,
     recent_sales: recent
-  });
-}));
-
-r.get('/dashboard/config', wrap(async (req, res) => {
-  const { getSetting } = require('./admin');
-  const cfg = await getSetting(req.sid, 'dashboard_config');
-  const role = req.user.role || 'EMPLOYE';
-  const roleOverride = cfg.by_role && cfg.by_role[role];
-
-  const effective = roleOverride
-    ? {
-        cards: { ...cfg.cards, ...(roleOverride.cards || {}) },
-        charts: { ...cfg.charts, ...(roleOverride.charts || {}) },
-        sections: { ...cfg.sections, ...(roleOverride.sections || {}) },
-        shortcuts: roleOverride.shortcuts || cfg.shortcuts
-      }
-    : {
-        cards: cfg.cards || {},
-        charts: cfg.charts || {},
-        sections: cfg.sections || {},
-        shortcuts: cfg.shortcuts || []
-      };
-
-  // Préférences personnelles : l'utilisateur peut masquer des éléments, jamais en ajouter.
-  const mine = await require('./gaps').userDashboardPrefs(req.user.id, req.sid);
-  if (mine) for (const g of ['cards', 'charts', 'sections']) for (const [k, v] of Object.entries(mine[g] || {})) if (v === false && effective[g]) effective[g] = { ...effective[g], [k]: false };
-  res.json({
-    role,
-    is_global: !!req.user.is_global,
-    config: effective,
-    raw: req.user.is_global || req.user.perms.has('settings.edit') ? cfg : undefined
   });
 }));
 

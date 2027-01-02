@@ -302,18 +302,6 @@
       '<div class="card"><b>Avertissements d’échéance envoyés</b>' + T(['Seuil', 'Envoyé le', 'Canal'], ((w && w.warnings) || []).map(function (x) { return ['J-' + x.threshold_days, dt(x.warned_at), esc(x.channel)]; })) + '</div>';
   };
 
-  /* ───────── Mon tableau de bord (préférences personnelles) ───────── */
-  var CARDS = [['revenue', "Chiffre d'affaires"], ['fuel', 'Ventes carburant'], ['products', 'Ventes produits'], ['expenses', 'Dépenses'], ['net', 'Résultat net'], ['margin', 'Marge brute'], ['cash', 'Liquidités caisse'], ['receivables', 'Créances clients'], ['payables', 'Dettes fournisseurs'], ['low_stock', 'Stock bas'], ['open_shift', 'Quarts ouverts'], ['alerts', 'Alertes']];
-  VM.moidash = async function () {
-    var r = await Promise.all([G('/dashboard/config'), G('/dashboard/my-prefs')]), eff = r[0].config || {}, mine = r[1] || {};
-    var on = CARDS.filter(function (c) { return (eff.cards || {})[c[0]] !== false && (mine.cards || {})[c[0]] === false || (eff.cards || {})[c[0]]; });
-    return '<h2 style="margin-top:0">Mon tableau de bord</h2><p class="muted">Masquez les cartes que vous ne voulez pas voir. Vous ne pouvez pas afficher plus que ce que votre responsable a autorisé.</p>' +
-      '<div class="card">' + on.map(function (c) { return '<label style="display:block"><input type="checkbox" data-mp="' + c[0] + '"' + ((mine.cards || {})[c[0]] === false ? '' : ' checked') + '> ' + esc(c[1]) + '</label>'; }).join('') + '</div>' +
-      '<div class="bar"><button type="button" onclick="gapPrefSave()">Enregistrer</button><button class="b2" type="button" onclick="gapPrefReset()">Tout réafficher</button></div>';
-  };
-  window.gapPrefSave = run(async function () { var cards = {}; [].slice.call(document.querySelectorAll('[data-mp]')).forEach(function (i) { if (!i.checked) cards[i.getAttribute('data-mp')] = false; }); await api('PUT', '/dashboard/my-prefs', { cards: cards }); ok('Préférences enregistrées'); go('dash'); });
-  window.gapPrefReset = run(async function () { await api('PUT', '/dashboard/my-prefs', { cards: {} }); ok('Tout est réaffiché'); go('moidash'); });
-
   /* ───────── Estimation fiscale ───────── */
   VM.fiscalest = async function () {
     var d = await G('/fiscal/modules'), act = (d.modules || []).filter(function (m) { return m.activated_by_client; });
@@ -454,7 +442,6 @@
   V.transferts = ['Transferts de stock', 'transfer.manage|stock.adjust|report.view'];
   V.histcompteurs = ['Historique des compteurs', 'settings.edit|report.view'];
   V.licence = ['Licence & modules', 'settings.edit|user.manage'];
-  V.moidash = ['Mon tableau de bord', 'report.view|finance.view'];
   V.fiscalest = ['Estimation fiscale', 'settings.edit'];
   V.ctrlfin = ['Contrôles financiers', 'finance.view|money.manage'];
   V.msgroles = ['Diffusion de messages', 'settings.edit|user.manage'];

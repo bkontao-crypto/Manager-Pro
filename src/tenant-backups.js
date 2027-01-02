@@ -16,7 +16,7 @@ const ROOT = () => path.resolve(process.env.BACKUP_DIR || './backups');
 const CLIENT_DIR = id => path.join(ROOT(), 'clients', `client-${Number(id)}`);
 const PLATFORM_DIR = () => path.join(ROOT(), 'platform');
 const NAME = /^smp-(client-\d+|platform)-\d{4}-\d{2}-\d{2}T[\dTZ-]+\.json\.gz$/;
-const EXCLUDE = new Set(['user_sessions', 'backup_logs', 'schema_migrations', 'migrations', 'app_migrations', 'client_contracts', 'license_history', 'license_settings', 'subscription_packs']);
+const EXCLUDE = new Set(['user_sessions', 'backup_logs', 'schema_migrations', 'migrations', 'app_migrations', 'client_contracts', 'license_history', 'subscription_packs']);
 const PRESERVE_RESET = new Set(['clients','client_contracts','stations','users','roles','permissions','role_permissions','schema_migrations','migrations','app_migrations','app_settings','settings','licenses','client_licenses']);
 const needGlobal = (req,res,next) => req.user?.is_global ? next() : next(new HttpError(403, 'Réservé au Super Admin.'));
 async function verifyPassword(req, supplied) {
