@@ -1,5 +1,8 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-02 — en-tête de l'accueil pompiste (`fix/accueil-pompiste-entete`)
+- En-tête refait, aux couleurs d'en-tête du système. **Non fusionné, non déployé.**
+
 ## 2027-01-02 — liste Clients et couleurs du thème (`fix/clients-couleurs-theme`)
 - En-tête de la liste Clients refait ; bandeaux (liste, dettes suivies, profil client, situation financière) branchés sur la couleur d'en-tête du système au lieu de couleurs écrites en dur. Demande du propriétaire : jamais de couleur en dur.
 - **Non fusionné, non déployé.**
