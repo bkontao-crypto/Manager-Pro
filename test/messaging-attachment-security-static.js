@@ -18,11 +18,6 @@ const checks = [
     "files.saveBuffer('messaging/' + clientId",
     'storage_ref'
   ].every(x => src.includes(x))],
-  ['envoi de document : validation de source, lecture puis stockage central', [
-    'const sourceFile = resolveUploadSource(req.body.file_path);',
-    'const content = fs.readFileSync(sourceFile.path);',
-    "files.saveBuffer('messaging/' + clientId, content, mimeType)"
-  ].every(x => src.includes(x))],
   ['téléchargement limité au client et aux membres de conversation', [
     'WHERE a.id = $1 AND a.client_id = $2',
     'isMember(att.conversation_id, req.user.id)',

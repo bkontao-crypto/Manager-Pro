@@ -48,7 +48,6 @@
         can_personalize: 'true', can_customize_signature: 'false', can_customize_report_exports: 'false',
         can_manage_services: 'false', can_view_coming_soon: 'true', can_use_billing: 'true',
         view_direction: 'true',
-        view_moidash: 'true',
         view_consolidee: 'true',
         view_parstation: 'true',
         view_factures: 'true',
@@ -186,7 +185,7 @@
     rh_paie: { title: 'RH et paie', keys: ['can_access_hr', 'can_manage_hr', 'module_seller_commissions', 'payroll_amo', 'payroll_inps', 'payroll_its', 'payroll_charges', 'employee_portal_payslips', 'employee_portal_commissions'] },
     finance: { title: 'Finance et rapports', keys: ['can_access_finance', 'can_view_reports', 'can_export_reports', 'can_view_advanced_reports', 'can_use_billing'] },
     messagerie: { title: 'Messagerie', keys: ['can_use_messaging', 'messaging_attachments', 'messaging_groups', 'messaging_broadcast', 'messaging_support'] },
-    onglets_client: { title: 'Onglets accessibles au compte client', keys: ['view_direction', 'view_moidash', 'view_consolidee', 'view_parstation', 'view_factures', 'view_prixjour', 'view_cuves', 'view_histcompteurs', 'view_previsions', 'view_transferts', 'view_bcommande', 'view_risque', 'view_periodlock', 'view_reconcile', 'view_flotte', 'view_fidelite', 'view_espaceclient', 'view_vendeurs', 'view_treso', 'view_mmcomm', 'view_finevents', 'view_profit', 'view_ctrlfin', 'view_archive', 'view_imports', 'view_teamroles', 'view_msgroles', 'view_carte', 'view_alertcfg', 'view_notifrules'] },
+    onglets_client: { title: 'Onglets accessibles au compte client', keys: ['view_direction', 'view_consolidee', 'view_parstation', 'view_factures', 'view_prixjour', 'view_cuves', 'view_histcompteurs', 'view_previsions', 'view_transferts', 'view_bcommande', 'view_risque', 'view_periodlock', 'view_reconcile', 'view_flotte', 'view_fidelite', 'view_espaceclient', 'view_vendeurs', 'view_treso', 'view_mmcomm', 'view_finevents', 'view_profit', 'view_ctrlfin', 'view_archive', 'view_imports', 'view_teamroles', 'view_msgroles', 'view_carte', 'view_alertcfg', 'view_notifrules'] },
     alertes_personnalisation: { title: 'Alertes et personnalisation', keys: ['module_auto_alerts', 'debt_alert', 'can_personalize', 'can_customize_signature', 'signature_mode', 'can_customize_report_exports'] },
     comptabilite: { title: 'Comptabilité OHADA', keys: ['can_access_accounting', 'accounting_entries', 'accounting_assets', 'accounting_vat', 'accounting_closing', 'accounting_export'] },
     fiscalite: { title: 'Fiscalité', keys: ['can_access_fiscal', 'can_fiscal_estimates', 'can_fiscal_exports', 'can_fiscal_prepare', 'can_fiscal_deadlines', 'fiscal_storage_mb', 'fiscal_tva', 'fiscal_synthetique', 'fiscal_ibic', 'fiscal_is', 'fiscal_its', 'fiscal_cfe', 'fiscal_tfp', 'fiscal_logement', 'fiscal_retenues', 'fiscal_autres'] }
@@ -229,7 +228,6 @@
     return [
       // ═══ ONGLETS CLIENT (vrai par défaut) ═══
       ['view_direction', 'Pilotage et direction', 's', YN],
-      ['view_moidash', 'Mon tableau de bord', 's', YN],
       ['view_consolidee', 'Vue consolidée', 's', YN],
       ['view_parstation', 'Vue par station', 's', YN],
       ['view_factures', 'Facturation', 's', YN],

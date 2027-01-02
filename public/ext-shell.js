@@ -19,7 +19,7 @@
 
   /* ---------- Arbre de navigation : regroupe les vues existantes (clés de V) ---------- */
   const TREE = [
-    { label: 'Tableau de bord', labelKey: 'nav_group_dashboard', icon: '📊', keys: ['direction', 'dash', 'moidash', 'consolidee', 'parstation', 'eod'] },
+    { label: 'Tableau de bord', labelKey: 'nav_group_dashboard', icon: '📊', keys: ['direction', 'dash', 'consolidee', 'parstation', 'eod'] },
     {
       label: 'Exploitation', labelKey: 'nav_group_operations', icon: '⛽', keys: [], children: [
         { label: 'Ventes & caisse', labelKey: 'nav_group_sales_cash', icon: '🛒', keys: ['ventes', 'factures', 'prixjour', 'caisse'] },
@@ -56,7 +56,7 @@
     {
       label: 'Administration', labelKey: 'nav_group_admin', icon: '🛡️', keys: [], children: [
         { label: 'Accès & rôles', labelKey: 'nav_group_admin_access', icon: '🔐', keys: ['param', 'teamroles', 'roles', 'msgroles', 'packs'] },
-        { label: 'Station & paramètres', labelKey: 'nav_group_admin_station', icon: '⚙️', keys: ['settings_hub', 'dashcfg', 'rhsettings', 'licence'] },
+        { label: 'Station & paramètres', labelKey: 'nav_group_admin_station', icon: '⚙️', keys: ['settings_hub', 'rhsettings', 'licence'] },
         { label: 'Stations & audit', labelKey: 'nav_group_admin_stations', icon: '🏪', keys: ['stations', 'carte', 'admin', 'audit', 'auditx'] }
       ]
     },

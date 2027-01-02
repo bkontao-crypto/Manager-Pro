@@ -288,7 +288,8 @@
     const frD = s => String(s).slice(8, 10) + '-' + String(s).slice(5, 7) + '-' + String(s).slice(0, 4);
     const chartTitle = (daily.length === 7 && dLast === isoDay(new Date())) ? 'Évolution des ventes (7 derniers jours)' : 'Évolution des ventes (' + frD(dFirst) + ' → ' + frD(dLast) + ')';
     const sumL = x => (x && x.fuel_by_product || []).reduce((s, r) => s + N(r.liters), 0);
-    const sumP = x => (x && x.payments_by_method || []).reduce((s, r) => s + N(r.amount), 0);
+    const sumP = x => (x && x.payments_by_method || []).reduce((s, r) => s + N(r.amount) - N(r.credit_amount), 0);
+    const sumC = x => (x && x.payments_by_method || []).reduce((s, r) => s + N(r.credit_amount), 0);
     const todayIso0 = isoDay(new Date()), oneDay = a === b, today = oneDay && a === todayIso0;
     const cmp = today ? 'vs hier' : (oneDay ? 'vs la veille' : 'vs période préc.');
     const fr = s => s.slice(8, 10) + '-' + s.slice(5, 7) + '-' + s.slice(0, 4);
@@ -303,11 +304,11 @@
       kpi('green', '🛒', today ? 'Ventes du jour' : 'Ventes de la période', moneyHtml(d.revenue), delta(N(d.revenue), dp ? N(dp.revenue) : null, cmp)),
       kpi('blue', '⛽', 'Volume vendu', E(liters(sumL(d))), delta(sumL(d), dp ? sumL(dp) : null, cmp)),
       kpi('purple', '👥', 'Nombre de transactions', new Intl.NumberFormat(LOC()).format(N(ov.tx_count)), delta(N(ov.tx_count), ov.prev_tx_count == null ? null : N(ov.prev_tx_count), cmp)),
-      kpi('amber', '💰', today ? "Recettes totales (aujourd'hui)" : 'Recettes totales', moneyHtml(sumP(d)), delta(sumP(d), dp ? sumP(dp) : null, cmp))
+      kpi('amber', '💰', today ? "Argent encaissé (aujourd'hui)" : 'Argent encaissé', moneyHtml(sumP(d)), delta(sumP(d), dp ? sumP(dp) : null, cmp))
     ].join('');
 
     const mini = [
-      ['Dépenses', money(d.expenses), false], ['Résultat net', money(d.net), N(d.net) < 0], ['Solde des caisses', money(d.cash_balance), false],
+      ['Ventes à crédit', money(sumC(d)), false], ['Dépenses', money(d.expenses), false], ['Résultat net', money(d.net), N(d.net) < 0], ['Solde des caisses', money(d.cash_balance), false],
       d.receivables != null ? ['Créances clients', money(d.receivables), false] : null,
       d.payables != null ? ['Dettes fournisseurs', money(d.payables), false] : null,
       d.billing ? ['Factures émises', money(d.billing.issued_total) + ' · ' + d.billing.issued_count, false] : null,

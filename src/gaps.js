@@ -137,25 +137,6 @@ async function logLicenseWarning(clientId, daysLeft, channel = 'messagerie') {
   } catch (e) { swallow('gaps:licence', false)(e); return false; }
 }
 
-// ───────────────────────── Tableau de bord : préférences personnelles ─────────────────────────
-// Un utilisateur peut MASQUER des éléments que la configuration du compte client affiche ; il ne peut rien afficher de plus.
-r.get('/dashboard/my-prefs', wrap(async (req, res) => {
-  const [p] = await q('SELECT config FROM dashboard_widget_prefs WHERE user_id=$1 AND station_id IS NOT DISTINCT FROM $2', [req.user.id, req.sid]);
-  res.json(p ? p.config : { cards: {}, charts: {}, sections: {} });
-}));
-r.put('/dashboard/my-prefs', wrap(async (req, res) => {
-  const clean = o => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => /^[a-z_]{1,40}$/.test(k) && v === false).slice(0, 60));
-  const cfg = { cards: clean(req.body.cards), charts: clean(req.body.charts), sections: clean(req.body.sections) };
-  const [st] = await q('SELECT client_id FROM stations WHERE id=$1', [req.sid]);
-  await pool.query(`INSERT INTO dashboard_widget_prefs(client_id, station_id, user_id, config) VALUES ($1,$2,$3,$4::jsonb)
-    ON CONFLICT (user_id, station_id) DO UPDATE SET config = EXCLUDED.config, updated_at = now()`, [st ? st.client_id : null, req.sid, req.user.id, JSON.stringify(cfg)]);
-  res.json(cfg);
-}));
-async function userDashboardPrefs(userId, sid) {
-  try { const { rows: [p] } = await pool.query('SELECT config FROM dashboard_widget_prefs WHERE user_id=$1 AND station_id IS NOT DISTINCT FROM $2', [userId, sid]); return p ? p.config : null; }
-  catch (e) { return swallow('gaps:prefs', null)(e); }
-}
-
 // ───────────────────────── Compétences : ajout au catalogue ─────────────────────────
 r.post('/hr/v2/skills', need('hr.skills.manage', 'hr.manage'), body(z.object({ label: z.string().trim().min(2).max(80) }).strict()), wrap(async (req, res) => {
   const code = req.body.label.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30) || 'SKILL';
@@ -178,4 +159,3 @@ r.post('/hr/v2/trainings/:id/participants/:pid/result', need('hr.training.manage
 
 module.exports = r;
 module.exports.logLicenseWarning = logLicenseWarning;
-module.exports.userDashboardPrefs = userDashboardPrefs;

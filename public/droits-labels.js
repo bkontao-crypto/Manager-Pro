@@ -49,7 +49,6 @@
     ['Rapports et pilotage', 'Rapports détaillés', 'can_view_advanced_reports'],
     ['Rapports et pilotage', 'Choisir les couleurs des rapports', 'report_colors can_customize_report_exports'],
     ['Rapports et pilotage', 'Tableau de direction', 'direction view_direction'],
-    ['Rapports et pilotage', 'Mon tableau de bord', 'view_moidash'],
     ['Rapports et pilotage', 'Vue de toutes les stations ensemble', 'multistation view_consolidee'],
     ['Rapports et pilotage', 'Vue station par station', 'view_parstation'],
     ['Rapports et pilotage', 'Carte des stations', 'view_carte'],

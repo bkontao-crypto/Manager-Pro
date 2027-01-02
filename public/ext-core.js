@@ -1134,6 +1134,16 @@ window.empRevokeAccess = async function (id) {
     go('empf', id);
   } catch (e) { toast(typeof errMsg === 'function' ? errMsg(e) : e.message, 'error'); }
 };
+window.empLinkAccount = async function (id) {
+  try {
+    const list = await G('/employees/unlinked-accounts');
+    if (!list.length) return toast('Aucun compte libre sur cette station', 'info');
+    form('Relier un compte existant', [['user_id', 'Compte', 's', list.map(u => [u.id, u.full_name ? u.full_name + ' (' + u.login + ')' : u.login])]], {}, async d => {
+      await Po('/employees/' + id + '/link-account', { user_id: Number(d.user_id) });
+      closeM(); toast('Compte relié à l’employé', 'success'); go('empf', id);
+    });
+  } catch (e) { toast(errMsg(e), 'error'); }
+};
 window.empGrantAccess = async function (id) {
   try {
     await Po('/employees/' + id + '/grant-access', { reason: 'Rétablissement accès' });
@@ -1163,7 +1173,7 @@ function empAccessButtons(e) {
   let html = '';
   if (e.status === 'actif') {
     if (!e.user_id) {
-      html += can('user.manage') ? `<button class="b2" onclick="typeof addU==='function'&&addU(${e.id})">Octroyer un accès</button>` : '';
+      html += can('user.manage') ? `<button class="b2" onclick="typeof addU==='function'&&addU(${e.id})">Octroyer un accès</button> <button class="b2" onclick="empLinkAccount(${e.id})">Relier un compte existant</button>` : '';
     } else if (e.user_active === false) {
       html += can('user.manage') ? `<button onclick="empGrantAccess(${e.id})">Rétablir l'accès</button>` : '';
     } else {

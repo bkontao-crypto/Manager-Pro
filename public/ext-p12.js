@@ -7,7 +7,7 @@
     overview: { label: 'Vue d\'ensemble', tabs: [['hub', 'Synthèse']] },
     identity: { label: 'Identité', tabs: [['identity', 'Identité de l\'application']] },
     access:   { label: 'Accès', tabs: [['users', 'Utilisateurs'], ['roles', 'Rôles & permissions'], ['contracts', 'Contrats']] },
-    station:  { label: 'Station', tabs: [['station', 'Station'], ['settings', 'Paramètres'], ['dashboard', 'Dashboard']] },
+    station:  { label: 'Station', tabs: [['station', 'Station'], ['settings', 'Paramètres']] },
     pilotage: { label: 'Pilotage', tabs: [['health', 'Santé des clients'], ['errors', 'Erreurs'], ['rules', 'Règle des notification']] },
     system:   { label: 'Système', tabs: [['backups', 'Sauvegardes'], ['system', 'Système']] }
   };
@@ -19,7 +19,7 @@
   }
 
   function tabAllowed(tab) {
-    if (ME?.is_global && ['station','settings','dashboard'].includes(tab)) return false;
+    if (ME?.is_global && ['station','settings'].includes(tab)) return false;
     if (!ME?.is_global && ['health','errors','rules'].includes(tab)) return false;
     return true;
   }
@@ -76,7 +76,6 @@
       else if (tab === 'contracts') body = await renderContracts();
       else if (tab === 'station') body = await renderStation();
       else if (tab === 'settings') body = await renderSettings();
-      else if (tab === 'dashboard') body = await renderDashLink();
       else if (tab === 'backups') body = await renderBackups();
       else if (tab === 'system') body = await renderSystem();
       else if (tab === 'rules') body = window.renderSaRules ? await window.renderSaRules() : '';
@@ -88,7 +87,7 @@
 
     return `<h2 style="margin-top:0">Centre de contrôle administrateur</h2>
       <p style="font-size:13px;color:var(--m);margin-top:0">
-        Point d'entrée unique pour utilisateurs, rôles, contrats, modules, dashboard, paramètres station et sauvegardes.
+        Point d'entrée unique pour utilisateurs, rôles, contrats, modules, paramètres station et sauvegardes.
       </p>
       ${tabBar(tab)}
       ${body}`;
@@ -317,11 +316,9 @@
       ];
     });
 
-    return `<p style="font-size:13px;color:var(--m)">Clés connues (thème, footer, catégories dépenses, règles paie, dashboard_config, etc.).</p>
+    return `<p style="font-size:13px;color:var(--m)">Clés connues (thème, footer, catégories dépenses, règles paie, etc.).</p>
       ${T(['Clé', 'Valeur (aperçu)', ''], rows)}
-      ${ME?.is_global ? '' : `<p style="font-size:12px;color:var(--m);margin-top:8px">
-        Pour le dashboard détaillé : <button class="b2" onclick="go('dashcfg')">Configuration du dashboard</button>
-      </p>`}`;
+      `;
   }
 
   window.editSettingKey = safe(async function (key) {
@@ -351,13 +348,6 @@
     goAdminTab('settings');
   });
 
-  async function renderDashLink() {
-    if (!can('settings.edit') || ME?.is_global) return '';
-    return `<p>La configuration fine du dashboard (cartes, graphiques, sections, raccourcis par rôle) est disponible dans la configuration du dashboard.</p>
-      <button onclick="go('dashcfg')">Ouvrir Config. Dashboard</button>
-      <button class="b2" onclick="go('dash')">Voir le Dashboard</button>`;
-  }
-
   async function renderBackups() {
     if (!can('user.manage')) return '';
     const [list, logs, info, maintenance] = await Promise.all([
@@ -378,6 +368,7 @@
       </div>
       <div class="bar">
         <button onclick="runBackupNow()">Créer une sauvegarde maintenant</button>
+        ${ME?.is_global ? '<button class="b2" onclick="editBackupEmails()">E-mails de sauvegarde</button>' : ''}
         ${ME?.is_global ? `<button class="b2" ${maintenance?.restore_enabled ? '' : 'disabled'} onclick="restoreBackupFile()" title="${maintenance?.restore_enabled ? 'Restaurer un fichier .sql.gz' : 'Désactivé : RESTORE_ENABLED=1 et RESTORE_TARGET_ISOLATED=1 requis, uniquement sur une base isolée'}">Restaurer une sauvegarde${maintenance?.restore_enabled ? '' : ' (désactivé)'}</button><button class="bd" ${maintenance?.global_reset_enabled ? '' : 'disabled'} onclick="resetGlobalData()" title="${maintenance?.global_reset_enabled ? 'Réinitialisation limitée aux données plateforme' : 'Suspendue : la réinitialisation ne doit pas toucher aux données opérationnelles des clients'}">Réinitialisation globale${maintenance?.global_reset_enabled ? '' : ' (suspendue)'}</button>` : ''}
       </div>
       ${ME?.is_global && (!maintenance?.restore_enabled || !maintenance?.global_reset_enabled) ? `<p class="warn" style="font-size:12px;margin-top:8px">Restauration / réinitialisation réservées au Super Admin. Restauration SQL complète désactivée ou cible isolée non confirmée. La réinitialisation globale est suspendue : elle ne doit pas toucher aux données opérationnelles des clients.</p>` : ''}

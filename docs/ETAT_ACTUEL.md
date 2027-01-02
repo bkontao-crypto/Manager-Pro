@@ -1,5 +1,9 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-02 — Décisions 12, 15, 16, 20, e-mails de sauvegarde (`feat/decisions-12-20`)
+- Voir `Dossier CHANGELOG/DECISIONS_12_20_TECHNIQUE_2027-01-02.md`. La PR #148 est en ligne. Cette branche : **non fusionnée**.
+- Reste : point 18 (404 sans gravité), test `gaps-ui-dom.js` déjà en échec.
+
 ## 2027-01-02 — Décisions 9, 11, 13, 14 (`feat/decisions-9-14`)
 - Voir `Dossier CHANGELOG/DECISIONS_9_14_TECHNIQUE_2027-01-02.md`. `fix/ecrans-droits` a été fusionné entre-temps (PR #146). La PR #147 (fournisseurs) est aussi en ligne. Cette branche : **non fusionnée** : en attente de l'accord du propriétaire.
 - En attente de décision : anomalie 8, 12, 15, 16, 20, e-mails de sauvegarde, routes fiscales et `send-document` sans écran.

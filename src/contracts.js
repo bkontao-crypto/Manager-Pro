@@ -11,7 +11,6 @@ const DEFAULT_FEATURES = {
   // Par defaut TOUT est actif (sauf fiscalite). Le Super Admin desactive explicitement.
   // Onglets accessibles au compte client (vrai par défaut : un contrat existant garde tous ses onglets)
   view_direction: true,
-  view_moidash: true,
   view_consolidee: true,
   view_parstation: true,
   view_factures: true,

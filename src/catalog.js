@@ -456,6 +456,34 @@ r.patch('/employees/:id/status', need('settings.edit', 'hr.manage'), body(z.obje
   res.json(out);
 }));
 
+// Relier un compte existant à une fiche employé : même station, même client, compte non principal et pas encore relié.
+const COMPTE_RELIABLE = `FROM users u
+  JOIN user_stations us ON us.user_id = u.id AND us.station_id = $1
+  JOIN stations s ON s.id = us.station_id AND s.client_id = u.client_id
+  WHERE u.deleted_at IS NULL AND u.active AND NOT u.is_global
+    AND NOT EXISTS (SELECT 1 FROM employees x WHERE x.user_id = u.id AND x.deleted_at IS NULL)`;
+r.get('/employees/unlinked-accounts', need('user.manage'), wrap(async (req, res) => {
+  const { rows } = await pool.query(`SELECT u.id, u.login, u.full_name ${COMPTE_RELIABLE} ORDER BY u.login`, [req.sid]);
+  res.json(rows);
+}));
+r.post('/employees/:id/link-account', need('user.manage'), body(z.object({
+  user_id: z.number().int().positive()
+}).strict()), wrap(async (req, res) => {
+  const out = await tx(async c => {
+    const { rows: [e] } = await c.query(
+      'SELECT id, user_id, status, first_name, last_name FROM employees WHERE id = $1 AND station_id = $2 AND deleted_at IS NULL FOR UPDATE', [req.params.id, req.sid]);
+    if (!e) throw new HttpError(404, 'Employé introuvable');
+    if (e.status === 'inactif') throw new HttpError(409, 'Réactivez d’abord la fiche employé');
+    if (e.user_id) throw new HttpError(409, 'Cet employé a déjà un compte relié');
+    const { rows: [u] } = await c.query(`SELECT u.id, u.login ${COMPTE_RELIABLE} AND u.id = $2 FOR UPDATE OF u`, [req.sid, req.body.user_id]);
+    if (!u) throw new HttpError(404, 'Compte introuvable ou déjà relié');
+    await c.query('UPDATE employees SET user_id = $2, updated_at = now() WHERE id = $1', [e.id, u.id]);
+    await audit(c, req, 'utilisateurs', `Compte ${u.login} relié à ${e.first_name} ${e.last_name}`, 'employees', e.id, { user_id: null }, { user_id: u.id });
+    return { employee_id: e.id, user_id: u.id };
+  });
+  res.json(out);
+}));
+
 /** Révoquer l'accès compte (suspendre login) sans rendre l'employé inactif — il peut continuer à être affecté aux quarts. */
 r.post('/employees/:id/revoke-access', need('user.manage'), body(z.object({
   reason: z.string().min(3)
