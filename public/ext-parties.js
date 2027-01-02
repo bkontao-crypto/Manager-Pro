@@ -71,25 +71,25 @@
     return b.join('');
   }
 
-  // En-tête de la liste Clients : bandeau aux couleurs du système, actions secondaires repliées dans « Options »
-  function clientsHead(c) {
+  // En-tête des listes Clients et Fournisseurs : bandeau aux couleurs du système, actions secondaires repliées dans « Options »
+  function partyHead(c) {
     const st = c.stats, arch = safe(typeof archToggleBtn === 'function' && archToggleBtn)(c.kind);
     let more = '';
     if (c.canImport && !c.inactive)
-      more += `<button class="b2" onclick="typeof impStart==='function'?impStart('customers'):go('imports')">⬆ Importer</button><button class="b2" onclick="typeof impDownload==='function'&&impDownload('customers')" title="Télécharger le modèle Excel à remplir">Modèle</button>`;
-    if (c.canExport) more += `<button class="b2" onclick="exportList('customers','pdf')">📄 Exporter PDF</button><button class="b2" onclick="exportList('customers','xlsx')">📊 Exporter Excel</button>`;
+      more += `<button class="b2" onclick="typeof impStart==='function'?impStart('${c.kind}'):go('imports')">⬆ Importer</button><button class="b2" onclick="typeof impDownload==='function'&&impDownload('${c.kind}')" title="Télécharger le modèle Excel à remplir">Modèle</button>`;
+    if (c.canExport) more += `<button class="b2" onclick="exportList('${c.kind}','pdf')">📄 Exporter PDF</button><button class="b2" onclick="exportList('${c.kind}','xlsx')">📊 Exporter Excel</button>`;
     if (!c.inactive) more += arch;
     return `<header class="cl-head"><div class="cl-top"><div><h2>${esc(c.title)}</h2><div id="pt-count" data-label="${esc(c.countLabel)}">${c.rows.length} ${esc(c.countLabel)}</div></div>
-        ${c.canAdd && !c.inactive ? `<button type="button" class="cl-add" onclick="${c.addFn}()">${c.addIcon} ${c.addLabel}</button>` : ''}${c.inactive ? arch : ''}</div>
-      ${st.showBal ? `<div class="cl-due"><small>Créances clients à encaisser</small><b>${f(st.owed)}</b></div>` : ''}
-      <div class="cl-stats">${st.showBal ? `<span><b>${st.debtors}</b> client(s) débiteur(s)</span>` : ''}<span><b>${st.blocked}</b> crédit(s) bloqué(s)</span></div>
+        <div class="cl-btns">${c.canAdd && !c.inactive ? `<button type="button" class="cl-add" onclick="${c.addFn}()">${c.addIcon} ${c.addLabel}</button>` : ''}${c.extraBtn || ''}${c.inactive ? arch : ''}</div></div>
+      ${st.showBal ? `<div class="cl-due"><small>${esc(st.label)}</small><b>${f(st.owed)}</b></div>` : ''}
+      <div class="cl-stats">${st.chips.map(x => `<span><b>${x[0]}</b> ${esc(x[1])}</span>`).join('')}</div>
       ${more ? `<details class="cl-more"><summary>⚙ Options</summary><div>${more}</div></details>` : ''}</header>`;
   }
 
   function page(c) {
     const wide = c.rows.length === 0 ? `<p class="pc-empty">${esc(c.emptyText)}</p>` :
       `<div id="pt-wrap" class="pt-grid"><div class="pc-grid">${c.cards.join('')}</div><div class="pc-tw"><table class="pc-tbl"><thead><tr>${c.heads.map(h => `<th class="${h.cls || ''}">${h.t}</th>`).join('')}</tr></thead><tbody id="pt-body">${c.rows.join('')}</tbody></table></div></div>`;
-    const head = c.stats ? clientsHead(c) : `<div class="pc-head pl-head"><div><h2 class="pc-title">${esc(c.title)}</h2><div class="pc-subtitle" id="pt-count" data-label="${esc(c.countLabel)}">${c.rows.length} ${esc(c.countLabel)}</div></div><div class="pc-actions">${buttons(c)}</div></div>`;
+    const head = c.stats ? partyHead(c) : `<div class="pc-head pl-head"><div><h2 class="pc-title">${esc(c.title)}</h2><div class="pc-subtitle" id="pt-count" data-label="${esc(c.countLabel)}">${c.rows.length} ${esc(c.countLabel)}</div></div><div class="pc-actions">${buttons(c)}</div></div>`;
     return `${head}
       ${typeof archBanner === 'function' ? archBanner(c.kind, c.rows.length) : ''}
       ${c.note || ''}${c.kpis.length ? `<div class="pt-kpis">${c.kpis.join('')}</div>` : ''}
@@ -136,12 +136,8 @@
       extraBtn: can('purchase.manage') && !inactive ? '<button class="b2" onclick="addPO()">🛒 Nouvelle commande</button>' : '',
       canImport: can('supplier.edit'), canExport: can('export.suppliers'),
       heads: [{ t: 'Fournisseur' }, { t: 'Contact' }, { t: 'Adresse', cls: 'pc-hide-sm' }, { t: 'Achats', cls: 'pc-num pc-hide-sm' }].concat(showDebt ? [{ t: 'Dette', cls: 'pc-num' }] : [], [{ t: '' }]),
-      kpis: [
-        kpi('🚚', 'Fournisseurs', sp.length),
-        kpi('💰', 'Dettes fournisseurs', showDebt ? f(debt) : '—', showDebt ? 'À régler' : 'Accès restreint', true),
-        kpi('📦', 'Commandes en cours', open),
-        kpi('🛍️', 'Achats du mois', f(monthBuys))
-      ],
+      kpis: [],
+      stats: { showBal: showDebt, owed: debt, label: 'Dettes fournisseurs à régler', chips: [[open, 'commande(s) en cours'], [f(monthBuys), 'd’achats ce mois']] },
       after: orders
     });
   };
@@ -179,7 +175,7 @@
       canImport: can('customer.edit'), canExport: can('export.customers'),
       heads: [{ t: 'Client' }, { t: 'Contact' }, { t: 'Adresse', cls: 'pc-hide-sm' }, { t: 'Limite', cls: 'pc-num pc-hide-sm' }].concat(showBal ? [{ t: 'Solde', cls: 'pc-num' }] : [], [{ t: '' }]),
       kpis: [],
-      stats: { showBal, owed, debtors, blocked }
+      stats: { showBal, owed, label: 'Créances clients à encaisser', chips: (showBal ? [[debtors, 'client(s) débiteur(s)']] : []).concat([[blocked, 'crédit(s) bloqué(s)']]) }
     });
   };
 
