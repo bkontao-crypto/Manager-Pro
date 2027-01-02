@@ -26,7 +26,7 @@
 .sad-donut-c { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; pointer-events: none; }
 .sad-donut-c b { font-size: 1.5rem; display: block; }
 .sad-donut-c small { color: var(--m); }
-.sad-treso { color: #fff; border: 0; background: linear-gradient(135deg, #0c2d5a 0%, #0b3b73 55%, #0a5f95 100%); }
+.sad-treso { color: #fff; border: 0; background: var(--hd-bg, var(--sb-bg)); }
 .sad-treso h3 { color: #fff; }
 .sad-treso .big { font-size: 2rem; font-weight: 800; margin: 6px 0; }
 .sad-treso .sub { font-size: 12px; opacity: .85; margin-bottom: 14px; }
