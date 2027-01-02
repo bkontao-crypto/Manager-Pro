@@ -1,5 +1,16 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-02 — en-tête de l'accueil pompiste (`fix/accueil-pompiste-entete`)
+- En-tête refait, aux couleurs d'en-tête du système. **Non fusionné, non déployé.**
+
+## 2027-01-02 — liste Clients et couleurs du thème (`fix/clients-couleurs-theme`)
+- En-tête de la liste Clients refait ; bandeaux (liste, dettes suivies, profil client, situation financière) branchés sur la couleur d'en-tête du système au lieu de couleurs écrites en dur. Demande du propriétaire : jamais de couleur en dur.
+- **Non fusionné, non déployé.**
+
+## 2027-01-01 — profil d'un client de station (en-tête refait)
+- En-tête : identité, statut, Appeler / WhatsApp / E-mail, solde et crédit (selon les droits), actions ; bloc « Informations du client ». Corrige l'en-tête affiché en double (fiches client et fournisseur).
+- Vérifié en local à 390 et 1366 px avec le compte administrateur, client sans vente. Non essayé : autres rôles, mode sombre, Android. Branche `feat/profil-client-entete`. **Non fusionné, non déployé.**
+
 ## 2027-01-01 — Corrections urgentes (`fix/urgent-sauvegardes-paie`)
 - Page régénérée, copie durable des sauvegardes, mois de paie clôturé verrouillé. Détail : `Dossier CHANGELOG/URGENT_SAUVEGARDES_PAIE_2027-01-01.md`. **Non fusionné** : en attente de l'accord du propriétaire.
 - Les mentions « non fusionné » des entrées plus anciennes sont périmées : toutes les branches distantes étaient fusionnées dans `main` au 2027-01-01.

@@ -64,16 +64,56 @@
     return out;
   }
 
+  /* ---------- En-tête du profil client d'une station ---------- */
+  const KIND = { particulier: 'Particulier', entreprise: 'Entreprise', professionnel: 'Professionnel', credit: 'Client à crédit' };
+  const TIER = { standard: 'Standard', silver: 'Argent', gold: 'Or' };
+  function customerHeader(r, st, backView) {
+    const active = r.active !== false, k = (st && st.kpis) || {};
+    const phone = String(r.phone || '').trim(), dial = phone.replace(/[^\d+]/g, '');
+    // WhatsApp exige l'indicatif du pays : pas de bouton pour un numéro local
+    const wa = /^(\+|00)/.test(dial) ? dial.replace(/^(\+|00)/, '').replace(/\D/g, '') : '';
+    const contact = [
+      dial ? `<a href="tel:${esc(dial)}">📞 <span>Appeler</span></a>` : '',
+      wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener">💬 <span>WhatsApp</span></a>` : '',
+      r.email ? `<a href="mailto:${esc(encodeURIComponent(r.email).replace(/%40/g, '@'))}">✉️ <span>E-mail</span></a>` : ''
+    ].join('');
+    // Solde et limite : absents quand le droit « créances » manque (masqués par le serveur)
+    let money = '';
+    if (r.balance != null) {
+      const due = Number(r.balance) || 0, limit = Number(r.credit_limit) || 0, used = limit ? Math.round(due / limit * 100) : null;
+      money = `<div class="cx-money"><div class="${due > 0 ? 'due' : ''}"><small>Solde dû</small><b>${f(due)}</b></div>
+        <div><small>Limite de crédit</small><b>${limit ? f(limit) : 'Aucune'}</b></div>
+        <div><small>Crédit disponible</small><b>${limit ? f(Math.max(0, limit - due)) : '—'}</b></div></div>${used != null ? `<div class="cx-use">${bar(used, true)}<small>${used} % de la limite utilisée</small></div>` : ''}`;
+    }
+    const b = (label, js, cls) => `<button type="button" class="${cls || 'b2'}" onclick="${js}">${label}</button>`;
+    let main = '';
+    if (typeof window.billNew === 'function' && gp('sale.create|customer.edit|finance.view')) main += b('Nouvelle facture', `billNew(${r.id})`, 'cx-primary');
+    if (gp('cash.manage|sale.create') && Number(r.balance) > 0 && gp('receivable.view')) main += b('Encaisser', `payCli(${r.id},${Number(r.balance)})`, 'cx-pay');
+    if (gp('customer.edit')) main += b('Modifier', `editCli(${r.id})`) + b('Créer un avoir', `addCliCredit(${r.id})`);
+    const line = [KIND[r.kind] || 'Client', r.company, r.address].filter(Boolean).map(x => `<span>${esc(String(x))}</span>`).join('');
+    const item = (label, v, wide) => `<div${wide ? ' class="wide"' : ''}><dt>${esc(label)}</dt><dd>${v ? esc(String(v)) : '<i>Non renseigné</i>'}</dd></div>`;
+    return `<div class="cx-top">${b('← Clients', `go('${backView}')`, 'cx-back')}${typeof archRowBtn === 'function' ? archRowBtn('customers', r.id, !active, r.name) : ''}</div>
+      <header class="cx-head">
+        <div class="cx-band">${av('customers', r.id, r.photo_path, r.name, true)}<div class="cx-id">
+          <small class="cx-code">${esc(r.code || 'Client ' + r.id)}</small><h2>${esc(r.name)}</h2><div class="cx-line">${line}</div>
+          <div class="cx-chips"><span class="${active ? 'ok' : 'ko'}">${active ? 'Actif' : 'Inactif (archivé)'}</span>${r.credit_blocked ? '<span class="ko">Crédit bloqué</span>' : ''}${r.loyalty_tier && r.loyalty_tier !== 'standard' ? `<span class="gold">Fidélité ${esc(TIER[r.loyalty_tier] || r.loyalty_tier)}</span>` : ''}</div></div></div>
+        ${contact ? `<div class="cx-contact" role="group" aria-label="Contacter le client">${contact}</div>` : ''}
+        ${money}
+        ${main ? `<div class="cx-actions">${main}</div>` : ''}
+      </header>
+      <section class="cx-info"><h3>Informations du client</h3><dl>
+        ${item('Téléphone', r.phone)}${item('E-mail', r.email)}${item('Adresse', r.address)}${item('Société', r.company)}${item('NIF', r.tax_id)}${item('Type', KIND[r.kind] || r.kind)}
+        ${item('Premier achat', k.first_at ? dshort(k.first_at) : '')}${item('Fidélité', TIER[r.loyalty_tier] || r.loyalty_tier || 'Standard')}${r.notes ? item('Notes', r.notes, true) : ''}</dl></section>`;
+  }
+
   /* ---------- Carte d'identité ---------- */
   function identity(kind, r, st, backView) {
+    if (kind === 'customers') return customerHeader(r, st, backView);
     const active = kind === 'employees' ? r.status !== 'inactif' : r.active !== false;
     const photo = av(kind, r.id, r.photo_path, r.name || (r.first_name + ' ' + r.last_name), true);
     const title = kind === 'employees' ? r.first_name + ' ' + r.last_name : r.name;
     let sub = '', fields = '';
-    if (kind === 'customers') {
-      sub = `${tag(r.kind || 'client')}${tag(active ? 'Actif' : 'Inactif (archivé)', active ? 'ok' : 'x')}${r.credit_blocked ? tag('Crédit bloqué', 'x') : ''}`;
-      fields = field('Téléphone', r.phone) + field('E-mail', r.email) + field('Société', r.company) + field('Adresse', r.address) + field('Premier achat', dshort(st && st.kpis && st.kpis.first_at)) + field('Fidélité', r.loyalty_tier || 'standard') + field('Statut crédit', r.credit_blocked ? 'Crédit bloqué' : 'Normal');
-    } else if (kind === 'suppliers') {
+    if (kind === 'suppliers') {
       sub = `${tag(active ? 'Actif' : 'Inactif (archivé)', active ? 'ok' : 'x')}${r.company ? `<span>${esc(r.company)}</span>` : ''}`;
       fields = field('Contact', r.contact) + field('Téléphone', r.phone) + field('E-mail', r.email) + field('Adresse', r.address) + field('NIF', r.tax_id) + field('Délai de paiement', r.payment_terms_days != null ? r.payment_terms_days + ' jours' : '') + field('Première commande', dshort(st && st.kpis && st.kpis.first_at));
     }
@@ -305,7 +345,7 @@
       if (typeof html !== 'string' || !rec || !st) return html;
       PRange.sync(st.meta);
       const idCard = identity(kind, rec, st, backView);
-      let out = html.replace(/<div class="detail-head">[\s\S]*?<\/div><\/div>(?=<div class="detail-tabs")/, () => idCard);
+      let out = html.replace(/<div class="detail-head">[\s\S]*?<\/div><\/div>(?=<div class="detail-tabs[ "])/, () => idCard);
       if (out === html) out = idCard + html;
       // « Vue d'ensemble » : les agrégats remplacent l'ancien bloc de chiffres (plus de doublon avec la carte d'identité)
       out = fillPane(out, paneId, dash(rec, st));
