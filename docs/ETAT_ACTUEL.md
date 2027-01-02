@@ -1,5 +1,8 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-02 — liste et fiche fournisseur (`fix/fournisseurs-entete`)
+- Même présentation que côté client, aux couleurs d'en-tête du système. **Non fusionné, non déployé.**
+
 ## 2027-01-02 — en-tête de l'accueil pompiste (`fix/accueil-pompiste-entete`)
 - En-tête refait, aux couleurs d'en-tête du système. **Non fusionné, non déployé.**
 

@@ -46,37 +46,24 @@
   const uid = () => 'ps' + Math.random().toString(36).slice(2, 8);
 
   const gp = p => typeof can === 'function' && can(p);
-  function actionsFor(kind, r, active, title, backView) {
-    const b = (label, js, cls) => `<button class="${cls || 'b2'}" onclick="${js}">${label}</button>`;
-    let out = '';
-    if (kind === 'customers') {
-      if (gp('customer.edit')) out += b('Modifier le client', `editCli(${r.id})`);
-      if (gp('cash.manage|sale.create') && Number(r.balance) > 0 && gp('receivable.view')) out += b('Encaisser', `payCli(${r.id},${Number(r.balance)})`);
-      if (gp('customer.edit')) out += b('Créer un avoir', `addCliCredit(${r.id})`);
-      if (typeof window.billNew === 'function' && gp('sale.create|customer.edit|finance.view')) out += b('Nouvelle facture', `billNew(${r.id})`);
-    } else if (kind === 'suppliers') {
-      if (gp('supplier.edit')) out += b('Modifier le fournisseur', `editSup(${r.id})`);
-      if (gp('purchase.manage')) out += b('Nouveau bon de commande', `addPOForSupplier(${r.id})`);
-      if (gp('supplier.edit')) out += b('Créer un avoir', `addSupCredit(${r.id})`);
-    }
-    out += b('← Retour à la liste', `go('${backView}')`);
-    if (typeof archRowBtn === 'function') out += archRowBtn(kind, r.id, !active, title);
-    return out;
-  }
-
   /* ---------- En-tête du profil client d'une station ---------- */
   const KIND = { particulier: 'Particulier', entreprise: 'Entreprise', professionnel: 'Professionnel', credit: 'Client à crédit' };
   const TIER = { standard: 'Standard', silver: 'Argent', gold: 'Or' };
-  function customerHeader(r, st, backView) {
-    const active = r.active !== false, k = (st && st.kpis) || {};
-    const phone = String(r.phone || '').trim(), dial = phone.replace(/[^\d+]/g, '');
+  function contactBar(r) {
+    const dial = String(r.phone || '').trim().replace(/[^\d+]/g, '');
     // WhatsApp exige l'indicatif du pays : pas de bouton pour un numéro local
     const wa = /^(\+|00)/.test(dial) ? dial.replace(/^(\+|00)/, '').replace(/\D/g, '') : '';
-    const contact = [
+    const links = [
       dial ? `<a href="tel:${esc(dial)}">📞 <span>Appeler</span></a>` : '',
       wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener">💬 <span>WhatsApp</span></a>` : '',
       r.email ? `<a href="mailto:${esc(encodeURIComponent(r.email).replace(/%40/g, '@'))}">✉️ <span>E-mail</span></a>` : ''
     ].join('');
+    return links ? `<div class="cx-contact" role="group" aria-label="Contacter">${links}</div>` : '';
+  }
+  const item = (label, v, wide) => `<div${wide ? ' class="wide"' : ''}><dt>${esc(label)}</dt><dd>${v ? esc(String(v)) : '<i>Non renseigné</i>'}</dd></div>`;
+  function customerHeader(r, st, backView) {
+    const active = r.active !== false, k = (st && st.kpis) || {};
+    const contact = contactBar(r);
     // Solde et limite : absents quand le droit « créances » manque (masqués par le serveur)
     let money = '';
     if (r.balance != null) {
@@ -91,13 +78,12 @@
     if (gp('cash.manage|sale.create') && Number(r.balance) > 0 && gp('receivable.view')) main += b('Encaisser', `payCli(${r.id},${Number(r.balance)})`, 'cx-pay');
     if (gp('customer.edit')) main += b('Modifier', `editCli(${r.id})`) + b('Créer un avoir', `addCliCredit(${r.id})`);
     const line = [KIND[r.kind] || 'Client', r.company, r.address].filter(Boolean).map(x => `<span>${esc(String(x))}</span>`).join('');
-    const item = (label, v, wide) => `<div${wide ? ' class="wide"' : ''}><dt>${esc(label)}</dt><dd>${v ? esc(String(v)) : '<i>Non renseigné</i>'}</dd></div>`;
     return `<div class="cx-top">${b('← Clients', `go('${backView}')`, 'cx-back')}${typeof archRowBtn === 'function' ? archRowBtn('customers', r.id, !active, r.name) : ''}</div>
       <header class="cx-head">
         <div class="cx-band">${av('customers', r.id, r.photo_path, r.name, true)}<div class="cx-id">
           <small class="cx-code">${esc(r.code || 'Client ' + r.id)}</small><h2>${esc(r.name)}</h2><div class="cx-line">${line}</div>
           <div class="cx-chips"><span class="${active ? 'ok' : 'ko'}">${active ? 'Actif' : 'Inactif (archivé)'}</span>${r.credit_blocked ? '<span class="ko">Crédit bloqué</span>' : ''}${r.loyalty_tier && r.loyalty_tier !== 'standard' ? `<span class="gold">Fidélité ${esc(TIER[r.loyalty_tier] || r.loyalty_tier)}</span>` : ''}</div></div></div>
-        ${contact ? `<div class="cx-contact" role="group" aria-label="Contacter le client">${contact}</div>` : ''}
+        ${contact}
         ${money}
         ${main ? `<div class="cx-actions">${main}</div>` : ''}
       </header>
@@ -106,19 +92,31 @@
         ${item('Premier achat', k.first_at ? dshort(k.first_at) : '')}${item('Fidélité', TIER[r.loyalty_tier] || r.loyalty_tier || 'Standard')}${r.notes ? item('Notes', r.notes, true) : ''}</dl></section>`;
   }
 
-  /* ---------- Carte d'identité ---------- */
-  function identity(kind, r, st, backView) {
-    if (kind === 'customers') return customerHeader(r, st, backView);
-    const active = kind === 'employees' ? r.status !== 'inactif' : r.active !== false;
-    const photo = av(kind, r.id, r.photo_path, r.name || (r.first_name + ' ' + r.last_name), true);
-    const title = kind === 'employees' ? r.first_name + ' ' + r.last_name : r.name;
-    let sub = '', fields = '';
-    if (kind === 'suppliers') {
-      sub = `${tag(active ? 'Actif' : 'Inactif (archivé)', active ? 'ok' : 'x')}${r.company ? `<span>${esc(r.company)}</span>` : ''}`;
-      fields = field('Contact', r.contact) + field('Téléphone', r.phone) + field('E-mail', r.email) + field('Adresse', r.address) + field('NIF', r.tax_id) + field('Délai de paiement', r.payment_terms_days != null ? r.payment_terms_days + ' jours' : '') + field('Première commande', dshort(st && st.kpis && st.kpis.first_at));
-    }
-    return `<div class="pid">${photo}<div class="pid-main"><h2>${esc(title)}</h2><div class="pid-sub">${sub}<span>ID ${r.id}</span></div></div><div class="pid-fields">${fields}</div>
-      <div class="pid-actions">${actionsFor(kind, r, active, title, backView)}</div></div>`;
+  /* ---------- En-tête du profil fournisseur ---------- */
+  function supplierHeader(r, st, backView) {
+    const active = r.active !== false, k = (st && st.kpis) || {};
+    // Dette et montants : absents quand le droit « dettes » manque (masqués par le serveur)
+    const cell = (label, v, cls) => `<div class="${cls || ''}"><small>${label}</small><b>${val(v, f)}</b></div>`;
+    const money = k.balance_due != null || k.paid_total != null
+      ? `<div class="cx-money">${cell('Dette actuelle', k.balance_due, Number(k.balance_due) > 0 ? 'due' : '')}${cell('Total facturé', k.invoiced_total)}${cell('Total payé', k.paid_total)}</div>${k.settle_pct != null ? `<div class="cx-use">${bar(k.settle_pct)}<small>${k.settle_pct} % réglé</small></div>` : ''}` : '';
+    const b = (label, js, cls) => `<button type="button" class="${cls || 'b2'}" onclick="${js}">${label}</button>`;
+    let main = '';
+    if (gp('purchase.manage')) main += b('Nouveau bon de commande', `addPOForSupplier(${r.id})`, 'cx-primary');
+    if (gp('supplier.edit')) main += b('Modifier', `editSup(${r.id})`) + b('Créer un avoir', `addSupCredit(${r.id})`);
+    const line = [r.company, r.contact, r.address].filter(Boolean).map(x => `<span>${esc(String(x))}</span>`).join('');
+    const delay = r.payment_terms_days != null ? r.payment_terms_days + ' jours' : '';
+    return `<div class="cx-top">${b('← Fournisseurs', `go('${backView}')`, 'cx-back')}${typeof archRowBtn === 'function' ? archRowBtn('suppliers', r.id, !active, r.name) : ''}</div>
+      <header class="cx-head">
+        <div class="cx-band">${av('suppliers', r.id, r.photo_path, r.name, true)}<div class="cx-id">
+          <small class="cx-code">FOU-${String(Number(r.id)).padStart(4, '0')}</small><h2>${esc(r.name)}</h2><div class="cx-line">${line}</div>
+          <div class="cx-chips"><span class="${active ? 'ok' : 'ko'}">${active ? 'Actif' : 'Inactif (archivé)'}</span>${Number(k.overdue_count) > 0 ? `<span class="ko">${Number(k.overdue_count)} échéance(s) dépassée(s)</span>` : ''}</div></div></div>
+        ${contactBar(r)}
+        ${money}
+        ${main ? `<div class="cx-actions">${main}</div>` : ''}
+      </header>
+      <section class="cx-info"><h3>Informations du fournisseur</h3><dl>
+        ${item('Contact', r.contact)}${item('Téléphone', r.phone)}${item('E-mail', r.email)}${item('Adresse', r.address)}${item('Société', r.company)}${item('NIF', r.tax_id)}
+        ${item('Délai de paiement', delay)}${item('Première commande', k.first_at ? dshort(k.first_at) : '')}${gp('supplier.edit') && r.bank_info ? item('Infos bancaires', r.bank_info, true) : ''}${r.notes ? item('Notes', r.notes, true) : ''}</dl></section>`;
   }
 
   /* ---------- Client ---------- */
@@ -344,7 +342,7 @@
       const [html, rec, st] = await Promise.all([old(), G(endpoint(id)).catch(() => null), G(endpoint(id) + '/stats?' + PRange.query()).catch(() => null)]);
       if (typeof html !== 'string' || !rec || !st) return html;
       PRange.sync(st.meta);
-      const idCard = identity(kind, rec, st, backView);
+      const idCard = (kind === 'customers' ? customerHeader : supplierHeader)(rec, st, backView);
       let out = html.replace(/<div class="detail-head">[\s\S]*?<\/div><\/div>(?=<div class="detail-tabs[ "])/, () => idCard);
       if (out === html) out = idCard + html;
       // « Vue d'ensemble » : les agrégats remplacent l'ancien bloc de chiffres (plus de doublon avec la carte d'identité)

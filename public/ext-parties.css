@@ -58,12 +58,13 @@
 #pg .onboard-card > div:first-child { width: 100%; }
 #pg .onboard-card > button { margin-top: auto; }
 
-/* En-tête de la liste Clients : uniquement les couleurs du système (2027-01-02) */
+/* En-tête des listes Clients et Fournisseurs : uniquement les couleurs du système (2027-01-02) */
 .cl-head { background: var(--hd-bg, var(--sb-bg)); color: #fff; border-radius: 18px; padding: 18px 20px; margin-bottom: 14px; box-shadow: var(--shadow); text-align: left; }
 .cl-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 .cl-top h2 { margin: 0; color: #fff; font-size: 1.4rem; }
 .cl-top #pt-count { font-size: 13px; opacity: .8; }
 #pg .cl-top button { margin: 0; width: auto; background: var(--c); color: var(--p-text, var(--p)) !important; border-radius: 10px; font-weight: 700; }
+.cl-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .cl-due { margin-top: 14px; }
 .cl-due small { display: block; font-size: 12px; opacity: .8; }
 .cl-due b { display: block; font-size: 1.7rem; overflow-wrap: anywhere; }
