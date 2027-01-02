@@ -452,7 +452,7 @@
   V.rhme = ['Mon espace RH', 'hr.leave.request|hr.view|hr.manage|sale.create|shift.open'];
   V.rhrules = ['Règles de paie', 'hr.view|hr.manage|hr.payroll'];
   V.transferts = ['Transferts de stock', 'transfer.manage|stock.adjust|report.view'];
-  V.histcompteurs = ['Historique des compteurs', 'settings.edit|shift.open|report.view'];
+  V.histcompteurs = ['Historique des compteurs', 'settings.edit|report.view'];
   V.licence = ['Licence & modules', 'settings.edit|user.manage'];
   V.moidash = ['Mon tableau de bord', 'report.view|finance.view'];
   V.fiscalest = ['Estimation fiscale', 'settings.edit'];

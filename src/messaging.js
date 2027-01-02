@@ -77,6 +77,14 @@ async function assertSameClient(userId, clientId) {
   return true;
 }
 
+// On ne marque que les messages d'une conversation dont on fait partie.
+async function assertMyMessage(messageId, userId) {
+  const { rowCount } = await pool.query(
+    'SELECT 1 FROM messages m JOIN conversation_members cm ON cm.conversation_id = m.conversation_id AND cm.user_id = $2 WHERE m.id = $1',
+    [messageId, userId]);
+  if (!rowCount) throw new HttpError(404, 'Message introuvable');
+}
+
 async function isMember(conversationId, userId) {
   const { rowCount } = await pool.query(
     'SELECT 1 FROM conversation_members WHERE conversation_id = $1 AND user_id = $2',
@@ -1268,6 +1276,7 @@ r.put('/messaging/broadcast-roles', need('settings.edit', 'user.manage'), body(z
 r.post('/messaging/messages/:id/read', wrap(async (req, res) => {
   await requireMessaging(req);
   const msgId = parseInt(req.params.id, 10);
+  await assertMyMessage(msgId, req.user.id);
   await pool.query(
     `INSERT INTO message_states(message_id, user_id, read_at) VALUES ($1,$2,now())
      ON CONFLICT (message_id, user_id) DO UPDATE SET read_at = COALESCE(message_states.read_at, now())`,
@@ -1279,6 +1288,7 @@ r.post('/messaging/messages/:id/read', wrap(async (req, res) => {
 r.post('/messaging/messages/:id/archive', wrap(async (req, res) => {
   await requireMessaging(req);
   const msgId = parseInt(req.params.id, 10);
+  await assertMyMessage(msgId, req.user.id);
   await pool.query(
     `INSERT INTO message_states(message_id, user_id, archived_at) VALUES ($1,$2,now())
      ON CONFLICT (message_id, user_id) DO UPDATE SET archived_at = now()`,
