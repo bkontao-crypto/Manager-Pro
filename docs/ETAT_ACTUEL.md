@@ -1,5 +1,10 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-02 — Écrans et points techniques (`fix/ecrans-droits`)
+- La PR #142 (page, sauvegardes, clôture de paie) est en ligne depuis le 2027-01-01 ; première copie durable vérifiée.
+- `fix/ecrans-droits` : voir `Dossier CHANGELOG/ECRANS_DROITS_TECHNIQUE_2027-01-02.md`. **Non fusionné** : en attente de l'accord du propriétaire.
+- En attente de décision : anomalies 8, 9, 11 à 16, 20.
+
 ## 2027-01-02 — en-tête de l'accueil pompiste (`fix/accueil-pompiste-entete`)
 - En-tête refait, aux couleurs d'en-tête du système. **Non fusionné, non déployé.**
 
