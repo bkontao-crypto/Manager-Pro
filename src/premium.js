@@ -393,6 +393,7 @@ r.post('/license/renewal-request', body(z.object({
   preferred_duration_value: z.number().int().positive().optional()
 })), wrap(async (req, res) => {
   if (req.user.is_global) throw new HttpError(400, 'Réservé aux comptes clients');
+  if (req.user.role !== 'ADMIN') throw new HttpError(403, 'Seul l’administrateur peut demander un renouvellement.');
   const contract = await loadContractForUser(req.user.id, false);
   if (!contract.client_id) throw new HttpError(400, 'Aucun client lié à ce compte');
   const { rows: [row] } = await pool.query(

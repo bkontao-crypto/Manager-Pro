@@ -1,5 +1,9 @@
 # État actuel et suivi — Station Manager Pro
 
+## 2027-01-02 — Décisions 9, 11, 13, 14 (`feat/decisions-9-14`)
+- Voir `Dossier CHANGELOG/DECISIONS_9_14_TECHNIQUE_2027-01-02.md`. `fix/ecrans-droits` a été fusionné entre-temps (PR #146). La PR #147 (fournisseurs) est aussi en ligne. Cette branche : **non fusionnée** : en attente de l'accord du propriétaire.
+- En attente de décision : anomalie 8, 12, 15, 16, 20, e-mails de sauvegarde, routes fiscales et `send-document` sans écran.
+
 ## 2027-01-02 — liste et fiche fournisseur (`fix/fournisseurs-entete`)
 - Même présentation que côté client, aux couleurs d'en-tête du système. **Non fusionné, non déployé.**
 

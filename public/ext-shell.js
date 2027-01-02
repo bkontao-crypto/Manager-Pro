@@ -301,17 +301,6 @@ const visible = k => V[k] && (typeof canView === 'function' ? canView(k) : can(V
   window.addEventListener('scroll', e => { if (isMobile()) return; const t = e.target; if (t && t.nodeType === 1 && t.closest && t.closest('#nav .flyout')) return; closeAll(); }, true);
 
   
-  window.toggleNavHorizontal = function () {
-    try {
-      document.body.classList.toggle('nav-horizontal');
-      const on = document.body.classList.contains('nav-horizontal');
-      try { localStorage.setItem('smp-nav-horizontal', on ? '1' : '0'); } catch (_) {}
-      toast(on ? tr('nav_horizontal_on', 'Menu horizontal activé (écrans larges)') : tr('nav_horizontal_off', 'Menu vertical rétabli'), 'info');
-      if (typeof paintNav === 'function') paintNav();
-      else if (typeof initShell === 'function') { /* redraw on next go */ }
-    } catch (e) { console.warn(e); }
-  };
-
   window.toggleNavCollapse = function () {
     collapsed = !collapsed; store.set('smp-nav-collapsed', collapsed ? '1' : '0'); hideTip(); closeAll();
     if (typeof go === 'function') go(cur, arg);

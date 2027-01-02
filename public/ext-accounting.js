@@ -415,7 +415,6 @@
     } catch (e) { if (!e || !e.stale) toast((e && e.message) || 'Export PDF impossible', 'error'); }
     finally { pdfBusy = false; if (btn) btn.disabled = false; }
   };
-  window.accPrint = () => window.accPdf();   // compatibilité avec d'anciens appels
   window.ACC = ACC; window.accLoad = accLoad;
 
   /* ---------- enregistrement ---------- */

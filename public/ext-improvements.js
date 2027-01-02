@@ -194,20 +194,6 @@
       req.onerror = function () { reject(req.error); };
     });
   }
-  window.enqueueOffline = async function (action) {
-    try {
-      var db = await openOfflineDb();
-      var tx = db.transaction(OFFLINE_STORE, 'readwrite');
-      tx.objectStore(OFFLINE_STORE).add(Object.assign({}, action, { created_at: Date.now(), status: 'pending' }));
-      return new Promise(function (res, rej) {
-        tx.oncomplete = function () { try { if (typeof refreshOfflineBadge === 'function') refreshOfflineBadge(); } catch (e) {} res(true); };
-        tx.onerror = function () { rej(tx.error); };
-      });
-    } catch (e) {
-      console.warn('[offline] enqueue failed', e);
-      return false;
-    }
-  };
   window.flushOfflineQueue = async function () {
     if (!navigator.onLine || !TK) return { flushed: 0 };
     try {
@@ -270,18 +256,6 @@
       return _go(k, a);
     };
   }
-
-  /* 8. Helper journal activite */
-  window.renderAuditFilters = function () {
-    return '<div class="bar" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">' +
-      '<input type="search" id="af-q" placeholder="Rechercher…" style="min-width:160px">' +
-      '<select id="af-module"><option value="">Tous modules</option>' +
-      '<option value="auth">Auth</option><option value="hr">RH</option>' +
-      '<option value="sales">Ventes</option><option value="cash">Caisse</option>' +
-      '<option value="stock">Stock</option><option value="admin">Admin</option></select>' +
-      '<input type="date" id="af-from"><input type="date" id="af-to">' +
-      '<button class="b2" id="af-btn">Filtrer</button></div>';
-  };
 
   /* 9. Enregistrement vues */
   if (typeof V !== 'undefined' && typeof VM !== 'undefined') {

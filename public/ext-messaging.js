@@ -1017,32 +1017,4 @@
     } catch (e) { toast(e.message || 'Échec du téléchargement.', 'err'); }
   };
 
-  // Badge non-lus dans la navigation (si shell le permet)
-  window.msgRefreshBadge = async function () {
-    try {
-      const s = await G('/messaging/status');
-      const n = s.unread || 0;
-      const el = document.getElementById('msg-badge');
-      if (el) {
-        el.textContent = n > 0 ? n : '';
-        el.hidden = n === 0;
-      }
-    } catch {}
-  };
-
-  // Helper global pour les autres modules : envoyer un document
-  window.sendDocByMessaging = async function (userId, filePath, fileName, mime, message) {
-    const s = await loadStatus();
-    if (!s.features?.attachments?.enabled) {
-      toast('Pièces jointes non activées pour votre compte', 'err');
-      return null;
-    }
-    return Po('/messaging/send-document', {
-      user_id: userId,
-      file_path: filePath,
-      file_name: fileName,
-      mime_type: mime,
-      message: message
-    });
-  };
 })();

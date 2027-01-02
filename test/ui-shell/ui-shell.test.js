@@ -89,6 +89,7 @@ async function mock(page) {
   await page.fill('.pc-q', 'Alpha'); await page.click('text=Exporter PDF'); await page.waitForTimeout(300);
   ok(exportCalls.some(c => c.includes('q=Alpha')), 'filtre de recherche transmis à l\'export');
   await page.locator('#nav .nav-parent', { hasText: 'Gestion commerciale' }).hover(); await page.locator('.flyout >> text=Fournisseurs').click(); await page.waitForSelector('.pc-q');
+  const optsF = page.locator('.cl-more summary'); if (await optsF.count()) await optsF.first().click();
   ok(await page.isVisible('text=Exporter PDF'), 'Fournisseurs : Exporter PDF');
   console.log('== Menu réduit');
   await page.click('.nav-collapse'); await page.waitForTimeout(300);

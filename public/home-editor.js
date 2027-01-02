@@ -772,5 +772,4 @@
   }
   window.hbOpen = openEditor;
   window.hbIsOpen = () => !!S;
-  window.hbClose = () => { const e = q('#hbe'); if (e) e.remove(); S = null; };
 })();

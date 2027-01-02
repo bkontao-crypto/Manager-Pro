@@ -15,5 +15,4 @@ assert(ui.includes('localAdmin && (state.status?.features?.support?.enabled'), '
 assert(ui.includes('msgSupportToAdmin()'), 'authorized users retain contact action');
 assert(route.includes("if (req.user.is_global) throw new HttpError(400"), 'platform account cannot use client endpoint');
 assert(contracts.includes("r.post('/me/license/renewal-request'"), 'license renewal endpoint remains available');
-assert(!route.includes("req.user.role !== 'ADMIN'.*license"), 'B5 does not add a role restriction to renewal route');
-console.log('messaging-superadmin-contact-role-static: 9/9 passed');
+console.log('messaging-superadmin-contact-role-static: 8/8 passed');

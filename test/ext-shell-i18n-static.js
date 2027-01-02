@@ -114,7 +114,7 @@ check('tr() retombe sur le texte français quand le module i18n n\'est pas encor
 check('chaque clé tr() utilisée par ext-shell.js existe en FR et EN', () => {
   const used = [...shell.matchAll(/tr\('([a-z0-9_]+)'/g)].map(m => m[1]);
   const uniq = [...new Set(used)];
-  assert.ok(uniq.length >= 30, 'au moins 30 clés utilisées (' + uniq.length + ')');
+  assert.ok(uniq.length >= 29, 'au moins 29 clés utilisées (' + uniq.length + ')');
   const fr = loadI18n('fr');
   const missingFr = uniq.filter(k => !(k in fr.DICT.fr));
   const missingEn = uniq.filter(k => !(k in fr.DICT.en));
