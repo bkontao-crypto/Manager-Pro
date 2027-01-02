@@ -423,6 +423,8 @@ const canView = k => {
   if (GLOBAL_ONLY_VIEWS.has(k) && !SHARED_VIEWS.has(k)) return false;
   // L'administrateur et le gérant ne pointent pas : pas d'onglet « Mon pointage » pour eux.
   if (k === 'pointage' && ['ADMIN', 'GERANT'].includes(ME?.role)) return false;
+  // « Espace client » : réservé aux gestionnaires (le serveur refuse les comptes limités à leurs propres ventes).
+  if (k === 'espaceclient' && !can('report.view|finance.view|cash.manage')) return false;
   return can(v[1]) && contractAllowsView(k);
 };
 /* ---------- tableau de bord ---------- */

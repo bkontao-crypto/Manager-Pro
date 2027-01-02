@@ -47,7 +47,8 @@
           (canMeasure() ? '<button class="b2" onclick="tankMeasure(' + t.id + ',\'' + esc(String(t.name).replace(/'/g, '’')) + '\')">Jauger</button> ' : '') +
           '<button class="b2" onclick="tankHistory(' + t.id + ')">Historique</button></td></tr>';
       }).join('') : '<tr><td colspan="7" class="muted">Aucune cuve enregistrée.' + (canEdit() ? ' Cliquez sur « Nouvelle cuve ».' : '') + '</td></tr>') +
-      '</tbody></table></div>' +
+      '</tbody></table></div>';
+    if (can('report.view')) html +=   // les écarts sont réservés à la consultation des rapports
       '<h3>Écarts de stock en cuve</h3><div class="bar" style="flex-wrap:wrap;gap:8px;align-items:end">' +
       '<label>Du<input type="datetime-local" id="tk_from" value="' + state.from + '"></label><label>Au<input type="datetime-local" id="tk_to" value="' + state.to + '"></label>' +
       '<button class="b1" onclick="tankReconcile()">Calculer</button></div><div id="tk_res" class="muted" style="margin-top:8px">Choisissez la période puis cliquez sur « Calculer ».</div>';

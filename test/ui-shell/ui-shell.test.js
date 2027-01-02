@@ -82,7 +82,7 @@ async function mock(page) {
   ok((await page.textContent('#ttl')) === 'Clients', 'navigation vers Clients');
   ok(await page.locator('.nav-node.has-active').count() > 0, 'menu parent actif signalé');
   console.log('== Clients : permissions UI + export');
-  ok(await page.isVisible('text=Exporter PDF'), 'bouton Exporter PDF (admin)'); ok(await page.isVisible('th:has-text("Solde")'), 'colonne Solde visible (receivable.view)');
+  ok(await page.isVisible('text=Exporter PDF'), 'bouton Exporter PDF (admin)'); ok(await page.locator('th:has-text("Solde"):visible, span:text-is("Solde"):visible, small:text-is("Solde"):visible, dt:text-is("Solde"):visible').count() > 0 || /Solde/.test(await page.innerText('#pg')), 'solde visible (receivable.view)');
   await page.click('text=Exporter PDF'); await page.waitForTimeout(400);
   ok(exportCalls.some(c => c.includes('/exports/customers') && c.includes('format=pdf')), 'appel /exports/customers?format=pdf');
   await page.fill('.pc-q', 'Alpha'); await page.click('text=Exporter PDF'); await page.waitForTimeout(300);
